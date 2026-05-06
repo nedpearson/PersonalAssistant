@@ -150,3 +150,76 @@ export const ChangePasswordBody = zod.object({
   currentPassword: zod.string(),
   newPassword: zod.string().min(changePasswordBodyNewPasswordMin),
 });
+
+/**
+ * @summary Sync Google Calendar data into the database
+ */
+export const SyncCalendarResponse = zod.object({
+  ok: zod.boolean(),
+  calendarsUpserted: zod.number(),
+  eventsUpserted: zod.number(),
+});
+
+/**
+ * @summary List synced calendars
+ */
+export const ListCalendarsResponse = zod.object({
+  calendars: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      name: zod.string(),
+      color: zod.string().nullish(),
+      timezone: zod.string(),
+      provider: zod.string(),
+      providerCalendarId: zod.string().nullish(),
+      isPrimary: zod.boolean(),
+    }),
+  ),
+});
+
+/**
+ * @summary List calendar events in a date range
+ */
+export const ListCalendarEventsQueryParams = zod.object({
+  from: zod.date().optional(),
+  to: zod.date().optional(),
+});
+
+export const ListCalendarEventsResponse = zod.object({
+  events: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      calendarId: zod.string().uuid(),
+      title: zod.string(),
+      description: zod.string().nullish(),
+      location: zod.string().nullish(),
+      startsAt: zod.coerce.date(),
+      endsAt: zod.coerce.date(),
+      allDay: zod.boolean(),
+      recurrenceRule: zod.string().nullish(),
+      providerEventId: zod.string().nullish(),
+      calendarName: zod.string().nullish(),
+      calendarColor: zod.string().nullish(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a calendar event
+ */
+export const CreateCalendarEventBody = zod.object({
+  calendarId: zod.string().uuid(),
+  title: zod.string(),
+  description: zod.string().optional(),
+  location: zod.string().optional(),
+  startsAt: zod.coerce.date(),
+  endsAt: zod.coerce.date(),
+  allDay: zod.boolean().optional(),
+});
+
+/**
+ * @summary Delete a calendar event
+ */
+export const DeleteCalendarEventParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});

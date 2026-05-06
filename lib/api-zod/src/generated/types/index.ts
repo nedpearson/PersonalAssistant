@@ -7,10 +7,18 @@
  */
 
 export * from "./authResponse";
+export * from "./calendarEventItem";
+export * from "./calendarEventListResponse";
+export * from "./calendarEventResponse";
+export * from "./calendarItem";
+export * from "./calendarListResponse";
+export * from "./calendarSyncResult";
 export * from "./changePasswordRequest";
+export * from "./createCalendarEventRequest";
 export * from "./deviceResponse";
 export * from "./errorResponse";
 export * from "./healthStatus";
+export * from "./listCalendarEventsParams";
 export * from "./loginRequest";
 export * from "./logoutRequest";
 export * from "./refreshRequest";

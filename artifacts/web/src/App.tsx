@@ -6,6 +6,7 @@ import NotFound from "@/pages/not-found";
 import LoginPage from "@/pages/login";
 import RegisterPage from "@/pages/register";
 import AccountPage from "@/pages/account";
+import CalendarPage from "@/pages/calendar";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ProtectedShell } from "@/components/ProtectedShell";
 import {
@@ -132,6 +133,9 @@ function Router() {
       </Route>
       <Route path="/account">
         <AuthGate><AccountPage /></AuthGate>
+      </Route>
+      <Route path="/calendar">
+        <AuthGate><CalendarPage /></AuthGate>
       </Route>
       <Route component={NotFound} />
     </Switch>

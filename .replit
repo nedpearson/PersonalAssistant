@@ -14,6 +14,7 @@ runButton = "Project"
 [agent]
 stack = "PNPM_WORKSPACE"
 expertMode = true
+integrations = ["google-calendar:1.0.0"]
 
 [postMerge]
 path = "scripts/post-merge.sh"
@@ -48,3 +49,6 @@ externalPort = 3000
 [userenv.shared]
 JWT_SECRET = "29c84432bee6890f7e86546b56358e1008c63070a799858fa79abb6fc115c19952a1ff92f3b1ea1d05dee314fd884cf7"
 ENCRYPTION_KEY = "45cee7c5196745a23a772d67b942e38eedb22c9f66fffc378c4dee8bf0b1479f"
+
+[nix]
+channel = "stable-25_05"

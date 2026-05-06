@@ -5,6 +5,59 @@
  * LifeFlow AI API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface CalendarSyncResult {
+  ok: boolean;
+  calendarsUpserted: number;
+  eventsUpserted: number;
+}
+
+export interface CalendarItem {
+  id: string;
+  name: string;
+  color?: string | null;
+  timezone: string;
+  provider: string;
+  providerCalendarId?: string | null;
+  isPrimary: boolean;
+}
+
+export interface CalendarListResponse {
+  calendars: CalendarItem[];
+}
+
+export interface CalendarEventItem {
+  id: string;
+  calendarId: string;
+  title: string;
+  description?: string | null;
+  location?: string | null;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  recurrenceRule?: string | null;
+  providerEventId?: string | null;
+  calendarName?: string | null;
+  calendarColor?: string | null;
+}
+
+export interface CalendarEventListResponse {
+  events: CalendarEventItem[];
+}
+
+export interface CalendarEventResponse {
+  event: CalendarEventItem;
+}
+
+export interface CreateCalendarEventRequest {
+  calendarId: string;
+  title: string;
+  description?: string;
+  location?: string;
+  startsAt: string;
+  endsAt: string;
+  allDay?: boolean;
+}
+
 export interface HealthStatus {
   status: string;
   uptimeSeconds: number;
@@ -88,3 +141,8 @@ export interface DeviceResponse {
   name?: string | null;
   createdAt: string;
 }
+
+export type ListCalendarEventsParams = {
+  from?: string;
+  to?: string;
+};

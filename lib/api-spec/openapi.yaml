@@ -16,6 +16,8 @@ tags:
     description: User management
   - name: devices
     description: Device registration
+  - name: calendar
+    description: Google Calendar sync and events
 paths:
   /healthz:
     get:
@@ -226,6 +228,117 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /calendar/sync:
+    post:
+      operationId: syncCalendar
+      tags: [calendar]
+      summary: Sync Google Calendar data into the database
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Sync result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarSyncResult"
+        "502":
+          description: Google Calendar unreachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /calendar/calendars:
+    get:
+      operationId: listCalendars
+      tags: [calendar]
+      summary: List synced calendars
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of calendars
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarListResponse"
+
+  /calendar/events:
+    get:
+      operationId: listCalendarEvents
+      tags: [calendar]
+      summary: List calendar events in a date range
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: List of events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEventListResponse"
+    post:
+      operationId: createCalendarEvent
+      tags: [calendar]
+      summary: Create a calendar event
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCalendarEventRequest"
+      responses:
+        "201":
+          description: Event created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEventResponse"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /calendar/events/{id}:
+    delete:
+      operationId: deleteCalendarEvent
+      tags: [calendar]
+      summary: Delete a calendar event
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Event deleted
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -234,6 +347,125 @@ components:
       bearerFormat: JWT
 
   schemas:
+    CalendarSyncResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        calendarsUpserted:
+          type: integer
+        eventsUpserted:
+          type: integer
+      required: [ok, calendarsUpserted, eventsUpserted]
+
+    CalendarItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        color:
+          type: string
+          nullable: true
+        timezone:
+          type: string
+        provider:
+          type: string
+        providerCalendarId:
+          type: string
+          nullable: true
+        isPrimary:
+          type: boolean
+      required: [id, name, timezone, provider, isPrimary]
+
+    CalendarListResponse:
+      type: object
+      properties:
+        calendars:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarItem"
+      required: [calendars]
+
+    CalendarEventItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        calendarId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        allDay:
+          type: boolean
+        recurrenceRule:
+          type: string
+          nullable: true
+        providerEventId:
+          type: string
+          nullable: true
+        calendarName:
+          type: string
+          nullable: true
+        calendarColor:
+          type: string
+          nullable: true
+      required: [id, calendarId, title, startsAt, endsAt, allDay]
+
+    CalendarEventListResponse:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarEventItem"
+      required: [events]
+
+    CalendarEventResponse:
+      type: object
+      properties:
+        event:
+          $ref: "#/components/schemas/CalendarEventItem"
+      required: [event]
+
+    CreateCalendarEventRequest:
+      type: object
+      properties:
+        calendarId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        location:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        allDay:
+          type: boolean
+      required: [calendarId, title, startsAt, endsAt]
+
     HealthStatus:
       type: object
       properties:

@@ -48,6 +48,7 @@ Required env vars (see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `ENCRYPTIO
 - **Contract-first API.** Web and mobile both consume the same generated hooks from `@workspace/api-client-react`. To add or change an endpoint: edit `lib/api-spec/openapi.yaml`, then run codegen, then implement the route.
 - **Path-based routing via shared proxy.** Each artifact is mounted at its own path (`/`, `/mobile`, `/api`). Use `localhost:80<path>` for local curl checks, never the service port directly. Mobile uses `EXPO_PUBLIC_API_URL` (or `EXPO_PUBLIC_DOMAIN`) because Expo bundles run outside the proxy and need an absolute URL.
 - **No fake integrations.** `/api/system/info` reports which third-party integrations are configured by checking env var presence; the UI surfaces this honestly instead of stubbing flows.
+- **Replit Connectors for Google Calendar.** The API server uses `@replit/connectors-sdk` with `connectors.proxy("google-calendar", "/calendar/v3/...")` — the `/calendar/v3` prefix is required; bare paths like `/users/me/...` return 404. Never cache the `ReplitConnectors` instance across requests (tokens expire).
 
 ## Product
 
@@ -58,6 +59,7 @@ LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Ca
 - **Device registration** on login (fingerprint stored in metadata, upserts on re-registration)
 - **Audit log** written on every auth event (register, login, login failure, logout)
 - **Sync-ready DB schema** (45 tables + auth_sessions, all with sync envelope) and offline-sync design doc
+- **Google Calendar sync** — POST /api/calendar/sync pulls calendars + events (next 60 days) from Google into DB; GET /api/calendar/events serves them with range filters; web has a full month grid calendar view; mobile has a week strip + day agenda view; both have a Sync button
 
 ## Gotchas
 

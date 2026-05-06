@@ -4,6 +4,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -35,6 +36,7 @@ export const calendarsTable = pgTable(
     index("calendars_deleted_idx").on(t.deletedAt),
     index("calendars_status_idx").on(t.status),
     index("calendars_source_idx").on(t.source),
+    unique("calendars_user_provider_cal_uniq").on(t.userId, t.providerCalendarId),
   ],
 );
 
@@ -68,6 +70,7 @@ export const calendarEventsTable = pgTable(
     index("calendar_events_deleted_idx").on(t.deletedAt),
     index("calendar_events_status_idx").on(t.status),
     index("calendar_events_source_idx").on(t.source),
+    unique("calendar_events_cal_provider_uniq").on(t.calendarId, t.providerEventId),
   ],
 );
 
@@ -97,6 +100,7 @@ export const calendarAttendeesTable = pgTable(
     index("calendar_attendees_deleted_idx").on(t.deletedAt),
     index("calendar_attendees_status_idx").on(t.status),
     index("calendar_attendees_source_idx").on(t.source),
+    unique("calendar_attendees_event_email_uniq").on(t.eventId, t.email),
   ],
 );
 

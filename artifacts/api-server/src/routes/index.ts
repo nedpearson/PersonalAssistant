@@ -4,6 +4,7 @@ import systemRouter from "./system";
 import authRouter from "./auth";
 import devicesRouter from "./devices";
 import usersRouter from "./users";
+import calendarRouter from "./calendar";
 
 const router: IRouter = Router();
 
@@ -12,5 +13,6 @@ router.use(systemRouter);
 router.use(authRouter);
 router.use(devicesRouter);
 router.use(usersRouter);
+router.use(calendarRouter);
 
 export default router;
