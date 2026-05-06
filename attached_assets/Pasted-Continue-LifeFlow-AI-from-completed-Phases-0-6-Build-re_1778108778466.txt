@@ -1,0 +1,80 @@
+Continue LifeFlow AI from completed Phases 0–6.
+
+Build real native iOS Siri support.
+
+Do not fake Siri.
+Use real iOS App Intents / Siri Shortcuts.
+
+Siri must act as the global master command entry point for LifeFlow AI.
+
+The user should be able to say:
+
+“Siri, we need carrots”
+“Siri, add soccer practice tomorrow at 5”
+“Siri, remind me to pay insurance Friday”
+“Siri, order Canes for me”
+“Siri, order Raising Cane’s 3 Finger Combo with 2 extra toasts and deliver to 8792 West Fairway Dr Baton Rouge LA 70809”
+“Siri, navigate me to Jack’s practice”
+“Siri, open Waze to my next event”
+“Siri, get directions to my pickup location”
+“Siri, what’s my day look like”
+
+Required App Intents:
+- AddToLifeFlowIntent
+- AddGroceryIntent
+- AddTaskIntent
+- AddReminderIntent
+- AddCalendarEventIntent
+- AddFamilyEventIntent
+- AddNoteIntent
+- AskTodayIntent
+- SetLifeFlowAlarmIntent
+- SetLifeFlowTimerIntent
+- DoorDashOrderIntent
+- DoorDashReorderIntent
+- DoorDashOpenDraftIntent
+- WazeNavigateIntent
+- WazeNextEventIntent
+- WazeFamilyPickupIntent
+- OpenLifeFlowSectionIntent
+
+Universal command:
+“Siri, add to LifeFlow [anything]”
+
+Each intent must:
+- accept dictated text
+- call /api/commands/execute
+- pass deviceId
+- return Siri confirmation
+- deep link to created item, Waze navigation, DoorDash draft, or relevant LifeFlow screen
+
+Deep links:
+- lifeflow://command/:id
+- lifeflow://grocery/:id
+- lifeflow://task/:id
+- lifeflow://calendar/:id
+- lifeflow://doordash/draft/:id
+- lifeflow://waze/navigate/:id
+- lifeflow://family/:id
+- lifeflow://today
+
+Siri confirmations:
+- “Added carrots to groceries.”
+- “Created your calendar event.”
+- “I built your DoorDash order draft. Please confirm checkout.”
+- “Opening Waze to your next event.”
+- “Opening Waze to the pickup location.”
+
+All Siri commands must:
+- create VoiceCapture
+- route through AI command router
+- execute safe actions automatically
+- send risky actions to confirmation
+- sync across mobile and desktop
+- create AuditLog
+
+Run:
+- typecheck
+- build
+- mobile native compile check where possible
+- document native iOS build steps

@@ -47,6 +47,8 @@ import type {
   EmailThreadListResponse,
   EmailThreadMessagesResponse,
   ErrorResponse,
+  ExecuteCommandRequest,
+  ExecuteCommandResponse,
   FrequentItemListResponse,
   GetItemsForListParams,
   GroceryCategoryListResponse,
@@ -7435,6 +7437,92 @@ export const useExecuteVoiceCommand = <
   TContext
 > => {
   return useMutation(getExecuteVoiceCommandMutationOptions(options));
+};
+
+/**
+ * @summary Universal command entry point (Siri App Intents, native shells)
+ */
+export const getExecuteCommandUrl = () => {
+  return `/api/commands/execute`;
+};
+
+export const executeCommand = async (
+  executeCommandRequest: ExecuteCommandRequest,
+  options?: RequestInit,
+): Promise<ExecuteCommandResponse> => {
+  return customFetch<ExecuteCommandResponse>(getExecuteCommandUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(executeCommandRequest),
+  });
+};
+
+export const getExecuteCommandMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof executeCommand>>,
+    TError,
+    { data: BodyType<ExecuteCommandRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof executeCommand>>,
+  TError,
+  { data: BodyType<ExecuteCommandRequest> },
+  TContext
+> => {
+  const mutationKey = ["executeCommand"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof executeCommand>>,
+    { data: BodyType<ExecuteCommandRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return executeCommand(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ExecuteCommandMutationResult = NonNullable<
+  Awaited<ReturnType<typeof executeCommand>>
+>;
+export type ExecuteCommandMutationBody = BodyType<ExecuteCommandRequest>;
+export type ExecuteCommandMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Universal command entry point (Siri App Intents, native shells)
+ */
+export const useExecuteCommand = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof executeCommand>>,
+    TError,
+    { data: BodyType<ExecuteCommandRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof executeCommand>>,
+  TError,
+  { data: BodyType<ExecuteCommandRequest> },
+  TContext
+> => {
+  return useMutation(getExecuteCommandMutationOptions(options));
 };
 
 /**

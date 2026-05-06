@@ -9,6 +9,16 @@ import {
 import * as SecureStore from "expo-secure-store";
 import { customFetch, setAuthTokenGetter } from "@workspace/api-client-react";
 import type { UserProfile, AuthResponse } from "@workspace/api-client-react";
+import { setSiriAuthContext, clearSiriAuthContext } from "@/utils/siriBridge";
+
+const apiBase =
+  process.env.EXPO_PUBLIC_API_URL ||
+  (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "");
+
+async function syncSiri(token: string | null, userId: string | null) {
+  const deviceId = await getOrCreateDeviceId();
+  await setSiriAuthContext({ token, apiBase, deviceId, userId });
+}
 
 const ACCESS_KEY = "lf_access";
 const REFRESH_KEY = "lf_refresh";
@@ -77,6 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       accessTokenRef.current = res.accessToken;
       await saveTokens(res.accessToken, res.refreshToken);
+      await syncSiri(res.accessToken, res.user.id);
       setState({ user: res.user, loading: false });
       return true;
     } catch {
@@ -99,6 +110,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       accessTokenRef.current = at;
       try {
         const u = await customFetch<UserProfile>("/api/auth/me");
+        await syncSiri(at, u.id);
         setState({ user: u, loading: false });
       } catch {
         if (rt) {
@@ -142,6 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     accessTokenRef.current = res.accessToken;
     await saveTokens(res.accessToken, res.refreshToken);
+    await syncSiri(res.accessToken, res.user.id);
     setState({ user: res.user, loading: false });
     await registerDevice(res.user.id);
   }, []);
@@ -165,6 +178,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     accessTokenRef.current = res.accessToken;
     await saveTokens(res.accessToken, res.refreshToken);
+    await syncSiri(res.accessToken, res.user.id);
     setState({ user: res.user, loading: false });
     await registerDevice(res.user.id);
   }, []);
@@ -173,6 +187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { at, rt } = await getStoredTokens();
     accessTokenRef.current = null;
     await clearTokens();
+    await clearSiriAuthContext();
     setState({ user: null, loading: false });
     if (rt && at) {
       try {

@@ -18,6 +18,10 @@ export const SUPPORTED_INTENTS = [
   "doordash_reorder",
   "doordash_order_status",
   "doordash_cart_handoff",
+  "waze_navigate",
+  "waze_next_event",
+  "waze_family_pickup",
+  "ask_today",
   "set_alarm",
   "set_timer",
   "unknown",
@@ -53,6 +57,10 @@ Slot guidance:
       "budgetCents"?: integer, "notes"?: string }
 - doordash_reorder: {} (no slots needed)
 - doordash_order_status: {}
+- waze_navigate: { "destination": string (address or place name) }
+- waze_next_event: { "filterTitle"?: string (e.g. a person's name to disambiguate) }
+- waze_family_pickup: { "filterTitle"?: string }
+- ask_today: {} (returns daily briefing)
 - set_alarm / set_timer: { "label"?: string, "at"?: ISO8601, "durationSeconds"?: integer }
 - unknown: {} (use this if nothing else fits)
 

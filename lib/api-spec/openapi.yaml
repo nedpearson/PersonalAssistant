@@ -1996,6 +1996,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/VoiceCommandResponse"
 
+  /commands/execute:
+    post:
+      operationId: executeCommand
+      tags: [voice]
+      summary: Universal command entry point (Siri App Intents, native shells)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExecuteCommandRequest"
+      responses:
+        "200":
+          description: Command executed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExecuteCommandResponse"
+
   /voice/captures:
     get:
       operationId: listVoiceCaptures
@@ -3696,6 +3717,56 @@ components:
           additionalProperties: true
           nullable: true
       required: [captureId, intent, status, spokenReply]
+
+    ExecuteCommandRequest:
+      type: object
+      properties:
+        text:
+          type: string
+        deviceId:
+          type: string
+          nullable: true
+        intentHint:
+          type: string
+          nullable: true
+          description: Optional App Intent name that originated the command
+        source:
+          type: string
+          enum: [siri, mobile, web, ai, system]
+          default: siri
+      required: [text]
+
+    ExecuteCommandResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Stable id (alias for captureId)
+        captureId:
+          type: string
+          format: uuid
+        intent:
+          type: string
+        status:
+          type: string
+          enum: [executed, draft, needs_confirmation, unknown, error]
+        spokenReply:
+          type: string
+        objectType:
+          type: string
+          nullable: true
+        objectId:
+          type: string
+          nullable: true
+        deepLink:
+          type: string
+          nullable: true
+        data:
+          type: object
+          additionalProperties: true
+          nullable: true
+      required: [id, captureId, intent, status, spokenReply]
 
     VoiceCaptureItem:
       type: object

@@ -1,0 +1,116 @@
+# LifeFlow iOS Siri / App Intents
+
+Real native iOS support for Siri via App Intents — no Siri Shortcut JSON, no fakes. Siri becomes the global master command entry point and routes through `/api/commands/execute`.
+
+## What ships
+
+- **Universal intent** — `AddToLifeFlowIntent` ("Add to LifeFlow [anything]")
+- **Domain intents** — Add Grocery / Task / Reminder / Calendar Event / Family Event / Note
+- **DoorDash** — Order, Reorder, Open Draft (deep-link only — never auto-checkout)
+- **Waze** — Navigate, Next Event, Family Pickup
+- **Today** — `AskTodayIntent` ("What's my day look like")
+- **Alarm / Timer** — `SetLifeFlowAlarmIntent`, `SetLifeFlowTimerIntent`
+- **Open section** — `OpenLifeFlowSectionIntent`
+
+All 17 intents call `POST /api/commands/execute` with `{ text, deviceId, intentHint, source: "siri" }` using the auth token the app stores in App Group `group.lifeflowai.shared`. Each command:
+
+1. Creates a `VoiceCapture` row
+2. Routes through the AI command router
+3. Auto-executes safe actions (groceries / tasks / reminders / notes / Waze / app section / today)
+4. Stages risky actions as drafts (DoorDash) — confirmation happens in DoorDash
+5. Writes an `AuditLog`
+6. Returns `spokenReply` + `deepLink` so Siri replies & deep-links into the right screen
+
+## Files added
+
+```text
+artifacts/mobile/
+  app.json                                    # scheme: ["lifeflow", "mobile"], plugin, NSSiriUsageDescription
+  plugins/
+    withLifeFlowSiri.js                       # Expo config plugin
+    ios/
+      LifeFlowSharedConfig.swift              # App Group UserDefaults bridge
+      LifeFlowAPI.swift                       # POST /api/commands/execute
+      LifeFlowAppIntents.swift                # 17 App Intents
+      LifeFlowAppShortcuts.swift              # AppShortcutsProvider phrases
+      LifeFlowBridge.swift                    # RN ↔ shared UserDefaults
+      LifeFlowBridge.m                        # Obj-C bridge header
+  utils/
+    siriBridge.ts                             # JS wrapper (no-op on Android/web)
+    deepLinkRouter.ts                         # lifeflow:// → expo-router push
+  context/AuthContext.tsx                     # writes token+apiBase to App Group on login/refresh
+  app/_layout.tsx                             # Linking listener → deepLinkRouter
+artifacts/api-server/src/
+  routes/commands.ts                          # POST /api/commands/execute
+  services/voice/wazeService.ts               # waze://?q=… link builder + next-event lookup
+  services/voice/{siri,action}*.ts            # +waze_navigate, waze_next_event, waze_family_pickup, ask_today
+docs/IOS_SIRI.md                              # this file
+```
+
+## Build steps (one-time, on a Mac)
+
+> Native code can't compile on Replit. These steps run on your local Mac with Xcode 15+, macOS 14+, and an Apple Developer account.
+
+```sh
+# 1. Install deps
+pnpm install
+
+# 2. Generate the iOS project from app.json
+pnpm --filter @workspace/mobile exec expo prebuild --platform ios --clean
+
+# 3. Open in Xcode
+open artifacts/mobile/ios/Mobile.xcworkspace
+```
+
+In Xcode, on the app target → **Signing & Capabilities**:
+
+1. **Siri** capability — click **+ Capability**, add **Siri**.
+2. **App Groups** — click **+ Capability**, add **App Groups**, then **+** the group `group.lifeflowai.shared`. The plugin already wrote it to the entitlements file; you may need to refresh.
+3. Make sure **Automatically manage signing** is on, with your team selected.
+4. Build & run to a real iPhone (App Intents misbehave on some Simulator builds; physical device is recommended).
+
+After install:
+
+- The 17 App Shortcuts appear in **Settings → Apple Intelligence & Siri → My Shortcuts** without any setup.
+- Sign in to LifeFlow once on the device — the JS layer pushes your auth token + API base into the shared App Group so Siri can call the API.
+
+## URL scheme & deep links
+
+`lifeflow://` is registered in Info.plist by the plugin. Routing handled by `utils/deepLinkRouter.ts`:
+
+| URL                              | Destination          |
+| -------------------------------- | -------------------- |
+| `lifeflow://today`               | Today / Dashboard    |
+| `lifeflow://grocery/:id`         | Groceries tab        |
+| `lifeflow://task/:id`            | Tasks                |
+| `lifeflow://calendar/:id`        | Calendar             |
+| `lifeflow://family/:id`          | Family               |
+| `lifeflow://note/:id`            | Notes                |
+| `lifeflow://doordash/draft/:id`  | DoorDash             |
+| `lifeflow://command/:id`         | Voice tab (capture)  |
+| `lifeflow://<section>`           | Matching tab/screen  |
+
+External URLs returned by intents (Waze `https://waze.com/ul?...`, DoorDash `https://www.doordash.com/...`) are forwarded to the OS via `Linking.openURL`.
+
+## Try it
+
+After building to a device and signing in:
+
+- "Hey Siri, we need carrots" → grocery item created, "Added carrots to groceries."
+- "Hey Siri, add soccer practice tomorrow at 5 to LifeFlow" → calendar event staged, deep-links to Calendar.
+- "Hey Siri, remind me to pay insurance Friday with LifeFlow" → reminder created.
+- "Hey Siri, order Raising Cane's 3 Finger Combo with 2 toasts on LifeFlow" → DoorDash draft + deep link, "I built your DoorDash order draft. Please confirm checkout."
+- "Hey Siri, navigate to Jack's practice in LifeFlow" → looks up next calendar event matching "Jack" with a location, opens Waze.
+- "Hey Siri, open Waze to my next event in LifeFlow" → opens Waze to next event with a location.
+- "Hey Siri, what's my day look like in LifeFlow" → opens the Today screen.
+- "Hey Siri, add to LifeFlow buy more dog food" → universal entry, classifier picks the right intent.
+
+## Safety rules enforced server-side
+
+These guardrails live in `artifacts/api-server/src/services/voice/actionExecutionService.ts` and are not bypassable from the client:
+
+- **DoorDash** — only ever creates a `doordash_order_drafts` row + deep link; no checkout call path exists.
+- **Email send** — no `email_send` intent in the router.
+- **Deletes** — no delete intents. Risky / unwired intents (alarms, timers) return `needs_confirmation` with no side effect.
+- **Deep links** — DoorDash links are sanitized to `https://www.doordash.com` only; Waze links to `https://waze.com` only; everything else is rejected before being returned to the client.
+- **Audit** — every command writes a `voice_captures` row + `audit_logs` entry, even on upstream failure (OpenAI outage included).

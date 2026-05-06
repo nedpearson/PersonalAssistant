@@ -771,6 +771,51 @@ export interface VoiceCommandResponse {
   data?: VoiceCommandResponseData;
 }
 
+export type ExecuteCommandRequestSource =
+  (typeof ExecuteCommandRequestSource)[keyof typeof ExecuteCommandRequestSource];
+
+export const ExecuteCommandRequestSource = {
+  siri: "siri",
+  mobile: "mobile",
+  web: "web",
+  ai: "ai",
+  system: "system",
+} as const;
+
+export interface ExecuteCommandRequest {
+  text: string;
+  deviceId?: string | null;
+  /** Optional App Intent name that originated the command */
+  intentHint?: string | null;
+  source?: ExecuteCommandRequestSource;
+}
+
+export type ExecuteCommandResponseStatus =
+  (typeof ExecuteCommandResponseStatus)[keyof typeof ExecuteCommandResponseStatus];
+
+export const ExecuteCommandResponseStatus = {
+  executed: "executed",
+  draft: "draft",
+  needs_confirmation: "needs_confirmation",
+  unknown: "unknown",
+  error: "error",
+} as const;
+
+export type ExecuteCommandResponseData = { [key: string]: unknown } | null;
+
+export interface ExecuteCommandResponse {
+  /** Stable id (alias for captureId) */
+  id: string;
+  captureId: string;
+  intent: string;
+  status: ExecuteCommandResponseStatus;
+  spokenReply: string;
+  objectType?: string | null;
+  objectId?: string | null;
+  deepLink?: string | null;
+  data?: ExecuteCommandResponseData;
+}
+
 export interface VoiceCaptureItem {
   id: string;
   transcript: string;

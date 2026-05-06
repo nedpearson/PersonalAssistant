@@ -1732,6 +1732,41 @@ export const ExecuteVoiceCommandResponse = zod.object({
 });
 
 /**
+ * @summary Universal command entry point (Siri App Intents, native shells)
+ */
+export const executeCommandBodySourceDefault = `siri`;
+
+export const ExecuteCommandBody = zod.object({
+  text: zod.string(),
+  deviceId: zod.string().nullish(),
+  intentHint: zod
+    .string()
+    .nullish()
+    .describe("Optional App Intent name that originated the command"),
+  source: zod
+    .enum(["siri", "mobile", "web", "ai", "system"])
+    .default(executeCommandBodySourceDefault),
+});
+
+export const ExecuteCommandResponse = zod.object({
+  id: zod.string().uuid().describe("Stable id (alias for captureId)"),
+  captureId: zod.string().uuid(),
+  intent: zod.string(),
+  status: zod.enum([
+    "executed",
+    "draft",
+    "needs_confirmation",
+    "unknown",
+    "error",
+  ]),
+  spokenReply: zod.string(),
+  objectType: zod.string().nullish(),
+  objectId: zod.string().nullish(),
+  deepLink: zod.string().nullish(),
+  data: zod.record(zod.string(), zod.unknown()).nullish(),
+});
+
+/**
  * @summary List recent voice captures
  */
 export const listVoiceCapturesQueryLimitDefault = 20;

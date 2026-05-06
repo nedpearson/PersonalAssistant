@@ -13,7 +13,11 @@ import * as notes from "../noteService";
 import { executeDoorDashVoiceOrder, executeDoorDashReorder } from "../doordash/doordashVoiceAgent";
 import { getLatestDraft } from "../doordash/doordashCartDraftService";
 import { buildDeepLink } from "../doordash/doordashHandoffService";
+import { buildWazeLink, findNextEventWithLocation } from "./wazeService";
 import type { ClassifiedCommand, Intent } from "./siriCommandService";
+
+const APP_SCHEME = "lifeflow";
+const lifeflowLink = (path: string) => `${APP_SCHEME}://${path.replace(/^\//, "")}`;
 
 export type ExecutionStatus = "executed" | "draft" | "needs_confirmation" | "unknown" | "error";
 
@@ -66,6 +70,7 @@ export async function executeIntent(
           spokenReply: classified.reply ?? `Added ${name} to your grocery list.`,
           objectType: "grocery_item",
           objectId: item.id,
+          deepLink: lifeflowLink(`grocery/${item.id}`),
           data: { name, listId: list.id },
         };
       }
@@ -84,6 +89,7 @@ export async function executeIntent(
           spokenReply: classified.reply ?? `Added task: ${title}.`,
           objectType: "task",
           objectId: task.id,
+          deepLink: lifeflowLink(`task/${task.id}`),
         };
       }
 
@@ -99,6 +105,7 @@ export async function executeIntent(
           spokenReply: classified.reply ?? `Reminder set for ${remindAt.toLocaleString()}.`,
           objectType: "reminder",
           objectId: reminder.id,
+          deepLink: lifeflowLink(`task/${reminder.id}`),
         };
       }
 
@@ -114,11 +121,13 @@ export async function executeIntent(
           dueAt: startsAt,
           category: intent === "create_family_event" ? "family" : "calendar",
         });
+        const linkPath = intent === "create_family_event" ? `family/${task.id}` : `calendar/${task.id}`;
         return {
           status: "executed",
-          spokenReply: classified.reply ?? `Added ${title}${startsAt ? ` for ${startsAt.toLocaleString()}` : ""}.`,
+          spokenReply: classified.reply ?? `Created your ${intent === "create_family_event" ? "family" : "calendar"} event.`,
           objectType: "task",
           objectId: task.id,
+          deepLink: lifeflowLink(linkPath),
           data: { stagedAs: "task", startsAt: startsAt?.toISOString() ?? null },
         };
       }
@@ -132,6 +141,7 @@ export async function executeIntent(
           spokenReply: classified.reply ?? "Note saved.",
           objectType: "note",
           objectId: note.id,
+          deepLink: lifeflowLink(`note/${note.id}`),
         };
       }
 
@@ -140,8 +150,74 @@ export async function executeIntent(
         return {
           status: "executed",
           spokenReply: classified.reply ?? `Opening ${section}.`,
-          deepLink: `lifeflow://${section}`,
+          deepLink: lifeflowLink(section),
           data: { section },
+        };
+      }
+
+      case "waze_navigate": {
+        const destination = asString(slots.destination);
+        if (!destination) {
+          return { status: "needs_confirmation", spokenReply: "Where would you like to navigate?" };
+        }
+        const waze = buildWazeLink({ address: destination });
+        if (!waze) {
+          return { status: "error", spokenReply: "I couldn't build a Waze link for that address." };
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Opening Waze to ${destination}.`,
+          deepLink: waze,
+          data: { destination },
+        };
+      }
+
+      case "waze_next_event": {
+        const filter = asString(slots.filterTitle);
+        const next = await findNextEventWithLocation(userId, filter);
+        if (!next) {
+          return {
+            status: "executed",
+            spokenReply: filter
+              ? `I couldn't find an upcoming event matching ${filter}.`
+              : "I couldn't find an upcoming event with a location.",
+          };
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Opening Waze to ${next.title}.`,
+          objectType: "calendar_event",
+          objectId: next.eventId,
+          deepLink: next.wazeUrl,
+          data: { eventTitle: next.title, location: next.location, lifeflowLink: lifeflowLink(`calendar/${next.eventId}`) },
+        };
+      }
+
+      case "waze_family_pickup": {
+        const filter = asString(slots.filterTitle);
+        const next = await findNextEventWithLocation(userId, filter);
+        if (!next) {
+          return {
+            status: "executed",
+            spokenReply: "I couldn't find a pickup location on your calendar.",
+          };
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Opening Waze to the pickup location.`,
+          objectType: "calendar_event",
+          objectId: next.eventId,
+          deepLink: next.wazeUrl,
+          data: { eventTitle: next.title, location: next.location, lifeflowLink: lifeflowLink(`family/${next.eventId}`) },
+        };
+      }
+
+      case "ask_today":
+      case "daily_briefing": {
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? "Here's your day at a glance — open LifeFlow to see the full briefing.",
+          deepLink: lifeflowLink("today"),
         };
       }
 
@@ -207,7 +283,6 @@ export async function executeIntent(
         };
       }
 
-      case "daily_briefing":
       case "meal_plan_request":
       case "recipe_request":
       case "set_alarm":

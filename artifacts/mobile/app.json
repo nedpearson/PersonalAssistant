@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "scheme": ["lifeflow", "mobile"],
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -14,7 +14,11 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "ai.lifeflow.app",
+      "infoPlist": {
+        "NSSiriUsageDescription": "LifeFlow uses Siri so you can add to your lists, calendar, DoorDash drafts, and Waze navigation hands-free."
+      }
     },
     "android": {},
     "web": {
@@ -28,7 +32,8 @@
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      "./plugins/withLifeFlowSiri.js"
     ],
     "experiments": {
       "typedRoutes": true,
