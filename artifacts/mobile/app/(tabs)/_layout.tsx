@@ -1,32 +1,11 @@
 import { BlurView } from "expo-blur";
-import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Tabs } from "expo-router";
-import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
-
-// IMPORTANT: iOS 26 uses NativeTabs for native tabs with liquid glass support.
-// NativeTabs intentionally does NOT use custom design tokens — liquid glass
-// is a system-level appearance provided by iOS and cannot be overridden.
-// Custom brand colors are applied only on the ClassicTabLayout path (older iOS / Android / web).
-function NativeTabLayout() {
-  return (
-    <NativeTabs>
-      <NativeTabs.Trigger name="index">
-        <Icon sf={{ default: "house", selected: "house.fill" }} />
-        <Label>Home</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="account">
-        <Icon sf={{ default: "person.circle", selected: "person.circle.fill" }} />
-        <Label>Account</Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
-  );
-}
 
 function ClassicTabLayout() {
   const colors = useColors();
@@ -94,8 +73,34 @@ function ClassicTabLayout() {
   );
 }
 
+let NativeTabLayout: React.ComponentType | null = null;
+
+try {
+  const glassEffect = require("expo-glass-effect");
+  const nativeTabs = require("expo-router/unstable-native-tabs");
+  if (glassEffect.isLiquidGlassAvailable?.()) {
+    const { NativeTabs, Icon, Label } = nativeTabs;
+    NativeTabLayout = function NativeTabLayoutInner() {
+      return (
+        <NativeTabs>
+          <NativeTabs.Trigger name="index">
+            <Icon sf={{ default: "house", selected: "house.fill" }} />
+            <Label>Home</Label>
+          </NativeTabs.Trigger>
+          <NativeTabs.Trigger name="account">
+            <Icon sf={{ default: "person.circle", selected: "person.circle.fill" }} />
+            <Label>Account</Label>
+          </NativeTabs.Trigger>
+        </NativeTabs>
+      );
+    };
+  }
+} catch {
+  // expo-glass-effect or unstable-native-tabs not available in this environment
+}
+
 export default function TabLayout() {
-  if (isLiquidGlassAvailable()) {
+  if (NativeTabLayout) {
     return <NativeTabLayout />;
   }
   return <ClassicTabLayout />;
