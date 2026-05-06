@@ -9,7 +9,8 @@ Real native iOS support for Siri via App Intents — no Siri Shortcut JSON, no f
 - **DoorDash** — Order, Reorder, Open Draft (deep-link only — never auto-checkout)
 - **Waze** — Navigate, Next Event, Family Pickup
 - **Today** — `AskTodayIntent` ("What's my day look like")
-- **Alarm / Timer** — `SetLifeFlowAlarmIntent`, `SetLifeFlowTimerIntent`
+- **Alarm / Timer** — `SetLifeFlowAlarmIntent`, `SetLifeFlowTimerIntent` — backend persists `alarms` / `timers` rows; iOS schedules via AlarmKit (iOS 26+) or `UNUserNotificationCenter` fallback so they fire even when the app is closed.
+- **Reminder variants** — "remind me to leave 20 min early for soccer practice" → `reminder_leave_early` finds the next event with a location and back-dates the reminder. "remind me when DoorDash is ready" → `reminder_doordash_ready` schedules a reminder at now+ETA. Both can mirror into Apple Reminders via EventKit.
 - **Open section** — `OpenLifeFlowSectionIntent`
 
 All 17 intents call `POST /api/commands/execute` with `{ text, deviceId, intentHint, source: "siri" }` using the auth token the app stores in App Group `group.lifeflowai.shared`. Each command:
@@ -31,9 +32,12 @@ artifacts/mobile/
     ios/
       LifeFlowSharedConfig.swift              # App Group UserDefaults bridge
       LifeFlowAPI.swift                       # POST /api/commands/execute
+      LifeFlowNotifications.swift             # UNUserNotificationCenter scheduling
+      LifeFlowEventKit.swift                  # Apple Reminders (EKEventStore)
+      LifeFlowAlarmKit.swift                  # AlarmKit (iOS 26+) → notification fallback
       LifeFlowAppIntents.swift                # 17 App Intents
       LifeFlowAppShortcuts.swift              # AppShortcutsProvider phrases
-      LifeFlowBridge.swift                    # RN ↔ shared UserDefaults
+      LifeFlowBridge.swift                    # RN ↔ shared UserDefaults + scheduling + Apple Reminders
       LifeFlowBridge.m                        # Obj-C bridge header
   utils/
     siriBridge.ts                             # JS wrapper (no-op on Android/web)
@@ -114,3 +118,48 @@ These guardrails live in `artifacts/api-server/src/services/voice/actionExecutio
 - **Deletes** — no delete intents. Risky / unwired intents (alarms, timers) return `needs_confirmation` with no side effect.
 - **Deep links** — DoorDash links are sanitized to `https://www.doordash.com` only; Waze links to `https://waze.com` only; everything else is rejected before being returned to the client.
 - **Audit** — every command writes a `voice_captures` row + `audit_logs` entry, even on upstream failure (OpenAI outage included).
+
+## Phase 8 — Alarms / Timers / Reminder deliveries
+
+New backend tables (`lib/db/src/schema/alarms.ts`):
+
+- `alarms` — label, triggerAt, repeat (jsonb), enabled, sound, snoozeMinutes, nativeId, nativeKind
+- `timers` — label, durationSeconds, startedAt, expiresAt, status, nativeId, nativeKind
+- `reminder_deliveries` — FK→reminders, channel (`local_notification` | `push` | `apple_reminder` | `email` | `sms`), providerId, scheduledFor, deliveredAt, status, payload
+- `apple_reminder_mappings` — FK→reminders, appleItemId (EKReminder.calendarItemIdentifier), listName, appleSyncedAt
+
+New backend routes (`/api/alarms.ts`, all `requireAuth`):
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET / POST | `/api/alarms` | list / create alarm |
+| GET / PATCH / DELETE | `/api/alarms/:id` | read / toggle enabled / set native binding / soft-delete |
+| GET / POST | `/api/timers` | list / create timer |
+| GET / PATCH / DELETE | `/api/timers/:id` | read / set native binding / cancel |
+| POST / GET | `/api/reminders/:id/deliveries` | record + list scheduled deliveries |
+| POST | `/api/reminders/:id/apple-mapping` | upsert Apple Reminders mapping |
+
+Voice flow: `SetLifeFlowAlarmIntent` / `SetLifeFlowTimerIntent` send the dictated phrase to `/api/commands/execute`. The classifier (`siriCommandService.ts`) parses time/duration; the executor (`actionExecutionService.ts`) calls `alarmService.createAlarm` / `timerService.createTimer` and returns `lifeflow://alarm/:id` or `lifeflow://timer/:id`. The Swift intent then calls `LifeFlowAlarmKit.scheduleAlarm` / `scheduleTimer` to schedule on iOS, and PATCHes the new row with `{nativeId, nativeKind}` so the row knows which native surface owns the firing.
+
+JS-side scheduling (e.g. when the user creates an alarm in the app, not via Siri) uses `utils/siriBridge.ts`:
+
+```ts
+import { scheduleLocalAlarm, addAppleReminder, requestNotificationsPermission } from "@/utils/siriBridge";
+
+await requestNotificationsPermission();
+const binding = await scheduleLocalAlarm({ triggerAtIso, label: "Wake up", snoozeMinutes: 9 });
+// → { nativeId, nativeKind: "alarmkit" | "notification" } | null on Android/web
+```
+
+### iOS 26 AlarmKit notes
+
+`LifeFlowAlarmKit.swift` is guarded with `#if canImport(AlarmKit)` + `#available(iOS 26.0, *)`. On iOS < 26 (or when the AlarmKit entitlement is missing) it transparently falls back to a `UNUserNotificationCenter` notification — same return shape, different `nativeKind`. To enable AlarmKit on a Mac build:
+
+1. Build with the iOS 26 SDK.
+2. Add the `com.apple.developer.alarmkit` entitlement in Xcode → Signing & Capabilities.
+3. The plugin already adds `NSAlarmKitUsageDescription` to `Info.plist`.
+4. Replace the `nil`-returning AlarmKit helpers in `LifeFlowAlarmKit.swift` with the real `AlarmManager` calls (kept stubbed so the project compiles against any SDK).
+
+### Apple Reminders (EventKit)
+
+`LifeFlowEventKit.swift` requests reminders access (full access on iOS 17+) and writes via `EKEventStore.save`. Plugin adds both `NSRemindersUsageDescription` and `NSRemindersFullAccessUsageDescription` to `Info.plist`. After saving, JS POSTs the resulting `appleItemId` to `/api/reminders/:id/apple-mapping` so the LifeFlow reminder knows its Apple twin.

@@ -34,6 +34,9 @@ const SIRI_DIRNAME = "Siri";
 const SOURCE_FILES = [
   "LifeFlowSharedConfig.swift",
   "LifeFlowAPI.swift",
+  "LifeFlowNotifications.swift",
+  "LifeFlowEventKit.swift",
+  "LifeFlowAlarmKit.swift",
   "LifeFlowAppIntents.swift",
   "LifeFlowAppShortcuts.swift",
   "LifeFlowBridge.swift",
@@ -58,6 +61,18 @@ function withUrlScheme(config) {
     cfg.modResults.NSUserActivityTypes = Array.from(
       new Set([...(cfg.modResults.NSUserActivityTypes ?? []), "INSendMessageIntent"]),
     );
+    if (!cfg.modResults.NSRemindersUsageDescription) {
+      cfg.modResults.NSRemindersUsageDescription =
+        "LifeFlow mirrors your reminders into Apple Reminders so they show up on your iPhone, Apple Watch, and Mac.";
+    }
+    if (!cfg.modResults.NSRemindersFullAccessUsageDescription) {
+      cfg.modResults.NSRemindersFullAccessUsageDescription =
+        "LifeFlow mirrors your reminders into Apple Reminders so they show up on your iPhone, Apple Watch, and Mac.";
+    }
+    if (!cfg.modResults.NSAlarmKitUsageDescription) {
+      cfg.modResults.NSAlarmKitUsageDescription =
+        "LifeFlow uses AlarmKit (iOS 26+) so the alarms you set by voice ring even when the app is closed.";
+    }
     return cfg;
   });
 }

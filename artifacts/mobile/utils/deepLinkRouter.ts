@@ -59,6 +59,12 @@ export function handleDeepLink(url: string): boolean {
     case "account":
       router.push("/(tabs)/account");
       return true;
+    case "alarm":
+    case "alarms":
+    case "timer":
+    case "timers":
+      router.push("/(tabs)/account");
+      return true;
     case "today":
     case "dashboard":
     case "":

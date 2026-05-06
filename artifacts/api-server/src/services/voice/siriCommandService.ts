@@ -24,6 +24,8 @@ export const SUPPORTED_INTENTS = [
   "ask_today",
   "set_alarm",
   "set_timer",
+  "reminder_leave_early",
+  "reminder_doordash_ready",
   "unknown",
 ] as const;
 export type Intent = (typeof SUPPORTED_INTENTS)[number];
@@ -61,7 +63,10 @@ Slot guidance:
 - waze_next_event: { "filterTitle"?: string (e.g. a person's name to disambiguate) }
 - waze_family_pickup: { "filterTitle"?: string }
 - ask_today: {} (returns daily briefing)
-- set_alarm / set_timer: { "label"?: string, "at"?: ISO8601, "durationSeconds"?: integer }
+- set_alarm: { "label"?: string, "at": ISO8601 } (e.g. "wake me up at 6:30 am" → at: tomorrow 06:30)
+- set_timer: { "label"?: string, "durationSeconds": integer } (e.g. "set timer for 20 minutes" → 1200)
+- reminder_leave_early: { "filterTitle"?: string, "leadMinutes": integer } (e.g. "remind me to leave 20 min early for soccer practice")
+- reminder_doordash_ready: { "etaMinutes"?: integer } (e.g. "remind me when DoorDash is ready" → eta defaults to 30)
 - unknown: {} (use this if nothing else fits)
 
 Today is ${new Date().toISOString()}. Resolve relative times ("tomorrow at 5", "Friday") to absolute ISO8601.

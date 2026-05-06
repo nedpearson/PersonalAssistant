@@ -10,6 +10,8 @@ import * as grocery from "../groceryService";
 import * as tasks from "../taskService";
 import * as reminders from "../reminderService";
 import * as notes from "../noteService";
+import * as alarms from "../alarmService";
+import * as timers from "../timerService";
 import { executeDoorDashVoiceOrder, executeDoorDashReorder } from "../doordash/doordashVoiceAgent";
 import { getLatestDraft } from "../doordash/doordashCartDraftService";
 import { buildDeepLink } from "../doordash/doordashHandoffService";
@@ -283,10 +285,106 @@ export async function executeIntent(
         };
       }
 
-      case "meal_plan_request":
-      case "recipe_request":
-      case "set_alarm":
+      case "set_alarm": {
+        const at = asDate(slots.at);
+        if (!at) return { status: "needs_confirmation", spokenReply: "What time should I set the alarm for?" };
+        const label = asString(slots.label) ?? "Alarm";
+        const alarm = await alarms.createAlarm(userId, { label, triggerAt: at, source: "siri" });
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Alarm set for ${at.toLocaleString()}.`,
+          objectType: "alarm",
+          objectId: alarm.id,
+          deepLink: lifeflowLink(`alarm/${alarm.id}`),
+          data: { triggerAt: at.toISOString(), label },
+        };
+      }
+
       case "set_timer": {
+        const durRaw = asNumber(slots.durationSeconds);
+        if (!durRaw || durRaw <= 0) {
+          return { status: "needs_confirmation", spokenReply: "How long should the timer run?" };
+        }
+        // Clamp to [1s, 24h] to match POST /api/timers route validation.
+        const dur = Math.max(1, Math.min(24 * 60 * 60, Math.floor(durRaw)));
+        const label = asString(slots.label);
+        const timer = await timers.createTimer(userId, { label, durationSeconds: dur, source: "siri" });
+        const minutes = Math.round(dur / 60);
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Timer set for ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+          objectType: "timer",
+          objectId: timer.id,
+          deepLink: lifeflowLink(`timer/${timer.id}`),
+          data: { durationSeconds: dur, expiresAt: timer.expiresAt.toISOString() },
+        };
+      }
+
+      case "reminder_leave_early": {
+        const leadRaw = asNumber(slots.leadMinutes) ?? 20;
+        // Clamp lead time to [1 minute, 24 hours].
+        const lead = Math.max(1, Math.min(24 * 60, Math.floor(leadRaw)));
+        const filter = asString(slots.filterTitle);
+        const next = await findNextEventWithLocation(userId, filter ?? undefined);
+        if (!next) {
+          return {
+            status: "executed",
+            spokenReply: filter
+              ? `I couldn't find an upcoming event matching ${filter}.`
+              : "I couldn't find an upcoming event with a location.",
+          };
+        }
+        const remindAt = new Date(next.startsAt.getTime() - lead * 60 * 1000);
+        if (remindAt.getTime() <= Date.now()) {
+          return {
+            status: "executed",
+            spokenReply: `${next.title} is too soon — leaving now would be late by ${lead} minutes.`,
+          };
+        }
+        const reminder = await reminders.createReminder(userId, {
+          title: `Leave for ${next.title}`,
+          message: `Leave ${lead} minutes early to reach ${next.location}`,
+          remindAt,
+          linkedObjectType: "calendar_event",
+          linkedObjectId: next.eventId,
+        });
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `I'll remind you ${lead} minutes before ${next.title}.`,
+          objectType: "reminder",
+          objectId: reminder.id,
+          deepLink: lifeflowLink(`task/${reminder.id}`),
+          data: { remindAt: remindAt.toISOString(), leadMinutes: lead, eventTitle: next.title },
+        };
+      }
+
+      case "reminder_doordash_ready": {
+        const etaRaw = asNumber(slots.etaMinutes) ?? 30;
+        // Clamp ETA to [1 minute, 6 hours] — DoorDash never quotes longer.
+        const eta = Math.max(1, Math.min(6 * 60, Math.floor(etaRaw)));
+        const last = await getLatestDraft(userId);
+        const remindAt = new Date(Date.now() + eta * 60 * 1000);
+        const reminder = await reminders.createReminder(userId, {
+          title: "DoorDash order may be ready",
+          message: last?.draft.storeName
+            ? `${last.draft.storeName} estimated ready in ${eta} minutes`
+            : `Estimated ready in ${eta} minutes`,
+          remindAt,
+          linkedObjectType: "doordash_draft",
+          linkedObjectId: last?.draft.id ?? undefined,
+        });
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `I'll remind you in about ${eta} minutes when your DoorDash order should be ready.`,
+          objectType: "reminder",
+          objectId: reminder.id,
+          deepLink: lifeflowLink(`task/${reminder.id}`),
+          data: { remindAt: remindAt.toISOString(), etaMinutes: eta },
+        };
+      }
+
+      case "meal_plan_request":
+      case "recipe_request": {
         return {
           status: "needs_confirmation",
           spokenReply: `${intent.replace(/_/g, " ")} isn't wired up yet — I captured the request.`,

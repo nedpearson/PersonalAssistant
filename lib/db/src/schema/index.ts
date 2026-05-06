@@ -5,6 +5,7 @@ export * from "./devices";
 export * from "./accounts";
 export * from "./calendar";
 export * from "./tasks";
+export * from "./alarms";
 export * from "./voice";
 export * from "./notes";
 export * from "./grocery";
