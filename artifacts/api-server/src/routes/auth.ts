@@ -100,15 +100,11 @@ router.post("/auth/refresh", async (req, res) => {
 });
 
 router.post("/auth/logout", requireAuth, async (req, res) => {
-  const parsed = logoutSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(422).json({ error: "ValidationError", message: "refreshToken required" });
-    return;
-  }
-
+  // sessionId is now carried by the access token and validated in requireAuth,
+  // so we can revoke the current session directly without parsing the refresh token.
+  const { userId, sessionId } = req as AuthRequest;
   try {
-    const { sessionId } = await authService.verifyRefreshToken(parsed.data.refreshToken);
-    await authService.logout(sessionId, (req as AuthRequest).userId, getMeta(req));
+    await authService.logout(sessionId, userId, getMeta(req));
   } catch {
     // best-effort logout — always succeed from client perspective
   }

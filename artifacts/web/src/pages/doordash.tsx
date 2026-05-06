@@ -1,18 +1,100 @@
-import { Truck, Plus, Package, MapPin, Clock } from "lucide-react";
-import { EmptyState } from "@/components/EmptyState";
-import { StatusBadge } from "@/components/StatusBadge";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useState, useEffect } from "react";
+import { Truck, ExternalLink, ShoppingCart, Store, Clock, Check, Pencil } from "lucide-react";
+import { useGetDoorDashGroceryItems, useGetDoorDashPreferredStore, useSetDoorDashPreferredStore, useCreateDoorDashHandoff, useListDoorDashDrafts } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
+import { formatDistanceToNow } from "date-fns";
 
 export default function DoorDashPage() {
   const { toast } = useToast();
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [editingStore, setEditingStore] = useState(false);
+  const [storeInput, setStoreInput] = useState("");
 
-  function showComingSoon() {
-    toast({ title: "Coming soon", description: "DoorDash integration will be available in a future update." });
+  const { data: groceryData, isLoading: groceryLoading } = useGetDoorDashGroceryItems();
+
+  useEffect(() => {
+    if (groceryData?.items) {
+      setSelectedIds(new Set(groceryData.items.map((i) => i.id)));
+    }
+  }, [groceryData]);
+
+  const { data: storeData, refetch: refetchStore } = useGetDoorDashPreferredStore();
+  const setStore = useSetDoorDashPreferredStore();
+  const createHandoff = useCreateDoorDashHandoff();
+  const { data: draftsData, refetch: refetchDrafts } = useListDoorDashDrafts();
+
+  const items = groceryData?.items ?? [];
+  const preferredStore = storeData;
+
+  function toggleItem(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }
+
+  function toggleAll() {
+    if (selectedIds.size === items.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(items.map((i) => i.id)));
+    }
+  }
+
+  async function saveStore() {
+    const trimmed = storeInput.trim();
+    if (!trimmed) return;
+    const isUrl = trimmed.startsWith("http");
+    await setStore.mutateAsync({
+      data: isUrl
+        ? { storeUrl: trimmed, storeName: undefined, storeId: undefined }
+        : { storeName: trimmed, storeUrl: undefined, storeId: undefined },
+    });
+    await refetchStore();
+    setEditingStore(false);
+    setStoreInput("");
+    toast({ title: "Store saved" });
+  }
+
+  async function openInDoorDash() {
+    const chosen = items.filter((i) => selectedIds.has(i.id));
+    if (chosen.length === 0) {
+      toast({ title: "Select at least one item", variant: "destructive" });
+      return;
+    }
+    try {
+      const result = await createHandoff.mutateAsync({
+        data: {
+          storeName: preferredStore?.storeName ?? undefined,
+          storeId: preferredStore?.storeId ?? undefined,
+          storeUrl: preferredStore?.storeUrl ?? undefined,
+          items: chosen.map((i) => ({
+            groceryItemId: i.id,
+            name: i.name,
+            quantity: i.quantity ?? 1,
+            unit: i.unit ?? undefined,
+          })),
+        },
+      });
+      await refetchDrafts();
+      window.open(result.deepLinkUrl, "_blank", "noopener,noreferrer");
+      toast({
+        title: "Opening DoorDash",
+        description: `${chosen.length} item${chosen.length !== 1 ? "s" : ""} ready to add`,
+      });
+    } catch {
+      toast({ title: "Failed to create order", variant: "destructive" });
+    }
+  }
+
+  const drafts = draftsData?.drafts ?? [];
+  const allSelected = items.length > 0 && selectedIds.size === items.length;
 
   return (
     <div className="flex h-full flex-col">
+      {/* Header */}
       <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-6 py-4">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50">
@@ -20,73 +102,167 @@ export default function DoorDashPage() {
           </div>
           <div>
             <h1 className="text-base font-semibold text-zinc-900">DoorDash</h1>
-            <p className="text-xs text-zinc-500">Order from your grocery list and meal plan</p>
+            <p className="text-xs text-zinc-500">Order from your grocery list</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <StatusBadge status="coming-soon" />
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span>
-                <button
-                  disabled
-                  className="flex cursor-not-allowed items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-400"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  New Order
-                </button>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>DoorDash ordering coming soon</TooltipContent>
-          </Tooltip>
-        </div>
+        <button
+          onClick={openInDoorDash}
+          disabled={createHandoff.isPending || selectedIds.size === 0}
+          className="flex items-center gap-1.5 rounded-lg bg-red-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <ExternalLink className="h-3.5 w-3.5" />
+          {createHandoff.isPending ? "Opening…" : "Open in DoorDash"}
+        </button>
       </div>
 
-      <div className="flex-1 overflow-auto px-6 py-6">
-        <div className="mx-auto max-w-2xl space-y-4">
-          {/* Feature preview cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {[
-              { icon: Package, label: "Order from grocery list", desc: "Auto-order missing ingredients" },
-              { icon: MapPin, label: "Saved addresses", desc: "Home, work, and more" },
-              { icon: Clock, label: "Scheduled delivery", desc: "Plan ahead for the week" },
-            ].map((feat) => (
-              <button
-                key={feat.label}
-                onClick={showComingSoon}
-                className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-4 text-left hover:border-zinc-300 hover:shadow-sm transition-all"
-              >
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50">
-                  <feat.icon className="h-4 w-4 text-red-500" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-zinc-800">{feat.label}</p>
-                  <p className="text-xs text-zinc-500">{feat.desc}</p>
-                </div>
-              </button>
-            ))}
-          </div>
-
-          <div className="rounded-xl border border-zinc-200 bg-white">
-            <div className="border-b border-zinc-100 px-5 py-3">
-              <h2 className="text-sm font-semibold text-zinc-800">Recent orders</h2>
+      <div className="flex-1 overflow-auto px-6 py-6 space-y-4">
+        {/* Preferred store */}
+        <div className="rounded-xl border border-zinc-200 bg-white">
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3">
+            <div className="flex items-center gap-2">
+              <Store className="h-4 w-4 text-zinc-400" />
+              <h2 className="text-sm font-semibold text-zinc-800">Preferred store</h2>
             </div>
-            <EmptyState
-              icon={<Truck className="h-6 w-6 text-zinc-400" />}
-              title="No orders yet"
-              description="Connect your DoorDash account to view order history and place orders directly from your grocery list."
-              action={
+            <button
+              onClick={() => {
+                setEditingStore(true);
+                setStoreInput(
+                  preferredStore?.storeUrl ?? preferredStore?.storeName ?? ""
+                );
+              }}
+              className="flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-800"
+            >
+              <Pencil className="h-3 w-3" />
+              Edit
+            </button>
+          </div>
+          <div className="px-5 py-4">
+            {editingStore ? (
+              <div className="flex gap-2">
+                <input
+                  autoFocus
+                  value={storeInput}
+                  onChange={(e) => setStoreInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && saveStore()}
+                  placeholder="Store name or DoorDash store URL"
+                  className="flex-1 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm focus:border-red-400 focus:outline-none"
+                />
                 <button
-                  onClick={showComingSoon}
-                  className="rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white hover:bg-red-600 transition-colors"
+                  onClick={saveStore}
+                  disabled={setStore.isPending}
+                  className="rounded-lg bg-red-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-600 disabled:opacity-50"
                 >
-                  Connect DoorDash
+                  Save
                 </button>
-              }
-              className="py-12"
-            />
+                <button
+                  onClick={() => setEditingStore(false)}
+                  className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : preferredStore?.storeName || preferredStore?.storeUrl ? (
+              <p className="text-sm text-zinc-700">
+                {preferredStore.storeUrl
+                  ? <a href={preferredStore.storeUrl} target="_blank" rel="noopener noreferrer" className="text-red-500 underline underline-offset-2 break-all">{preferredStore.storeUrl}</a>
+                  : preferredStore.storeName}
+              </p>
+            ) : (
+              <p className="text-sm text-zinc-400 italic">
+                No store saved — we'll open DoorDash search. Click Edit to set a store.
+              </p>
+            )}
           </div>
         </div>
+
+        {/* Grocery items */}
+        <div className="rounded-xl border border-zinc-200 bg-white">
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3">
+            <div className="flex items-center gap-2">
+              <ShoppingCart className="h-4 w-4 text-zinc-400" />
+              <h2 className="text-sm font-semibold text-zinc-800">
+                Grocery list{" "}
+                <span className="font-normal text-zinc-400">({selectedIds.size} selected)</span>
+              </h2>
+            </div>
+            {items.length > 0 && (
+              <button onClick={toggleAll} className="text-xs text-zinc-500 hover:text-zinc-800">
+                {allSelected ? "Deselect all" : "Select all"}
+              </button>
+            )}
+          </div>
+
+          {groceryLoading ? (
+            <div className="px-5 py-8 text-center text-sm text-zinc-400">Loading…</div>
+          ) : items.length === 0 ? (
+            <div className="px-5 py-8 text-center">
+              <ShoppingCart className="mx-auto mb-2 h-6 w-6 text-zinc-300" />
+              <p className="text-sm text-zinc-500">Your grocery list is empty</p>
+              <p className="text-xs text-zinc-400 mt-1">Add items to your grocery list to order via DoorDash</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-zinc-100">
+              {items.map((item) => {
+                const checked = selectedIds.has(item.id);
+                return (
+                  <li key={item.id}>
+                    <button
+                      onClick={() => toggleItem(item.id)}
+                      className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-zinc-50 transition-colors"
+                    >
+                      <div
+                        className={`flex h-4.5 w-4.5 flex-shrink-0 items-center justify-center rounded border transition-colors ${
+                          checked ? "border-red-500 bg-red-500" : "border-zinc-300 bg-white"
+                        }`}
+                        style={{ minWidth: 18, minHeight: 18 }}
+                      >
+                        {checked && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-zinc-800 truncate">{item.name}</p>
+                        {item.categoryName && (
+                          <p className="text-xs text-zinc-400">{item.categoryName}</p>
+                        )}
+                      </div>
+                      <span className="text-xs text-zinc-500 shrink-0">
+                        {item.quantity !== 1 || item.unit
+                          ? `${item.quantity}${item.unit ? ` ${item.unit}` : ""}`
+                          : ""}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        {/* Order history */}
+        {drafts.length > 0 && (
+          <div className="rounded-xl border border-zinc-200 bg-white">
+            <div className="flex items-center gap-2 border-b border-zinc-100 px-5 py-3">
+              <Clock className="h-4 w-4 text-zinc-400" />
+              <h2 className="text-sm font-semibold text-zinc-800">Recent orders sent to DoorDash</h2>
+            </div>
+            <ul className="divide-y divide-zinc-100">
+              {drafts.slice(0, 5).map((draft) => (
+                <li key={draft.id} className="px-5 py-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium text-zinc-800">
+                      {draft.storeName ?? "DoorDash"}
+                    </p>
+                    <p className="text-xs text-zinc-400">
+                      {formatDistanceToNow(new Date(draft.createdAt), { addSuffix: true })}
+                    </p>
+                  </div>
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    {draft.items.map((i) => i.name).join(", ")}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </div>
   );

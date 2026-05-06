@@ -27,6 +27,7 @@ import type {
   ChangePasswordRequest,
   ConvertNoteToTaskResponse,
   CreateCalendarEventRequest,
+  CreateDoorDashHandoffRequest,
   CreateGroceryCategoryRequest,
   CreateGroceryItemRequest,
   CreateGroceryListRequest,
@@ -36,6 +37,10 @@ import type {
   CreateReminderRequest,
   CreateTaskRequest,
   DeviceResponse,
+  DoorDashDraftListResponse,
+  DoorDashGroceryItemsResponse,
+  DoorDashHandoffResponse,
+  DoorDashPreferredStoreResponse,
   EmailSyncRequest,
   EmailSyncResult,
   EmailThreadListResponse,
@@ -84,6 +89,7 @@ import type {
   RepeatLastWeekResponse,
   SendEmailRequest,
   SendEmailResponse,
+  SetDoorDashPreferredStoreRequest,
   SystemInfo,
   TaskListResponse,
   TaskResponse,
@@ -4278,6 +4284,416 @@ export const useConvertNoteToGrocery = <
 > => {
   return useMutation(getConvertNoteToGroceryMutationOptions(options));
 };
+
+/**
+ * @summary List unpurchased grocery items for DoorDash ordering
+ */
+export const getGetDoorDashGroceryItemsUrl = () => {
+  return `/api/doordash/grocery-items`;
+};
+
+export const getDoorDashGroceryItems = async (
+  options?: RequestInit,
+): Promise<DoorDashGroceryItemsResponse> => {
+  return customFetch<DoorDashGroceryItemsResponse>(
+    getGetDoorDashGroceryItemsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetDoorDashGroceryItemsQueryKey = () => {
+  return [`/api/doordash/grocery-items`] as const;
+};
+
+export const getGetDoorDashGroceryItemsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDoorDashGroceryItems>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDoorDashGroceryItems>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDoorDashGroceryItemsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDoorDashGroceryItems>>
+  > = ({ signal }) => getDoorDashGroceryItems({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDoorDashGroceryItems>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDoorDashGroceryItemsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDoorDashGroceryItems>>
+>;
+export type GetDoorDashGroceryItemsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List unpurchased grocery items for DoorDash ordering
+ */
+
+export function useGetDoorDashGroceryItems<
+  TData = Awaited<ReturnType<typeof getDoorDashGroceryItems>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDoorDashGroceryItems>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDoorDashGroceryItemsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get the user's saved preferred DoorDash store
+ */
+export const getGetDoorDashPreferredStoreUrl = () => {
+  return `/api/doordash/preferred-store`;
+};
+
+export const getDoorDashPreferredStore = async (
+  options?: RequestInit,
+): Promise<DoorDashPreferredStoreResponse> => {
+  return customFetch<DoorDashPreferredStoreResponse>(
+    getGetDoorDashPreferredStoreUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetDoorDashPreferredStoreQueryKey = () => {
+  return [`/api/doordash/preferred-store`] as const;
+};
+
+export const getGetDoorDashPreferredStoreQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDoorDashPreferredStore>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDoorDashPreferredStore>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDoorDashPreferredStoreQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDoorDashPreferredStore>>
+  > = ({ signal }) => getDoorDashPreferredStore({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDoorDashPreferredStore>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDoorDashPreferredStoreQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDoorDashPreferredStore>>
+>;
+export type GetDoorDashPreferredStoreQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get the user's saved preferred DoorDash store
+ */
+
+export function useGetDoorDashPreferredStore<
+  TData = Awaited<ReturnType<typeof getDoorDashPreferredStore>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDoorDashPreferredStore>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDoorDashPreferredStoreQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Save the user's preferred DoorDash store
+ */
+export const getSetDoorDashPreferredStoreUrl = () => {
+  return `/api/doordash/preferred-store`;
+};
+
+export const setDoorDashPreferredStore = async (
+  setDoorDashPreferredStoreRequest: SetDoorDashPreferredStoreRequest,
+  options?: RequestInit,
+): Promise<DoorDashPreferredStoreResponse> => {
+  return customFetch<DoorDashPreferredStoreResponse>(
+    getSetDoorDashPreferredStoreUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(setDoorDashPreferredStoreRequest),
+    },
+  );
+};
+
+export const getSetDoorDashPreferredStoreMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setDoorDashPreferredStore>>,
+    TError,
+    { data: BodyType<SetDoorDashPreferredStoreRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setDoorDashPreferredStore>>,
+  TError,
+  { data: BodyType<SetDoorDashPreferredStoreRequest> },
+  TContext
+> => {
+  const mutationKey = ["setDoorDashPreferredStore"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setDoorDashPreferredStore>>,
+    { data: BodyType<SetDoorDashPreferredStoreRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setDoorDashPreferredStore(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetDoorDashPreferredStoreMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setDoorDashPreferredStore>>
+>;
+export type SetDoorDashPreferredStoreMutationBody =
+  BodyType<SetDoorDashPreferredStoreRequest>;
+export type SetDoorDashPreferredStoreMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Save the user's preferred DoorDash store
+ */
+export const useSetDoorDashPreferredStore = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setDoorDashPreferredStore>>,
+    TError,
+    { data: BodyType<SetDoorDashPreferredStoreRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setDoorDashPreferredStore>>,
+  TError,
+  { data: BodyType<SetDoorDashPreferredStoreRequest> },
+  TContext
+> => {
+  return useMutation(getSetDoorDashPreferredStoreMutationOptions(options));
+};
+
+/**
+ * @summary Create a DoorDash order draft and generate a handoff deep link
+ */
+export const getCreateDoorDashHandoffUrl = () => {
+  return `/api/doordash/handoff`;
+};
+
+export const createDoorDashHandoff = async (
+  createDoorDashHandoffRequest: CreateDoorDashHandoffRequest,
+  options?: RequestInit,
+): Promise<DoorDashHandoffResponse> => {
+  return customFetch<DoorDashHandoffResponse>(getCreateDoorDashHandoffUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createDoorDashHandoffRequest),
+  });
+};
+
+export const getCreateDoorDashHandoffMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createDoorDashHandoff>>,
+    TError,
+    { data: BodyType<CreateDoorDashHandoffRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createDoorDashHandoff>>,
+  TError,
+  { data: BodyType<CreateDoorDashHandoffRequest> },
+  TContext
+> => {
+  const mutationKey = ["createDoorDashHandoff"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createDoorDashHandoff>>,
+    { data: BodyType<CreateDoorDashHandoffRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createDoorDashHandoff(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateDoorDashHandoffMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createDoorDashHandoff>>
+>;
+export type CreateDoorDashHandoffMutationBody =
+  BodyType<CreateDoorDashHandoffRequest>;
+export type CreateDoorDashHandoffMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a DoorDash order draft and generate a handoff deep link
+ */
+export const useCreateDoorDashHandoff = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createDoorDashHandoff>>,
+    TError,
+    { data: BodyType<CreateDoorDashHandoffRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createDoorDashHandoff>>,
+  TError,
+  { data: BodyType<CreateDoorDashHandoffRequest> },
+  TContext
+> => {
+  return useMutation(getCreateDoorDashHandoffMutationOptions(options));
+};
+
+/**
+ * @summary List previous DoorDash order drafts
+ */
+export const getListDoorDashDraftsUrl = () => {
+  return `/api/doordash/drafts`;
+};
+
+export const listDoorDashDrafts = async (
+  options?: RequestInit,
+): Promise<DoorDashDraftListResponse> => {
+  return customFetch<DoorDashDraftListResponse>(getListDoorDashDraftsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListDoorDashDraftsQueryKey = () => {
+  return [`/api/doordash/drafts`] as const;
+};
+
+export const getListDoorDashDraftsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listDoorDashDrafts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashDrafts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListDoorDashDraftsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listDoorDashDrafts>>
+  > = ({ signal }) => listDoorDashDrafts({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashDrafts>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListDoorDashDraftsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listDoorDashDrafts>>
+>;
+export type ListDoorDashDraftsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List previous DoorDash order drafts
+ */
+
+export function useListDoorDashDrafts<
+  TData = Awaited<ReturnType<typeof listDoorDashDrafts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashDrafts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListDoorDashDraftsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary List grocery lists

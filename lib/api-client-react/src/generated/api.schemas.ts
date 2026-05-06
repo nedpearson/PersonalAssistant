@@ -420,6 +420,72 @@ export interface ConvertNoteToTaskResponse {
   note: NoteItem;
 }
 
+export interface DoorDashGroceryItem {
+  id: string;
+  name: string;
+  quantity: number;
+  unit?: string | null;
+  notes?: string | null;
+  categoryId?: string | null;
+  categoryName?: string | null;
+}
+
+export interface DoorDashGroceryItemsResponse {
+  items: DoorDashGroceryItem[];
+}
+
+export interface DoorDashPreferredStoreResponse {
+  storeId: string | null;
+  storeName: string | null;
+  storeUrl: string | null;
+}
+
+export interface SetDoorDashPreferredStoreRequest {
+  storeId?: string;
+  storeName?: string;
+  storeUrl?: string;
+}
+
+export interface DoorDashHandoffItem {
+  groceryItemId?: string | null;
+  name: string;
+  quantity?: number;
+  unit?: string | null;
+}
+
+export interface CreateDoorDashHandoffRequest {
+  storeId?: string;
+  storeName?: string;
+  storeUrl?: string;
+  /** @minItems 1 */
+  items: DoorDashHandoffItem[];
+}
+
+export interface DoorDashHandoffResponse {
+  deepLinkUrl: string;
+  draftId: string;
+}
+
+export interface DoorDashDraftItemDetail {
+  id: string;
+  name: string;
+  quantity: number;
+  unit?: string | null;
+  groceryItemId?: string | null;
+}
+
+export interface DoorDashDraftDetail {
+  id: string;
+  storeId?: string | null;
+  storeName?: string | null;
+  createdAt: string;
+  items: DoorDashDraftItemDetail[];
+}
+
+export interface DoorDashDraftListResponse {
+  drafts: DoorDashDraftDetail[];
+}
+
 export interface GroceryListItem {
   id: string;
   userId: string;

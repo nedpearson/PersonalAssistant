@@ -28,6 +28,8 @@ tags:
     description: Reminders attached to tasks, events, groceries, or meals
   - name: notes
     description: Text and voice-transcript notes
+  - name: doordash
+    description: DoorDash grocery cart handoff and order management
 paths:
   /healthz:
     get:
@@ -1164,6 +1166,93 @@ paths:
               schema:
                 $ref: "#/components/schemas/PlaceholderResponse"
 
+
+  # ─── DoorDash ────────────────────────────────────────────────────────────────
+  /doordash/grocery-items:
+    get:
+      operationId: getDoorDashGroceryItems
+      tags: [doordash]
+      summary: List unpurchased grocery items for DoorDash ordering
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Grocery items available to order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashGroceryItemsResponse"
+
+  /doordash/preferred-store:
+    get:
+      operationId: getDoorDashPreferredStore
+      tags: [doordash]
+      summary: Get the user's saved preferred DoorDash store
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Preferred store (may have null fields if not yet saved)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashPreferredStoreResponse"
+    put:
+      operationId: setDoorDashPreferredStore
+      tags: [doordash]
+      summary: Save the user's preferred DoorDash store
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetDoorDashPreferredStoreRequest"
+      responses:
+        "200":
+          description: Updated preferred store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashPreferredStoreResponse"
+
+  /doordash/handoff:
+    post:
+      operationId: createDoorDashHandoff
+      tags: [doordash]
+      summary: Create a DoorDash order draft and generate a handoff deep link
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDoorDashHandoffRequest"
+      responses:
+        "201":
+          description: Handoff created with deep link URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashHandoffResponse"
+
+  /doordash/drafts:
+    get:
+      operationId: listDoorDashDrafts
+      tags: [doordash]
+      summary: List previous DoorDash order drafts
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of order drafts with their items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashDraftListResponse"
+
   # ─── Grocery Lists ────────────────────────────────────────────────────────────
 
   /grocery/lists:
@@ -1881,6 +1970,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OkResponse"
+
 
 components:
   securitySchemes:
@@ -2764,6 +2854,158 @@ components:
           $ref: "#/components/schemas/NoteItem"
       required: [task, note]
 
+
+    # ─── DoorDash schemas ────────────────────────────────────────────────────
+
+    DoorDashGroceryItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+        categoryName:
+          type: string
+          nullable: true
+      required: [id, name, quantity]
+
+    DoorDashGroceryItemsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DoorDashGroceryItem"
+      required: [items]
+
+    DoorDashPreferredStoreResponse:
+      type: object
+      properties:
+        storeId:
+          type: string
+          nullable: true
+        storeName:
+          type: string
+          nullable: true
+        storeUrl:
+          type: string
+          nullable: true
+      required: [storeId, storeName, storeUrl]
+
+    SetDoorDashPreferredStoreRequest:
+      type: object
+      properties:
+        storeId:
+          type: string
+        storeName:
+          type: string
+        storeUrl:
+          type: string
+
+    DoorDashHandoffItem:
+      type: object
+      properties:
+        groceryItemId:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+          nullable: true
+      required: [name]
+
+    CreateDoorDashHandoffRequest:
+      type: object
+      properties:
+        storeId:
+          type: string
+        storeName:
+          type: string
+        storeUrl:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DoorDashHandoffItem"
+          minItems: 1
+      required: [items]
+
+    DoorDashHandoffResponse:
+      type: object
+      properties:
+        deepLinkUrl:
+          type: string
+        draftId:
+          type: string
+          format: uuid
+      required: [deepLinkUrl, draftId]
+
+    DoorDashDraftItemDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+          nullable: true
+        groceryItemId:
+          type: string
+          format: uuid
+          nullable: true
+      required: [id, name, quantity]
+
+    DoorDashDraftDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        storeId:
+          type: string
+          nullable: true
+        storeName:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DoorDashDraftItemDetail"
+      required: [id, createdAt, items]
+
+    DoorDashDraftListResponse:
+      type: object
+      properties:
+        drafts:
+          type: array
+          items:
+            $ref: "#/components/schemas/DoorDashDraftDetail"
+      required: [drafts]
+
     # ─── Grocery schemas ───────────────────────────────────────────────────────
 
     GroceryListItem:
@@ -3290,3 +3532,4 @@ components:
           items:
             $ref: "#/components/schemas/GroceryItemDetail"
       required: [added, items]
+

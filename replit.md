@@ -56,7 +56,8 @@ LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Ca
 - Full email/password **authentication** shared across web and mobile (register, login, logout, refresh, `/auth/me`)
 - **Full app shell** — web: `AppLayout` with 12-section sidebar (Dashboard, Calendar, Gmail, Tasks, Notes, Family, Groceries, Meals, DoorDash, Fridge Scanner, AI Inbox, Settings) + Cmd+K command palette; mobile: 5-tab bar (Today, Voice, Calendar, Groceries, More) with 8 hidden screens accessible from More
 - **Reusable UI components** — `EmptyState`, `LoadingState`, `ErrorState`, `StatusBadge`, `ConfirmDialog`, `DetailDrawer` (web); `StatusBadge` (mobile)
-- **Stub section pages** — DoorDash, Meals, Fridge Scanner, Family all have rich placeholder UIs with disabled buttons/tooltips and "coming soon" treatment; every element is clickable or clearly disabled
+- **DoorDash deep link handoff** — live integration on web + mobile: select unpurchased grocery items, save a preferred store (name or URL), tap "Open in DoorDash" to create a draft order and open DoorDash to the right store. Order history shown below.
+- **Stub section pages** — Meals, Fridge Scanner, Family still have rich placeholder UIs with "coming soon" treatment
 - **Device registration** on login (fingerprint stored in metadata, upserts on re-registration)
 - **Audit log** written on every auth event (register, login, login failure, logout)
 - **Sync-ready DB schema** (45 tables + auth_sessions, all with sync envelope) and offline-sync design doc

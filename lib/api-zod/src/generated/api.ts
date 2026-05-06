@@ -905,6 +905,90 @@ export const ConvertNoteToGroceryResponse = zod.object({
 });
 
 /**
+ * @summary List unpurchased grocery items for DoorDash ordering
+ */
+export const GetDoorDashGroceryItemsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      name: zod.string(),
+      quantity: zod.number(),
+      unit: zod.string().nullish(),
+      notes: zod.string().nullish(),
+      categoryId: zod.string().uuid().nullish(),
+      categoryName: zod.string().nullish(),
+    }),
+  ),
+});
+
+/**
+ * @summary Get the user's saved preferred DoorDash store
+ */
+export const GetDoorDashPreferredStoreResponse = zod.object({
+  storeId: zod.string().nullable(),
+  storeName: zod.string().nullable(),
+  storeUrl: zod.string().nullable(),
+});
+
+/**
+ * @summary Save the user's preferred DoorDash store
+ */
+export const SetDoorDashPreferredStoreBody = zod.object({
+  storeId: zod.string().optional(),
+  storeName: zod.string().optional(),
+  storeUrl: zod.string().optional(),
+});
+
+export const SetDoorDashPreferredStoreResponse = zod.object({
+  storeId: zod.string().nullable(),
+  storeName: zod.string().nullable(),
+  storeUrl: zod.string().nullable(),
+});
+
+/**
+ * @summary Create a DoorDash order draft and generate a handoff deep link
+ */
+
+export const CreateDoorDashHandoffBody = zod.object({
+  storeId: zod.string().optional(),
+  storeName: zod.string().optional(),
+  storeUrl: zod.string().optional(),
+  items: zod
+    .array(
+      zod.object({
+        groceryItemId: zod.string().uuid().nullish(),
+        name: zod.string(),
+        quantity: zod.number().optional(),
+        unit: zod.string().nullish(),
+      }),
+    )
+    .min(1),
+});
+
+/**
+ * @summary List previous DoorDash order drafts
+ */
+export const ListDoorDashDraftsResponse = zod.object({
+  drafts: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      storeId: zod.string().nullish(),
+      storeName: zod.string().nullish(),
+      createdAt: zod.coerce.date(),
+      items: zod.array(
+        zod.object({
+          id: zod.string().uuid(),
+          name: zod.string(),
+          quantity: zod.number(),
+          unit: zod.string().nullish(),
+          groceryItemId: zod.string().uuid().nullish(),
+        }),
+      ),
+    }),
+  ),
+});
+
+/**
  * @summary List grocery lists
  */
 export const ListGroceryListsResponse = zod.object({

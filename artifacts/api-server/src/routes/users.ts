@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { z } from "zod/v4";
 import { userService } from "../services/user";
 import { encryptionService } from "../services/encryption";
+import { authService } from "../services/auth";
 import { requireAuth, type AuthRequest } from "../middleware/requireAuth";
 
 const router: IRouter = Router();
@@ -59,6 +60,9 @@ router.patch("/users/me/password", requireAuth, async (req, res) => {
 
   const passwordHash = await encryptionService.hashPassword(parsed.data.newPassword);
   await userService.update(user.id, { passwordHash });
+  // Revoke all existing sessions so any attacker holding a stolen token is
+  // immediately evicted when the real user changes their password.
+  await authService.revokeAllUserSessions(user.id);
   res.status(204).send();
 });
 

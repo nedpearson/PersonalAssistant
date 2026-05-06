@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, ne } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { authSessionsTable } from "@workspace/db/schema";
 import { encryptionService } from "./encryption";
@@ -13,8 +13,12 @@ if (!JWT_SECRET) throw new Error("JWT_SECRET is required");
 const ACCESS_TOKEN_TTL = 15 * 60; // 15 min in seconds
 const REFRESH_TOKEN_TTL = 7 * 24 * 60 * 60; // 7 days in seconds
 
+type UserId = `${string}-${string}-${string}-${string}-${string}`;
+
 export interface AccessTokenPayload {
   sub: string;
+  /** Session this access token is bound to — validated server-side on every request. */
+  sessionId: string;
   type: "access";
   iat?: number;
   exp?: number;
@@ -29,22 +33,34 @@ export interface RefreshTokenPayload {
 }
 
 export const authService = {
-  signAccessToken(userId: string): string {
-    const payload: AccessTokenPayload = { sub: userId, type: "access" };
+  signAccessToken(userId: string, sessionId: string): string {
+    const payload: AccessTokenPayload = { sub: userId, sessionId, type: "access" };
     return jwt.sign(payload, JWT_SECRET!, { expiresIn: ACCESS_TOKEN_TTL });
   },
 
-  async signRefreshToken(
+  verifyAccessToken(token: string): AccessTokenPayload {
+    const payload = jwt.verify(token, JWT_SECRET!) as AccessTokenPayload;
+    if (payload.type !== "access") throw new Error("Not an access token");
+    return payload;
+  },
+
+  /**
+   * Creates a DB session row and returns signed refresh + access tokens as a
+   * matched pair sharing the same sessionId. Callers must use this instead of
+   * calling signAccessToken/signRefreshToken independently so the binding is
+   * always consistent.
+   */
+  async createTokenPair(
     userId: string,
     meta: { deviceFingerprint?: string; ip?: string; userAgent?: string },
-  ): Promise<string> {
+  ): Promise<{ accessToken: string; refreshToken: string; expiresIn: number; sessionId: string }> {
     const sessionId = crypto.randomUUID();
     const rawToken = crypto.randomBytes(40).toString("hex");
     const tokenHash = encryptionService.hashToken(rawToken);
 
     await db.insert(authSessionsTable).values({
-      id: sessionId as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId as `${string}-${string}-${string}-${string}-${string}`,
+      id: sessionId as UserId,
+      userId: userId as UserId,
       refreshTokenHash: tokenHash,
       deviceFingerprint: meta.deviceFingerprint,
       ip: meta.ip,
@@ -53,22 +69,19 @@ export const authService = {
       source: "system",
     });
 
-    const payload: RefreshTokenPayload = {
-      sub: userId,
-      sessionId,
-      type: "refresh",
-    };
-    return jwt.sign(
-      { ...payload, rawToken } as Record<string, unknown>,
-      JWT_SECRET!,
-      { expiresIn: REFRESH_TOKEN_TTL },
-    );
-  },
+    const refreshPayload: RefreshTokenPayload = { sub: userId, sessionId, type: "refresh" };
+    const [accessToken, refreshToken] = await Promise.all([
+      this.signAccessToken(userId, sessionId),
+      Promise.resolve(
+        jwt.sign(
+          { ...refreshPayload, rawToken } as Record<string, unknown>,
+          JWT_SECRET!,
+          { expiresIn: REFRESH_TOKEN_TTL },
+        ),
+      ),
+    ]);
 
-  verifyAccessToken(token: string): AccessTokenPayload {
-    const payload = jwt.verify(token, JWT_SECRET!) as AccessTokenPayload;
-    if (payload.type !== "access") throw new Error("Not an access token");
-    return payload;
+    return { accessToken, refreshToken, expiresIn: ACCESS_TOKEN_TTL, sessionId };
   },
 
   async verifyRefreshToken(
@@ -82,10 +95,7 @@ export const authService = {
     const tokenHash = encryptionService.hashToken(payload.rawToken);
     const session = await db.query.authSessionsTable.findFirst({
       where: and(
-        eq(
-          authSessionsTable.id,
-          payload.sessionId as `${string}-${string}-${string}-${string}-${string}`,
-        ),
+        eq(authSessionsTable.id, payload.sessionId as UserId),
         eq(authSessionsTable.refreshTokenHash, tokenHash),
         eq(authSessionsTable.status, "active"),
         gt(authSessionsTable.expiresAt, new Date()),
@@ -100,12 +110,21 @@ export const authService = {
     await db
       .update(authSessionsTable)
       .set({ revokedAt: new Date(), status: "cancelled", updatedAt: new Date() })
-      .where(
-        eq(
-          authSessionsTable.id,
-          sessionId as `${string}-${string}-${string}-${string}-${string}`,
-        ),
-      );
+      .where(eq(authSessionsTable.id, sessionId as UserId));
+  },
+
+  async revokeAllUserSessions(userId: string, exceptSessionId?: string): Promise<void> {
+    const conditions = [
+      eq(authSessionsTable.userId, userId as UserId),
+      eq(authSessionsTable.status, "active"),
+    ];
+    if (exceptSessionId) {
+      conditions.push(ne(authSessionsTable.id, exceptSessionId as UserId));
+    }
+    await db
+      .update(authSessionsTable)
+      .set({ revokedAt: new Date(), status: "cancelled", updatedAt: new Date() })
+      .where(and(...conditions));
   },
 
   async register(
@@ -139,10 +158,7 @@ export const authService = {
       source: meta.platform === "mobile" ? "mobile" : "web",
     });
 
-    const [accessToken, refreshToken] = await Promise.all([
-      this.signAccessToken(user.id),
-      this.signRefreshToken(user.id, meta),
-    ]);
+    const { accessToken, refreshToken } = await this.createTokenPair(user.id, meta);
 
     return {
       accessToken,
@@ -185,10 +201,7 @@ export const authService = {
       source: meta.platform === "mobile" ? "mobile" : "web",
     });
 
-    const [accessToken, refreshToken] = await Promise.all([
-      this.signAccessToken(user.id),
-      this.signRefreshToken(user.id, meta),
-    ]);
+    const { accessToken, refreshToken } = await this.createTokenPair(user.id, meta);
 
     return {
       accessToken,
@@ -202,16 +215,42 @@ export const authService = {
     refreshToken: string,
     meta: { ip?: string; userAgent?: string },
   ) {
-    const { userId, sessionId } = await this.verifyRefreshToken(refreshToken);
-    await this.revokeSession(sessionId); // rotate: revoke old, issue new
+    // Decode and verify JWT signature + expiry first
+    const payload = jwt.verify(refreshToken, JWT_SECRET!) as RefreshTokenPayload & {
+      rawToken: string;
+    };
+    if (payload.type !== "refresh") throw new Error("Not a refresh token");
 
+    const tokenHash = encryptionService.hashToken(payload.rawToken);
+
+    // Atomically claim (revoke) the session in a single UPDATE...RETURNING.
+    // The WHERE guard on status='active' means only one concurrent request can
+    // succeed — the second will find the row already cancelled and get back an
+    // empty array, eliminating the TOCTOU race in verify-then-revoke.
+    const claimed = await db
+      .update(authSessionsTable)
+      .set({ revokedAt: new Date(), status: "cancelled", updatedAt: new Date() })
+      .where(
+        and(
+          eq(authSessionsTable.id, payload.sessionId as UserId),
+          eq(authSessionsTable.refreshTokenHash, tokenHash),
+          eq(authSessionsTable.status, "active"),
+          gt(authSessionsTable.expiresAt, new Date()),
+        ),
+      )
+      .returning({ userId: authSessionsTable.userId });
+
+    if (claimed.length === 0) {
+      throw Object.assign(new Error("Session not found, expired, or already used"), { status: 401 });
+    }
+
+    // Use the userId from the DB claim result as the authoritative identity —
+    // do not trust payload.sub beyond what the signature already guarantees.
+    const userId = claimed[0].userId;
     const user = await userService.findById(userId);
     if (!user) throw Object.assign(new Error("User not found"), { status: 401 });
 
-    const [newAccess, newRefresh] = await Promise.all([
-      this.signAccessToken(userId),
-      this.signRefreshToken(userId, meta),
-    ]);
+    const { accessToken: newAccess, refreshToken: newRefresh } = await this.createTokenPair(userId, meta);
 
     return {
       accessToken: newAccess,
