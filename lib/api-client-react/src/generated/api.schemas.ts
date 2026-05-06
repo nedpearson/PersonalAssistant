@@ -58,6 +58,39 @@ export interface CreateCalendarEventRequest {
   allDay?: boolean;
 }
 
+export interface OpenaiConversation {
+  id: number;
+  title: string;
+  createdAt: string;
+}
+
+export interface OpenaiMessage {
+  id: number;
+  conversationId: number;
+  role: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface OpenaiConversationWithMessages {
+  id: number;
+  title: string;
+  createdAt: string;
+  messages: OpenaiMessage[];
+}
+
+export interface OpenaiCreateConversationBody {
+  title: string;
+}
+
+export interface OpenaiSendMessageBody {
+  content: string;
+}
+
+export interface OpenaiError {
+  error: string;
+}
+
 export interface EmailSyncRequest {
   maxThreads?: number;
   query?: string;

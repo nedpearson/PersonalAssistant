@@ -82,6 +82,18 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
+        name="ai"
+        options={{
+          title: "AI",
+          tabBarIcon: ({ color }) =>
+            isIOS ? (
+              <SymbolView name="sparkles" tintColor={color} size={24} />
+            ) : (
+              <Feather name="cpu" size={22} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
         name="account"
         options={{
           title: "Account",
@@ -118,6 +130,10 @@ try {
           <NativeTabs.Trigger name="email">
             <Icon sf={{ default: "envelope", selected: "envelope.fill" }} />
             <Label>Gmail</Label>
+          </NativeTabs.Trigger>
+          <NativeTabs.Trigger name="ai">
+            <Icon sf={{ default: "sparkles", selected: "sparkles" }} />
+            <Label>AI</Label>
           </NativeTabs.Trigger>
           <NativeTabs.Trigger name="account">
             <Icon sf={{ default: "person.circle", selected: "person.circle.fill" }} />

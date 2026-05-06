@@ -5,6 +5,7 @@ const NAV = [
   { href: "/", label: "Home" },
   { href: "/calendar", label: "Calendar" },
   { href: "/email", label: "Gmail" },
+  { href: "/ai", label: "AI Chat" },
   { href: "/account", label: "Account" },
 ];
 

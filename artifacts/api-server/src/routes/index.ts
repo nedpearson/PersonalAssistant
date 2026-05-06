@@ -6,6 +6,7 @@ import devicesRouter from "./devices";
 import usersRouter from "./users";
 import calendarRouter from "./calendar";
 import emailRouter from "./email";
+import openaiRouter from "./openai/index";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(devicesRouter);
 router.use(usersRouter);
 router.use(calendarRouter);
 router.use(emailRouter);
+router.use(openaiRouter);
 
 export default router;

@@ -20,3 +20,5 @@ export * from "./preferences";
 export * from "./integrations";
 export * from "./search";
 export * from "./sync";
+export * from "./conversations";
+export * from "./messages";
