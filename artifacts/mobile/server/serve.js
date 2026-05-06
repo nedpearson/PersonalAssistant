@@ -65,19 +65,78 @@ function serveManifest(platform, res) {
   res.end(manifest);
 }
 
-function serveLandingPage(req, res, landingPageTemplate, appName) {
-  const forwardedProto = req.headers["x-forwarded-proto"];
-  const protocol = forwardedProto || "https";
-  const host = req.headers["x-forwarded-host"] || req.headers["host"];
+/**
+ * Escape a string for safe insertion into an HTML attribute or text context.
+ * Replaces &, <, >, ", ', and ` with their HTML entities.
+ */
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#x27;")
+    .replace(/`/g, "&#x60;");
+}
+
+/**
+ * Escape a string for safe insertion inside a JavaScript string literal
+ * (single- or double-quoted). Escapes backslash, quotes, and line terminators.
+ */
+function escapeJsString(str) {
+  return String(str)
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, "\\r")
+    .replace(/\n/g, "\\n")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+/**
+ * Derive the canonical host from server-controlled environment variables only.
+ * Never trusts X-Forwarded-Host or Host headers — both are attacker-controllable.
+ *
+ * Resolution order:
+ *   1. REPLIT_DOMAINS (comma-separated list of production domains; use first)
+ *   2. APP_URL (parse host from the configured app URL)
+ *   3. Hard-coded fallback — "localhost" so the page renders but links are safe
+ */
+function getTrustedHost() {
+  if (process.env.REPLIT_DOMAINS) {
+    const first = process.env.REPLIT_DOMAINS.split(",")[0].trim();
+    if (first) return first;
+  }
+  if (process.env.APP_URL) {
+    try {
+      return new URL(process.env.APP_URL).host;
+    } catch {
+      // malformed APP_URL — fall through
+    }
+  }
+  return "localhost";
+}
+
+function serveLandingPage(_req, res, landingPageTemplate, appName) {
+  const host = getTrustedHost();
+  const protocol = "https";
   const baseUrl = `${protocol}://${host}`;
-  const expsUrl = `${host}`;
 
+  // The template uses two distinct placeholder names so each context gets the
+  // correct escaping without any guessing:
+  //   EXPS_URL_HTML_PLACEHOLDER — inside an HTML attribute (href="exps://...")
+  //   EXPS_URL_JS_PLACEHOLDER   — inside a JS string literal ("exps://...")
   const html = landingPageTemplate
-    .replace(/BASE_URL_PLACEHOLDER/g, baseUrl)
-    .replace(/EXPS_URL_PLACEHOLDER/g, expsUrl)
-    .replace(/APP_NAME_PLACEHOLDER/g, appName);
+    .replace(/BASE_URL_PLACEHOLDER/g, escapeHtml(baseUrl))
+    .replace(/EXPS_URL_HTML_PLACEHOLDER/g, escapeHtml(host))
+    .replace(/EXPS_URL_JS_PLACEHOLDER/g, escapeJsString(host))
+    .replace(/APP_NAME_PLACEHOLDER/g, escapeHtml(appName));
 
-  res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  res.writeHead(200, {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+  });
   res.end(html);
 }
 
@@ -106,6 +165,16 @@ function serveStaticFile(urlPath, res) {
 
 const landingPageTemplate = fs.readFileSync(TEMPLATE_PATH, "utf-8");
 const appName = getAppName();
+
+// Warn at startup if host cannot be resolved from server-controlled env vars.
+// Deep links on the landing page will fall back to "localhost" and may not work.
+if (!process.env.REPLIT_DOMAINS && !process.env.APP_URL) {
+  console.warn(
+    "[serve] WARNING: Neither REPLIT_DOMAINS nor APP_URL is set. " +
+      "Landing-page deep links will use 'localhost' as the host. " +
+      "Set REPLIT_DOMAINS or APP_URL in production for correct Expo Go deep links.",
+  );
+}
 
 const server = http.createServer((req, res) => {
   let url;
