@@ -58,6 +58,62 @@ export interface CreateCalendarEventRequest {
   allDay?: boolean;
 }
 
+export interface EmailSyncRequest {
+  maxThreads?: number;
+  query?: string;
+}
+
+export interface EmailSyncResult {
+  ok: boolean;
+  threadsUpserted: number;
+  messagesUpserted: number;
+}
+
+export interface EmailThreadItem {
+  id: string;
+  providerThreadId: string;
+  subject?: string | null;
+  snippet?: string | null;
+  lastMessageAt?: string | null;
+  category?: string | null;
+}
+
+export interface EmailThreadListResponse {
+  threads: EmailThreadItem[];
+}
+
+export interface EmailMessageItem {
+  id: string;
+  threadId: string;
+  providerMessageId: string;
+  from?: string | null;
+  to?: string | null;
+  subject?: string | null;
+  snippet?: string | null;
+  bodyText?: string | null;
+  labels?: string | null;
+  isRead: boolean;
+  receivedAt?: string | null;
+}
+
+export interface EmailThreadMessagesResponse {
+  thread: EmailThreadItem;
+  messages: EmailMessageItem[];
+}
+
+export interface SendEmailRequest {
+  to: string;
+  subject: string;
+  body: string;
+  replyToMessageId?: string;
+  threadId?: string;
+}
+
+export interface SendEmailResponse {
+  messageId: string;
+  threadId?: string;
+}
+
 export interface HealthStatus {
   status: string;
   uptimeSeconds: number;
@@ -145,4 +201,14 @@ export interface DeviceResponse {
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;
+};
+
+export type ListEmailThreadsParams = {
+  category?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type MarkEmailThreadRead200 = {
+  ok: boolean;
 };

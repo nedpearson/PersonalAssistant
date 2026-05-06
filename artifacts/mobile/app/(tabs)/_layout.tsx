@@ -70,6 +70,18 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
+        name="email"
+        options={{
+          title: "Gmail",
+          tabBarIcon: ({ color }) =>
+            isIOS ? (
+              <SymbolView name="envelope" tintColor={color} size={24} />
+            ) : (
+              <Feather name="mail" size={22} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
         name="account"
         options={{
           title: "Account",
@@ -102,6 +114,10 @@ try {
           <NativeTabs.Trigger name="calendar">
             <Icon sf={{ default: "calendar", selected: "calendar.fill" }} />
             <Label>Calendar</Label>
+          </NativeTabs.Trigger>
+          <NativeTabs.Trigger name="email">
+            <Icon sf={{ default: "envelope", selected: "envelope.fill" }} />
+            <Label>Gmail</Label>
           </NativeTabs.Trigger>
           <NativeTabs.Trigger name="account">
             <Icon sf={{ default: "person.circle", selected: "person.circle.fill" }} />

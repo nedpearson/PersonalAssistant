@@ -25,14 +25,22 @@ import type {
   ChangePasswordRequest,
   CreateCalendarEventRequest,
   DeviceResponse,
+  EmailSyncRequest,
+  EmailSyncResult,
+  EmailThreadListResponse,
+  EmailThreadMessagesResponse,
   ErrorResponse,
   HealthStatus,
   ListCalendarEventsParams,
+  ListEmailThreadsParams,
   LoginRequest,
   LogoutRequest,
+  MarkEmailThreadRead200,
   RefreshRequest,
   RegisterDeviceRequest,
   RegisterRequest,
+  SendEmailRequest,
+  SendEmailResponse,
   SystemInfo,
   UpdateProfileRequest,
   UserProfile,
@@ -1287,4 +1295,532 @@ export const useDeleteCalendarEvent = <
   TContext
 > => {
   return useMutation(getDeleteCalendarEventMutationOptions(options));
+};
+
+/**
+ * @summary Sync Gmail inbox into the database
+ */
+export const getSyncEmailUrl = () => {
+  return `/api/email/sync`;
+};
+
+export const syncEmail = async (
+  emailSyncRequest: EmailSyncRequest,
+  options?: RequestInit,
+): Promise<EmailSyncResult> => {
+  return customFetch<EmailSyncResult>(getSyncEmailUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(emailSyncRequest),
+  });
+};
+
+export const getSyncEmailMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof syncEmail>>,
+    TError,
+    { data: BodyType<EmailSyncRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof syncEmail>>,
+  TError,
+  { data: BodyType<EmailSyncRequest> },
+  TContext
+> => {
+  const mutationKey = ["syncEmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof syncEmail>>,
+    { data: BodyType<EmailSyncRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return syncEmail(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SyncEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof syncEmail>>
+>;
+export type SyncEmailMutationBody = BodyType<EmailSyncRequest>;
+export type SyncEmailMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Sync Gmail inbox into the database
+ */
+export const useSyncEmail = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof syncEmail>>,
+    TError,
+    { data: BodyType<EmailSyncRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof syncEmail>>,
+  TError,
+  { data: BodyType<EmailSyncRequest> },
+  TContext
+> => {
+  return useMutation(getSyncEmailMutationOptions(options));
+};
+
+/**
+ * @summary List synced email threads
+ */
+export const getListEmailThreadsUrl = (params?: ListEmailThreadsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/email/threads?${stringifiedParams}`
+    : `/api/email/threads`;
+};
+
+export const listEmailThreads = async (
+  params?: ListEmailThreadsParams,
+  options?: RequestInit,
+): Promise<EmailThreadListResponse> => {
+  return customFetch<EmailThreadListResponse>(getListEmailThreadsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListEmailThreadsQueryKey = (
+  params?: ListEmailThreadsParams,
+) => {
+  return [`/api/email/threads`, ...(params ? [params] : [])] as const;
+};
+
+export const getListEmailThreadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listEmailThreads>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListEmailThreadsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listEmailThreads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListEmailThreadsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listEmailThreads>>
+  > = ({ signal }) => listEmailThreads(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listEmailThreads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListEmailThreadsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listEmailThreads>>
+>;
+export type ListEmailThreadsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List synced email threads
+ */
+
+export function useListEmailThreads<
+  TData = Awaited<ReturnType<typeof listEmailThreads>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListEmailThreadsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listEmailThreads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListEmailThreadsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get all messages in a thread
+ */
+export const getGetEmailThreadMessagesUrl = (id: string) => {
+  return `/api/email/threads/${id}/messages`;
+};
+
+export const getEmailThreadMessages = async (
+  id: string,
+  options?: RequestInit,
+): Promise<EmailThreadMessagesResponse> => {
+  return customFetch<EmailThreadMessagesResponse>(
+    getGetEmailThreadMessagesUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetEmailThreadMessagesQueryKey = (id: string) => {
+  return [`/api/email/threads/${id}/messages`] as const;
+};
+
+export const getGetEmailThreadMessagesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getEmailThreadMessages>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getEmailThreadMessages>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetEmailThreadMessagesQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getEmailThreadMessages>>
+  > = ({ signal }) => getEmailThreadMessages(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getEmailThreadMessages>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetEmailThreadMessagesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getEmailThreadMessages>>
+>;
+export type GetEmailThreadMessagesQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get all messages in a thread
+ */
+
+export function useGetEmailThreadMessages<
+  TData = Awaited<ReturnType<typeof getEmailThreadMessages>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getEmailThreadMessages>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetEmailThreadMessagesQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Mark all messages in a thread as read
+ */
+export const getMarkEmailThreadReadUrl = (id: string) => {
+  return `/api/email/threads/${id}/read`;
+};
+
+export const markEmailThreadRead = async (
+  id: string,
+  options?: RequestInit,
+): Promise<MarkEmailThreadRead200> => {
+  return customFetch<MarkEmailThreadRead200>(getMarkEmailThreadReadUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getMarkEmailThreadReadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markEmailThreadRead>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markEmailThreadRead>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["markEmailThreadRead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markEmailThreadRead>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return markEmailThreadRead(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkEmailThreadReadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markEmailThreadRead>>
+>;
+
+export type MarkEmailThreadReadMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark all messages in a thread as read
+ */
+export const useMarkEmailThreadRead = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markEmailThreadRead>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markEmailThreadRead>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getMarkEmailThreadReadMutationOptions(options));
+};
+
+/**
+ * @summary Send an email via Gmail
+ */
+export const getSendEmailUrl = () => {
+  return `/api/email/send`;
+};
+
+export const sendEmail = async (
+  sendEmailRequest: SendEmailRequest,
+  options?: RequestInit,
+): Promise<SendEmailResponse> => {
+  return customFetch<SendEmailResponse>(getSendEmailUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sendEmailRequest),
+  });
+};
+
+export const getSendEmailMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendEmail>>,
+    TError,
+    { data: BodyType<SendEmailRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendEmail>>,
+  TError,
+  { data: BodyType<SendEmailRequest> },
+  TContext
+> => {
+  const mutationKey = ["sendEmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendEmail>>,
+    { data: BodyType<SendEmailRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendEmail(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendEmail>>
+>;
+export type SendEmailMutationBody = BodyType<SendEmailRequest>;
+export type SendEmailMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Send an email via Gmail
+ */
+export const useSendEmail = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendEmail>>,
+    TError,
+    { data: BodyType<SendEmailRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendEmail>>,
+  TError,
+  { data: BodyType<SendEmailRequest> },
+  TContext
+> => {
+  return useMutation(getSendEmailMutationOptions(options));
+};
+
+/**
+ * @summary Move a message to trash
+ */
+export const getDeleteEmailMessageUrl = (id: string) => {
+  return `/api/email/messages/${id}`;
+};
+
+export const deleteEmailMessage = async (
+  id: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteEmailMessageUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteEmailMessageMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteEmailMessage>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteEmailMessage>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteEmailMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteEmailMessage>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteEmailMessage(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteEmailMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteEmailMessage>>
+>;
+
+export type DeleteEmailMessageMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Move a message to trash
+ */
+export const useDeleteEmailMessage = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteEmailMessage>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteEmailMessage>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteEmailMessageMutationOptions(options));
 };

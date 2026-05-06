@@ -223,3 +223,101 @@ export const CreateCalendarEventBody = zod.object({
 export const DeleteCalendarEventParams = zod.object({
   id: zod.coerce.string().uuid(),
 });
+
+/**
+ * @summary Sync Gmail inbox into the database
+ */
+export const SyncEmailBody = zod.object({
+  maxThreads: zod.number().optional(),
+  query: zod.string().optional(),
+});
+
+export const SyncEmailResponse = zod.object({
+  ok: zod.boolean(),
+  threadsUpserted: zod.number(),
+  messagesUpserted: zod.number(),
+});
+
+/**
+ * @summary List synced email threads
+ */
+export const ListEmailThreadsQueryParams = zod.object({
+  category: zod.coerce.string().optional(),
+  limit: zod.coerce.number().optional(),
+  offset: zod.coerce.number().optional(),
+});
+
+export const ListEmailThreadsResponse = zod.object({
+  threads: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      providerThreadId: zod.string(),
+      subject: zod.string().nullish(),
+      snippet: zod.string().nullish(),
+      lastMessageAt: zod.coerce.date().nullish(),
+      category: zod.string().nullish(),
+    }),
+  ),
+});
+
+/**
+ * @summary Get all messages in a thread
+ */
+export const GetEmailThreadMessagesParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetEmailThreadMessagesResponse = zod.object({
+  thread: zod.object({
+    id: zod.string().uuid(),
+    providerThreadId: zod.string(),
+    subject: zod.string().nullish(),
+    snippet: zod.string().nullish(),
+    lastMessageAt: zod.coerce.date().nullish(),
+    category: zod.string().nullish(),
+  }),
+  messages: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      threadId: zod.string().uuid(),
+      providerMessageId: zod.string(),
+      from: zod.string().nullish(),
+      to: zod.string().nullish(),
+      subject: zod.string().nullish(),
+      snippet: zod.string().nullish(),
+      bodyText: zod.string().nullish(),
+      labels: zod.string().nullish(),
+      isRead: zod.boolean(),
+      receivedAt: zod.coerce.date().nullish(),
+    }),
+  ),
+});
+
+/**
+ * @summary Mark all messages in a thread as read
+ */
+export const MarkEmailThreadReadParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const MarkEmailThreadReadResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Send an email via Gmail
+ */
+export const SendEmailBody = zod.object({
+  to: zod.string().email(),
+  subject: zod.string(),
+  body: zod.string(),
+  replyToMessageId: zod.string().optional(),
+  threadId: zod.string().optional(),
+});
+
+/**
+ * @summary Move a message to trash
+ */
+export const DeleteEmailMessageParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});

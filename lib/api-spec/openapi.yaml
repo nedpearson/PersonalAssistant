@@ -18,6 +18,8 @@ tags:
     description: Device registration
   - name: calendar
     description: Google Calendar sync and events
+  - name: email
+    description: Gmail sync and email management
 paths:
   /healthz:
     get:
@@ -339,6 +341,165 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /email/sync:
+    post:
+      operationId: syncEmail
+      tags: [email]
+      summary: Sync Gmail inbox into the database
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailSyncRequest"
+      responses:
+        "200":
+          description: Sync result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailSyncResult"
+        "502":
+          description: Gmail unreachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /email/threads:
+    get:
+      operationId: listEmailThreads
+      tags: [email]
+      summary: List synced email threads
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Thread list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailThreadListResponse"
+
+  /email/threads/{id}/messages:
+    get:
+      operationId: getEmailThreadMessages
+      tags: [email]
+      summary: Get all messages in a thread
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Thread with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailThreadMessagesResponse"
+        "404":
+          description: Thread not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /email/threads/{id}/read:
+    post:
+      operationId: markEmailThreadRead
+      tags: [email]
+      summary: Mark all messages in a thread as read
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Marked as read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
+
+  /email/send:
+    post:
+      operationId: sendEmail
+      tags: [email]
+      summary: Send an email via Gmail
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendEmailRequest"
+      responses:
+        "201":
+          description: Email sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendEmailResponse"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /email/messages/{id}:
+    delete:
+      operationId: deleteEmailMessage
+      tags: [email]
+      summary: Move a message to trash
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Trashed
+        "404":
+          description: Message not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -465,6 +626,130 @@ components:
         allDay:
           type: boolean
       required: [calendarId, title, startsAt, endsAt]
+
+    EmailSyncRequest:
+      type: object
+      properties:
+        maxThreads:
+          type: integer
+        query:
+          type: string
+
+    EmailSyncResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        threadsUpserted:
+          type: integer
+        messagesUpserted:
+          type: integer
+      required: [ok, threadsUpserted, messagesUpserted]
+
+    EmailThreadItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        providerThreadId:
+          type: string
+        subject:
+          type: string
+          nullable: true
+        snippet:
+          type: string
+          nullable: true
+        lastMessageAt:
+          type: string
+          format: date-time
+          nullable: true
+        category:
+          type: string
+          nullable: true
+      required: [id, providerThreadId]
+
+    EmailThreadListResponse:
+      type: object
+      properties:
+        threads:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmailThreadItem"
+      required: [threads]
+
+    EmailMessageItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        threadId:
+          type: string
+          format: uuid
+        providerMessageId:
+          type: string
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+          nullable: true
+        subject:
+          type: string
+          nullable: true
+        snippet:
+          type: string
+          nullable: true
+        bodyText:
+          type: string
+          nullable: true
+        labels:
+          type: string
+          nullable: true
+        isRead:
+          type: boolean
+        receivedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, threadId, providerMessageId, isRead]
+
+    EmailThreadMessagesResponse:
+      type: object
+      properties:
+        thread:
+          $ref: "#/components/schemas/EmailThreadItem"
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmailMessageItem"
+      required: [thread, messages]
+
+    SendEmailRequest:
+      type: object
+      properties:
+        to:
+          type: string
+          format: email
+        subject:
+          type: string
+        body:
+          type: string
+        replyToMessageId:
+          type: string
+        threadId:
+          type: string
+      required: [to, subject, body]
+
+    SendEmailResponse:
+      type: object
+      properties:
+        messageId:
+          type: string
+        threadId:
+          type: string
+      required: [messageId]
 
     HealthStatus:
       type: object

@@ -36,7 +36,7 @@ Required env vars (see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `ENCRYPTIO
 - `lib/api-spec/openapi.yaml` — single source of truth for the API contract
 - `lib/api-zod/` — generated server-side Zod schemas (do not edit)
 - `lib/api-client-react/` — generated React Query hooks + custom fetch (do not edit)
-- `lib/db/src/schema/` — Drizzle schema, grouped by domain (users, calendar, tasks, voice, grocery, meals, pantry, family, email, doordash, automation, notifications, audit, preferences, integrations, search, sync). All synced tables include the standard sync envelope from `_common.ts`.
+- `lib/db/src/schema/` — Drizzle schema, grouped by domain (users, calendar, tasks, voice, grocery, meals, pantry, family, email, doordash, automation, notifications, audit, preferences, integrations, search, sync). All synced tables include the standard sync envelope from `_common.ts`. `email.ts` includes `emailThreadsTable`, `emailMessagesTable`, `emailSummariesTable`, `emailActionsTable`.
 - `lib/shared/` — hand-written Zod schemas, enums, and DTOs shared by web + mobile (sync envelope, push/pull wire types, source enum, conflict resolution)
 - `docs/SYNC.md` — sync design (server-of-truth, mobile offline queue, conflict policy, push/pull contract)
 - `.env.example` — required environment variables
@@ -60,6 +60,7 @@ LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Ca
 - **Audit log** written on every auth event (register, login, login failure, logout)
 - **Sync-ready DB schema** (45 tables + auth_sessions, all with sync envelope) and offline-sync design doc
 - **Google Calendar sync** — POST /api/calendar/sync pulls calendars + events (next 60 days) from Google into DB; GET /api/calendar/events serves them with range filters; web has a full month grid calendar view; mobile has a week strip + day agenda view; both have a Sync button
+- **Gmail sync** — POST /api/email/sync pulls inbox threads+messages from Gmail into DB (emailThreadsTable + emailMessagesTable); GET /api/email/threads lists by category; GET /api/email/threads/:id/messages reads messages with decoded body; POST /api/email/send sends via Gmail; DELETE /api/email/messages/:id trashes; web has a split-pane inbox (thread list + message reader); mobile has a Gmail tab with category pills + thread/message views
 
 ## Gotchas
 

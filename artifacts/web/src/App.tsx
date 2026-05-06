@@ -7,6 +7,7 @@ import LoginPage from "@/pages/login";
 import RegisterPage from "@/pages/register";
 import AccountPage from "@/pages/account";
 import CalendarPage from "@/pages/calendar";
+import EmailPage from "@/pages/email";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ProtectedShell } from "@/components/ProtectedShell";
 import {
@@ -136,6 +137,9 @@ function Router() {
       </Route>
       <Route path="/calendar">
         <AuthGate><CalendarPage /></AuthGate>
+      </Route>
+      <Route path="/email">
+        <AuthGate><EmailPage /></AuthGate>
       </Route>
       <Route component={NotFound} />
     </Switch>

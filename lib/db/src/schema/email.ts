@@ -1,8 +1,10 @@
 import {
+  boolean,
   index,
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -35,6 +37,45 @@ export const emailThreadsTable = pgTable(
     index("email_threads_deleted_idx").on(t.deletedAt),
     index("email_threads_status_idx").on(t.status),
     index("email_threads_source_idx").on(t.source),
+    unique("email_threads_user_provider_uniq").on(t.userId, t.providerThreadId),
+  ],
+);
+
+export const emailMessagesTable = pgTable(
+  "email_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    threadId: uuid("thread_id")
+      .notNull()
+      .references(() => emailThreadsTable.id, { onDelete: "cascade" }),
+    providerMessageId: varchar("provider_message_id", { length: 255 }).notNull(),
+    providerThreadId: varchar("provider_thread_id", { length: 255 }).notNull(),
+    from: text("from"),
+    to: text("to"),
+    subject: text("subject"),
+    snippet: text("snippet"),
+    bodyText: text("body_text"),
+    labels: text("labels"),
+    isRead: boolean("is_read").notNull().default(false),
+    receivedAt: timestamp("received_at", { withTimezone: true }),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("email_messages_user_idx").on(t.userId),
+    index("email_messages_thread_idx").on(t.threadId),
+    index("email_messages_provider_idx").on(t.providerMessageId),
+    index("email_messages_received_idx").on(t.receivedAt),
+    index("email_messages_read_idx").on(t.isRead),
+    index("email_messages_updated_idx").on(t.updatedAt),
+    index("email_messages_sync_idx").on(t.syncVersion),
+    index("email_messages_deleted_idx").on(t.deletedAt),
+    index("email_messages_status_idx").on(t.status),
+    index("email_messages_source_idx").on(t.source),
+    unique("email_messages_user_provider_uniq").on(t.userId, t.providerMessageId),
   ],
 );
 
@@ -101,6 +142,11 @@ export const insertEmailThreadSchema = createInsertSchema(emailThreadsTable);
 export const selectEmailThreadSchema = createSelectSchema(emailThreadsTable);
 export type EmailThread = typeof emailThreadsTable.$inferSelect;
 export type InsertEmailThread = typeof emailThreadsTable.$inferInsert;
+
+export const insertEmailMessageSchema = createInsertSchema(emailMessagesTable);
+export const selectEmailMessageSchema = createSelectSchema(emailMessagesTable);
+export type EmailMessage = typeof emailMessagesTable.$inferSelect;
+export type InsertEmailMessage = typeof emailMessagesTable.$inferInsert;
 
 export const insertEmailSummarySchema = createInsertSchema(emailSummariesTable);
 export const selectEmailSummarySchema = createSelectSchema(emailSummariesTable);
