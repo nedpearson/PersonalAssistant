@@ -31,14 +31,7 @@ export default function HomeScreen() {
   });
 
   const ok = health.data?.status === "ok";
-  const integrations = info.data?.integrations;
-
-  const integrationRows: Array<[string, boolean | undefined]> = [
-    ["Database", integrations?.database],
-    ["Google", integrations?.google],
-    ["AI", integrations?.ai],
-    ["DoorDash", integrations?.doordash],
-  ];
+  const apiOk = info.data?.status === "ok";
 
   return (
     <ScrollView
@@ -46,7 +39,7 @@ export default function HomeScreen() {
       contentContainerStyle={styles.container}
     >
       <Text style={[styles.eyebrow, { color: colors.mutedForeground }]}>
-        {info.data?.name ?? "LifeFlow AI"}
+        LifeFlow AI
       </Text>
       <Text style={[styles.title, { color: colors.foreground }]}>
         Platform status
@@ -84,34 +77,25 @@ export default function HomeScreen() {
           { backgroundColor: colors.card, borderColor: colors.border },
         ]}
       >
-        <View style={styles.cardHeader}>
-          <Text style={[styles.rowTitle, { color: colors.foreground }]}>
-            Integrations
-          </Text>
-          <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
-            {info.data?.environment ?? "—"}
-          </Text>
-        </View>
-        {integrationRows.map(([label, configured]) => (
-          <View key={label} style={[styles.row, styles.integrationRow]}>
+        <View style={styles.row}>
+          <StatusDot ok={apiOk} color={colors.mutedForeground} />
+          <View style={{ flex: 1 }}>
             <Text style={[styles.rowTitle, { color: colors.foreground }]}>
-              {label}
+              System info
             </Text>
-            <View style={styles.rowEnd}>
-              <StatusDot
-                ok={!!configured}
-                color={colors.mutedForeground}
-              />
-              <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
-                {configured ? "configured" : "not configured"}
-              </Text>
-            </View>
+            <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
+              {info.isLoading
+                ? "Checking…"
+                : apiOk
+                  ? "Reachable · GET /api/system/info"
+                  : "Unreachable"}
+            </Text>
           </View>
-        ))}
+        </View>
       </View>
 
       <Text style={[styles.footer, { color: colors.mutedForeground }]}>
-        Set credentials in .env (see .env.example) to enable each integration.
+        Integration credentials are configured via .env (see .env.example).
       </Text>
     </ScrollView>
   );

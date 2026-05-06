@@ -32,14 +32,14 @@ function Home() {
   });
 
   const ok = health.data?.status === "ok";
-  const integrations = info.data?.integrations;
+  const apiOk = info.data?.status === "ok";
 
   return (
     <div className="min-h-screen w-full bg-zinc-50 text-zinc-900">
       <div className="mx-auto max-w-3xl px-6 py-16">
         <div className="mb-10">
           <p className="text-xs uppercase tracking-widest text-zinc-500">
-            {info.data?.name ?? "LifeFlow AI"}
+            LifeFlow AI
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
             Platform status
@@ -71,36 +71,27 @@ function Home() {
         </section>
 
         <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-medium">Integrations</h2>
-            <span className="text-xs text-zinc-500">
-              {info.data?.environment ?? "—"}
-            </span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <StatusDot ok={apiOk} />
+              <div>
+                <div className="text-sm font-medium">System info</div>
+                <div className="text-xs text-zinc-500">
+                  {info.isLoading
+                    ? "Checking…"
+                    : apiOk
+                      ? "Reachable"
+                      : "Unreachable"}
+                </div>
+              </div>
+            </div>
+            <code className="rounded bg-zinc-100 px-2 py-1 text-xs text-zinc-600">
+              GET /api/system/info
+            </code>
           </div>
-          <ul className="grid grid-cols-2 gap-3 text-sm">
-            {(
-              [
-                ["Database", integrations?.database],
-                ["Google", integrations?.google],
-                ["AI", integrations?.ai],
-                ["DoorDash", integrations?.doordash],
-              ] as const
-            ).map(([label, configured]) => (
-              <li
-                key={label}
-                className="flex items-center justify-between rounded-lg border border-zinc-200 px-3 py-2"
-              >
-                <span>{label}</span>
-                <span className="flex items-center gap-2 text-xs text-zinc-500">
-                  <StatusDot ok={!!configured} />
-                  {configured ? "configured" : "not configured"}
-                </span>
-              </li>
-            ))}
-          </ul>
           <p className="mt-4 text-xs text-zinc-500">
-            Set credentials in <code>.env</code> (see <code>.env.example</code>) to
-            enable each integration.
+            Integration credentials are configured via <code>.env</code> (see{" "}
+            <code>.env.example</code>).
           </p>
         </section>
       </div>

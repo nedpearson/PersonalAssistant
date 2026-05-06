@@ -1,0 +1,241 @@
+import {
+  doublePrecision,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
+import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import { softDeleteCol, syncCols } from "./_common";
+import { usersTable } from "./users";
+
+export const doordashConnectionsTable = pgTable(
+  "doordash_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    accountEmail: varchar("account_email", { length: 320 }),
+    integrationMode: varchar("integration_mode", { length: 32 }).notNull().default("api"),
+    accessTokenEncrypted: text("access_token_encrypted"),
+    refreshTokenEncrypted: text("refresh_token_encrypted"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_connections_user_idx").on(t.userId),
+    index("doordash_connections_updated_idx").on(t.updatedAt),
+    index("doordash_connections_sync_idx").on(t.syncVersion),
+    index("doordash_connections_deleted_idx").on(t.deletedAt),
+    index("doordash_connections_status_idx").on(t.status),
+    index("doordash_connections_source_idx").on(t.source),
+  ],
+);
+
+export const doordashPreferencesTable = pgTable(
+  "doordash_preferences",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    label: varchar("label", { length: 64 }).notNull(),
+    value: text("value").notNull(),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_preferences_user_idx").on(t.userId),
+    index("doordash_preferences_label_idx").on(t.label),
+    index("doordash_preferences_updated_idx").on(t.updatedAt),
+    index("doordash_preferences_sync_idx").on(t.syncVersion),
+    index("doordash_preferences_deleted_idx").on(t.deletedAt),
+    index("doordash_preferences_status_idx").on(t.status),
+    index("doordash_preferences_source_idx").on(t.source),
+  ],
+);
+
+export const doordashStorePreferencesTable = pgTable(
+  "doordash_store_preferences",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    storeId: varchar("store_id", { length: 128 }).notNull(),
+    storeName: text("store_name"),
+    category: varchar("category", { length: 64 }),
+    rank: integer("rank").notNull().default(0),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_store_preferences_user_idx").on(t.userId),
+    index("doordash_store_preferences_store_idx").on(t.storeId),
+    index("doordash_store_preferences_category_idx").on(t.category),
+    index("doordash_store_preferences_updated_idx").on(t.updatedAt),
+    index("doordash_store_preferences_sync_idx").on(t.syncVersion),
+    index("doordash_store_preferences_deleted_idx").on(t.deletedAt),
+    index("doordash_store_preferences_status_idx").on(t.status),
+    index("doordash_store_preferences_source_idx").on(t.source),
+  ],
+);
+
+export const doordashOrderDraftsTable = pgTable(
+  "doordash_order_drafts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    storeId: varchar("store_id", { length: 128 }),
+    storeName: text("store_name"),
+    subtotalCents: integer("subtotal_cents").notNull().default(0),
+    currency: varchar("currency", { length: 8 }).notNull().default("USD"),
+    notes: text("notes"),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    handoffAt: timestamp("handoff_at", { withTimezone: true }),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_order_drafts_user_idx").on(t.userId),
+    index("doordash_order_drafts_store_idx").on(t.storeId),
+    index("doordash_order_drafts_updated_idx").on(t.updatedAt),
+    index("doordash_order_drafts_sync_idx").on(t.syncVersion),
+    index("doordash_order_drafts_deleted_idx").on(t.deletedAt),
+    index("doordash_order_drafts_status_idx").on(t.status),
+    index("doordash_order_drafts_source_idx").on(t.source),
+  ],
+);
+
+export const doordashOrderDraftItemsTable = pgTable(
+  "doordash_order_draft_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    draftId: uuid("draft_id")
+      .notNull()
+      .references(() => doordashOrderDraftsTable.id, { onDelete: "cascade" }),
+    groceryItemId: uuid("grocery_item_id"),
+    name: text("name").notNull(),
+    quantity: doublePrecision("quantity").notNull().default(1),
+    unit: varchar("unit", { length: 32 }),
+    unitPriceCents: integer("unit_price_cents"),
+    matchedSku: varchar("matched_sku", { length: 128 }),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_order_draft_items_user_idx").on(t.userId),
+    index("doordash_order_draft_items_draft_idx").on(t.draftId),
+    index("doordash_order_draft_items_grocery_idx").on(t.groceryItemId),
+    index("doordash_order_draft_items_updated_idx").on(t.updatedAt),
+    index("doordash_order_draft_items_sync_idx").on(t.syncVersion),
+    index("doordash_order_draft_items_deleted_idx").on(t.deletedAt),
+    index("doordash_order_draft_items_status_idx").on(t.status),
+    index("doordash_order_draft_items_source_idx").on(t.source),
+  ],
+);
+
+export const doordashItemMatchesTable = pgTable(
+  "doordash_item_matches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    sourceName: text("source_name").notNull(),
+    matchedSku: varchar("matched_sku", { length: 128 }).notNull(),
+    matchedName: text("matched_name"),
+    storeId: varchar("store_id", { length: 128 }),
+    confidence: doublePrecision("confidence"),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_item_matches_user_idx").on(t.userId),
+    index("doordash_item_matches_source_name_idx").on(t.sourceName),
+    index("doordash_item_matches_sku_idx").on(t.matchedSku),
+    index("doordash_item_matches_store_idx").on(t.storeId),
+    index("doordash_item_matches_updated_idx").on(t.updatedAt),
+    index("doordash_item_matches_sync_idx").on(t.syncVersion),
+    index("doordash_item_matches_deleted_idx").on(t.deletedAt),
+    index("doordash_item_matches_status_idx").on(t.status),
+    index("doordash_item_matches_source_idx").on(t.source),
+  ],
+);
+
+export const doordashHandoffLogsTable = pgTable(
+  "doordash_handoff_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    draftId: uuid("draft_id")
+      .notNull()
+      .references(() => doordashOrderDraftsTable.id, { onDelete: "cascade" }),
+    handoffMode: varchar("handoff_mode", { length: 32 }).notNull(),
+    deepLinkUrl: text("deep_link_url"),
+    response: text("response"),
+    succeeded: integer("succeeded").notNull().default(0),
+    handoffAt: timestamp("handoff_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_handoff_logs_user_idx").on(t.userId),
+    index("doordash_handoff_logs_draft_idx").on(t.draftId),
+    index("doordash_handoff_logs_handoff_idx").on(t.handoffAt),
+    index("doordash_handoff_logs_updated_idx").on(t.updatedAt),
+    index("doordash_handoff_logs_sync_idx").on(t.syncVersion),
+    index("doordash_handoff_logs_deleted_idx").on(t.deletedAt),
+    index("doordash_handoff_logs_status_idx").on(t.status),
+    index("doordash_handoff_logs_source_idx").on(t.source),
+  ],
+);
+
+export const insertDoorDashConnectionSchema = createInsertSchema(doordashConnectionsTable);
+export const selectDoorDashConnectionSchema = createSelectSchema(doordashConnectionsTable);
+export type DoorDashConnection = typeof doordashConnectionsTable.$inferSelect;
+export type InsertDoorDashConnection = typeof doordashConnectionsTable.$inferInsert;
+
+export const insertDoorDashPreferenceSchema = createInsertSchema(doordashPreferencesTable);
+export const selectDoorDashPreferenceSchema = createSelectSchema(doordashPreferencesTable);
+export type DoorDashPreference = typeof doordashPreferencesTable.$inferSelect;
+export type InsertDoorDashPreference = typeof doordashPreferencesTable.$inferInsert;
+
+export const insertDoorDashStorePreferenceSchema = createInsertSchema(doordashStorePreferencesTable);
+export const selectDoorDashStorePreferenceSchema = createSelectSchema(doordashStorePreferencesTable);
+export type DoorDashStorePreference = typeof doordashStorePreferencesTable.$inferSelect;
+export type InsertDoorDashStorePreference = typeof doordashStorePreferencesTable.$inferInsert;
+
+export const insertDoorDashOrderDraftSchema = createInsertSchema(doordashOrderDraftsTable);
+export const selectDoorDashOrderDraftSchema = createSelectSchema(doordashOrderDraftsTable);
+export type DoorDashOrderDraft = typeof doordashOrderDraftsTable.$inferSelect;
+export type InsertDoorDashOrderDraft = typeof doordashOrderDraftsTable.$inferInsert;
+
+export const insertDoorDashOrderDraftItemSchema = createInsertSchema(doordashOrderDraftItemsTable);
+export const selectDoorDashOrderDraftItemSchema = createSelectSchema(doordashOrderDraftItemsTable);
+export type DoorDashOrderDraftItem = typeof doordashOrderDraftItemsTable.$inferSelect;
+export type InsertDoorDashOrderDraftItem = typeof doordashOrderDraftItemsTable.$inferInsert;
+
+export const insertDoorDashItemMatchSchema = createInsertSchema(doordashItemMatchesTable);
+export const selectDoorDashItemMatchSchema = createSelectSchema(doordashItemMatchesTable);
+export type DoorDashItemMatch = typeof doordashItemMatchesTable.$inferSelect;
+export type InsertDoorDashItemMatch = typeof doordashItemMatchesTable.$inferInsert;
+
+export const insertDoorDashHandoffLogSchema = createInsertSchema(doordashHandoffLogsTable);
+export const selectDoorDashHandoffLogSchema = createSelectSchema(doordashHandoffLogsTable);
+export type DoorDashHandoffLog = typeof doordashHandoffLogsTable.$inferSelect;
+export type InsertDoorDashHandoffLog = typeof doordashHandoffLogsTable.$inferInsert;

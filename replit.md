@@ -36,7 +36,9 @@ Required env vars (see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `ENCRYPTIO
 - `lib/api-spec/openapi.yaml` — single source of truth for the API contract
 - `lib/api-zod/` — generated server-side Zod schemas (do not edit)
 - `lib/api-client-react/` — generated React Query hooks + custom fetch (do not edit)
-- `lib/db/src/schema/` — Drizzle schema (one file per table)
+- `lib/db/src/schema/` — Drizzle schema, grouped by domain (users, calendar, tasks, voice, grocery, meals, pantry, family, email, doordash, automation, notifications, audit, preferences, integrations, search, sync). All synced tables include the standard sync envelope from `_common.ts`.
+- `lib/shared/` — hand-written Zod schemas, enums, and DTOs shared by web + mobile (sync envelope, push/pull wire types, source enum, conflict resolution)
+- `docs/SYNC.md` — sync design (server-of-truth, mobile offline queue, conflict policy, push/pull contract)
 - `.env.example` — required environment variables
 - `scripts/` — shared utility scripts
 
