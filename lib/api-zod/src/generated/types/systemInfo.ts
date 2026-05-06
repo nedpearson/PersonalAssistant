@@ -5,11 +5,7 @@
  * LifeFlow AI API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { IntegrationFlags } from "./integrationFlags";
 
 export interface SystemInfo {
-  name: string;
-  version: string;
-  environment: string;
-  integrations: IntegrationFlags;
+  status: string;
 }

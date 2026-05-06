@@ -29,10 +29,10 @@ paths:
       operationId: getSystemInfo
       tags: [health]
       summary: System info
-      description: Returns environment, version, and configured integration flags
+      description: Returns a generic health status. Does not disclose environment, version, or integration details.
       responses:
         "200":
-          description: System info
+          description: Service is running
           content:
             application/json:
               schema:
@@ -52,27 +52,9 @@ components:
         - status
         - uptimeSeconds
         - timestamp
-    IntegrationFlags:
-      type: object
-      properties:
-        database:
-          type: boolean
-        google:
-          type: boolean
-        ai:
-          type: boolean
-        doordash:
-          type: boolean
-      required: [database, google, ai, doordash]
     SystemInfo:
       type: object
       properties:
-        name:
+        status:
           type: string
-        version:
-          type: string
-        environment:
-          type: string
-        integrations:
-          $ref: "#/components/schemas/IntegrationFlags"
-      required: [name, version, environment, integrations]
+      required: [status]

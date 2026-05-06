@@ -101,7 +101,7 @@ export function useHealthCheck<
 }
 
 /**
- * Returns environment, version, and configured integration flags
+ * Returns a generic health status. Does not disclose environment, version, or integration details.
  * @summary System info
  */
 export const getGetSystemInfoUrl = () => {

@@ -18,17 +18,9 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * Returns environment, version, and configured integration flags
+ * Returns a generic health status. Does not disclose environment, version, or integration details.
  * @summary System info
  */
 export const GetSystemInfoResponse = zod.object({
-  name: zod.string(),
-  version: zod.string(),
-  environment: zod.string(),
-  integrations: zod.object({
-    database: zod.boolean(),
-    google: zod.boolean(),
-    ai: zod.boolean(),
-    doordash: zod.boolean(),
-  }),
+  status: zod.string(),
 });

@@ -11,16 +11,6 @@ export interface HealthStatus {
   timestamp: string;
 }
 
-export interface IntegrationFlags {
-  database: boolean;
-  google: boolean;
-  ai: boolean;
-  doordash: boolean;
-}
-
 export interface SystemInfo {
-  name: string;
-  version: string;
-  environment: string;
-  integrations: IntegrationFlags;
+  status: string;
 }
