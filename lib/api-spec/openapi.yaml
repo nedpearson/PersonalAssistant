@@ -3,13 +3,13 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: LifeFlow AI API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+    description: Health and system operations
 paths:
   /healthz:
     get:
@@ -24,6 +24,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /system/info:
+    get:
+      operationId: getSystemInfo
+      tags: [health]
+      summary: System info
+      description: Returns environment, version, and configured integration flags
+      responses:
+        "200":
+          description: System info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemInfo"
 components:
   schemas:
     HealthStatus:
@@ -31,6 +44,35 @@ components:
       properties:
         status:
           type: string
+        uptimeSeconds:
+          type: number
+        timestamp:
+          type: string
       required:
         - status
-
+        - uptimeSeconds
+        - timestamp
+    IntegrationFlags:
+      type: object
+      properties:
+        database:
+          type: boolean
+        google:
+          type: boolean
+        ai:
+          type: boolean
+        doordash:
+          type: boolean
+      required: [database, google, ai, doordash]
+    SystemInfo:
+      type: object
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+        environment:
+          type: string
+        integrations:
+          $ref: "#/components/schemas/IntegrationFlags"
+      required: [name, version, environment, integrations]

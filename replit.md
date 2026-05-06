@@ -1,27 +1,70 @@
-# Workspace
+# LifeFlow AI
 
-## Overview
+Synced web and mobile apps with a shared TypeScript API and a single source of truth for API contracts.
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+## Run & Operate
+
+- `pnpm install` — install all workspace deps
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks + Zod schemas from `lib/api-spec/openapi.yaml`
+- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only; production schema is applied by Replit's Publish flow)
+- `pnpm run typecheck` — full typecheck across all packages
+- `pnpm run build` — typecheck + build all packages
+
+Workflows (started/restarted via `restart_workflow`):
+- `artifacts/api-server: API Server` — Express API, served at `/api`
+- `artifacts/web: web` — React + Vite, served at `/`
+- `artifacts/mobile: expo` — Expo dev server (mobile), preview at `/mobile`
+
+Required env vars (see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_KEY`, Google OAuth + scopes, AI keys, DoorDash creds, `APP_URL`, `API_URL`, `MOBILE_DEEP_LINK_SCHEME`, `EXPO_PUBLIC_API_URL`, `PUSH_NOTIFICATION_KEY`. `DATABASE_URL` is provisioned automatically.
 
 ## Stack
 
-- **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
-- **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **Monorepo**: pnpm workspaces, TypeScript 5.9, Node 24
+- **Web**: React 19 + Vite + Tailwind v4 + Wouter + TanStack Query
+- **Mobile**: Expo SDK 54 + Expo Router + React Native 0.81 + TanStack Query
+- **API**: Express 5 + pino, bundled with esbuild
+- **Database**: PostgreSQL + Drizzle ORM (not Prisma — see decisions)
+- **Validation**: Zod (`zod/v4`) + `drizzle-zod`
+- **API codegen**: Orval — OpenAPI → React Query hooks + Zod schemas
 
-## Key Commands
+## Where things live
 
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
+- `artifacts/web/` — React web app (preview path `/`)
+- `artifacts/mobile/` — Expo mobile app (preview path `/mobile`)
+- `artifacts/api-server/` — Express API server (mounted at `/api`)
+- `artifacts/mockup-sandbox/` — UI mockup sandbox (canvas previews)
+- `lib/api-spec/openapi.yaml` — single source of truth for the API contract
+- `lib/api-zod/` — generated server-side Zod schemas (do not edit)
+- `lib/api-client-react/` — generated React Query hooks + custom fetch (do not edit)
+- `lib/db/src/schema/` — Drizzle schema (one file per table)
+- `.env.example` — required environment variables
+- `scripts/` — shared utility scripts
 
-See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+## Architecture decisions
+
+- **Drizzle, not Prisma.** The Replit pnpm template ships Drizzle ORM + `drizzle-zod` and Replit's Publish flow auto-applies dev schema diffs to production. Swapping in Prisma would replace the entire DB stack and break that flow. If Prisma is required, it should be a deliberate, separate migration.
+- **Contract-first API.** Web and mobile both consume the same generated hooks from `@workspace/api-client-react`. To add or change an endpoint: edit `lib/api-spec/openapi.yaml`, then run codegen, then implement the route.
+- **Path-based routing via shared proxy.** Each artifact is mounted at its own path (`/`, `/mobile`, `/api`). Use `localhost:80<path>` for local curl checks, never the service port directly. Mobile uses `EXPO_PUBLIC_API_URL` (or `EXPO_PUBLIC_DOMAIN`) because Expo bundles run outside the proxy and need an absolute URL.
+- **No fake integrations.** `/api/system/info` reports which third-party integrations are configured by checking env var presence; the UI surfaces this honestly instead of stubbing flows.
+
+## Product
+
+LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Calendar), email (Gmail), AI chat/vision, and food delivery (DoorDash). The current scaffold is a production-ready monorepo with synced web + mobile clients and a live API health/status surface — feature flows are added iteratively as integrations are configured.
+
+## Gotchas
+
+- After every change to `lib/api-spec/openapi.yaml`, run codegen before using the new types/hooks.
+- Never edit files under `lib/api-zod/src/generated/` or `lib/api-client-react/src/generated/` — they are overwritten on codegen.
+- Don't run `pnpm dev` at the repo root; use `restart_workflow` per artifact (workflows wire `PORT` and `BASE_PATH`).
+- For Expo, do not change bundle id or downgrade React Native / Expo. Use `restart_workflow` (not `npx expo start`).
+- Mobile API hooks need `setBaseUrl(...)` called once in `app/_layout.tsx` (already wired) — Expo can't use the dev proxy.
+
+## Pointers
+
+- `pnpm-workspace` skill — workspace structure and conventions
+- `pnpm-workspace/references/openapi.md` — codegen + spec rules
+- `pnpm-workspace/references/server.md` — API server route conventions
+- `pnpm-workspace/references/db.md` — Drizzle schema + migration rules
+- `react-vite` skill — web app conventions
+- `expo` skill — mobile app conventions
+- `database` skill — Postgres operations and prod migration model
