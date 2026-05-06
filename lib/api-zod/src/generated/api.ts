@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -18,9 +17,136 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * Returns a generic health status. Does not disclose environment, version, or integration details.
  * @summary System info
  */
 export const GetSystemInfoResponse = zod.object({
   status: zod.string(),
+});
+
+/**
+ * @summary Register a new account
+ */
+export const registerBodyPasswordMin = 8;
+
+export const RegisterBody = zod.object({
+  email: zod.string().email(),
+  password: zod.string().min(registerBodyPasswordMin),
+  displayName: zod.string().optional(),
+  deviceFingerprint: zod.string().optional(),
+  platform: zod.string().optional(),
+});
+
+/**
+ * @summary Log in to an account
+ */
+export const LoginBody = zod.object({
+  email: zod.string().email(),
+  password: zod.string(),
+  deviceFingerprint: zod.string().optional(),
+  platform: zod.string().optional(),
+});
+
+export const LoginResponse = zod.object({
+  accessToken: zod.string(),
+  refreshToken: zod.string(),
+  expiresIn: zod.number(),
+  user: zod.object({
+    id: zod.string().uuid(),
+    email: zod.string(),
+    displayName: zod.string().nullish(),
+    avatarUrl: zod.string().nullish(),
+    timezone: zod.string(),
+    locale: zod.string(),
+    createdAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Revoke the current session
+ */
+export const LogoutBody = zod.object({
+  refreshToken: zod.string(),
+});
+
+/**
+ * @summary Exchange a refresh token for a new access token
+ */
+export const RefreshSessionBody = zod.object({
+  refreshToken: zod.string(),
+});
+
+export const RefreshSessionResponse = zod.object({
+  accessToken: zod.string(),
+  refreshToken: zod.string(),
+  expiresIn: zod.number(),
+  user: zod.object({
+    id: zod.string().uuid(),
+    email: zod.string(),
+    displayName: zod.string().nullish(),
+    avatarUrl: zod.string().nullish(),
+    timezone: zod.string(),
+    locale: zod.string(),
+    createdAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Get the currently authenticated user
+ */
+export const GetMeResponse = zod.object({
+  id: zod.string().uuid(),
+  email: zod.string(),
+  displayName: zod.string().nullish(),
+  avatarUrl: zod.string().nullish(),
+  timezone: zod.string(),
+  locale: zod.string(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Register or update the current device
+ */
+export const RegisterDeviceBody = zod.object({
+  platform: zod.string(),
+  name: zod.string().optional(),
+  fingerprint: zod.string().optional(),
+  osVersion: zod.string().optional(),
+  appVersion: zod.string().optional(),
+  pushToken: zod.string().optional(),
+});
+
+export const RegisterDeviceResponse = zod.object({
+  id: zod.string().uuid(),
+  platform: zod.string(),
+  name: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update the current user's profile
+ */
+export const UpdateProfileBody = zod.object({
+  displayName: zod.string().optional(),
+  timezone: zod.string().optional(),
+  locale: zod.string().optional(),
+});
+
+export const UpdateProfileResponse = zod.object({
+  id: zod.string().uuid(),
+  email: zod.string(),
+  displayName: zod.string().nullish(),
+  avatarUrl: zod.string().nullish(),
+  timezone: zod.string(),
+  locale: zod.string(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Change the current user's password
+ */
+export const changePasswordBodyNewPasswordMin = 8;
+
+export const ChangePasswordBody = zod.object({
+  currentPassword: zod.string(),
+  newPassword: zod.string().min(changePasswordBodyNewPasswordMin),
 });

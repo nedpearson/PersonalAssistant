@@ -51,7 +51,13 @@ Required env vars (see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `ENCRYPTIO
 
 ## Product
 
-LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Calendar), email (Gmail), AI chat/vision, and food delivery (DoorDash). The current scaffold is a production-ready monorepo with synced web + mobile clients and a live API health/status surface — feature flows are added iteratively as integrations are configured.
+LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Calendar), email (Gmail), AI chat/vision, and food delivery (DoorDash). The current scaffold is a production-ready monorepo with:
+- Full email/password **authentication** shared across web and mobile (register, login, logout, refresh, `/auth/me`)
+- **Protected shells** on both platforms — unauthenticated users are redirected to login
+- **Account settings** on both platforms (profile edit, password change, sign out)
+- **Device registration** on login (fingerprint stored in metadata, upserts on re-registration)
+- **Audit log** written on every auth event (register, login, login failure, logout)
+- **Sync-ready DB schema** (45 tables + auth_sessions, all with sync envelope) and offline-sync design doc
 
 ## Gotchas
 

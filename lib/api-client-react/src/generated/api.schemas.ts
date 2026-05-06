@@ -14,3 +14,77 @@ export interface HealthStatus {
 export interface SystemInfo {
   status: string;
 }
+
+export interface ErrorResponse {
+  error: string;
+  message: string;
+}
+
+export interface RegisterRequest {
+  email: string;
+  /** @minLength 8 */
+  password: string;
+  displayName?: string;
+  deviceFingerprint?: string;
+  platform?: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+  deviceFingerprint?: string;
+  platform?: string;
+}
+
+export interface LogoutRequest {
+  refreshToken: string;
+}
+
+export interface RefreshRequest {
+  refreshToken: string;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  displayName?: string | null;
+  avatarUrl?: string | null;
+  timezone: string;
+  locale: string;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  user: UserProfile;
+}
+
+export interface UpdateProfileRequest {
+  displayName?: string;
+  timezone?: string;
+  locale?: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  /** @minLength 8 */
+  newPassword: string;
+}
+
+export interface RegisterDeviceRequest {
+  platform: string;
+  name?: string;
+  fingerprint?: string;
+  osVersion?: string;
+  appVersion?: string;
+  pushToken?: string;
+}
+
+export interface DeviceResponse {
+  id: string;
+  platform: string;
+  name?: string | null;
+  createdAt: string;
+}

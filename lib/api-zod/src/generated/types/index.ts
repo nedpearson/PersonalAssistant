@@ -6,5 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./authResponse";
+export * from "./changePasswordRequest";
+export * from "./deviceResponse";
+export * from "./errorResponse";
 export * from "./healthStatus";
+export * from "./loginRequest";
+export * from "./logoutRequest";
+export * from "./refreshRequest";
+export * from "./registerDeviceRequest";
+export * from "./registerRequest";
 export * from "./systemInfo";
+export * from "./updateProfileRequest";
+export * from "./userProfile";
