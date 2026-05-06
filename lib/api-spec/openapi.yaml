@@ -1164,6 +1164,724 @@ paths:
               schema:
                 $ref: "#/components/schemas/PlaceholderResponse"
 
+  # ─── Grocery Lists ────────────────────────────────────────────────────────────
+
+  /grocery/lists:
+    get:
+      operationId: listGroceryLists
+      tags: [grocery]
+      summary: List grocery lists
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of grocery lists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryListListResponse"
+
+    post:
+      operationId: createGroceryList
+      tags: [grocery]
+      summary: Create a grocery list
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGroceryListRequest"
+      responses:
+        "201":
+          description: Created list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryListResponse"
+
+  /grocery/lists/{id}:
+    get:
+      operationId: getGroceryList
+      tags: [grocery]
+      summary: Get a grocery list with its items
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: List with items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryListDetailResponse"
+
+    patch:
+      operationId: updateGroceryList
+      tags: [grocery]
+      summary: Update a grocery list
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGroceryListRequest"
+      responses:
+        "200":
+          description: Updated list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryListResponse"
+
+    delete:
+      operationId: deleteGroceryList
+      tags: [grocery]
+      summary: Delete a grocery list
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /grocery/lists/{id}/items:
+    get:
+      operationId: getItemsForList
+      tags: [grocery]
+      summary: List items in a grocery list
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: purchased
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryItemListResponse"
+
+    post:
+      operationId: addGroceryListItem
+      tags: [grocery]
+      summary: Add an item to a grocery list
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGroceryItemRequest"
+      responses:
+        "201":
+          description: Created item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryItemResponse"
+
+  /grocery/lists/{id}/repeat-last-week:
+    post:
+      operationId: repeatLastWeekList
+      tags: [grocery]
+      summary: Copy purchased items from ~7 days ago into the list
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Items added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatLastWeekResponse"
+
+  /grocery/lists/{id}/clear-purchased:
+    post:
+      operationId: clearPurchasedItems
+      tags: [grocery]
+      summary: Remove all purchased items from a list
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  # ─── Grocery Items ────────────────────────────────────────────────────────────
+
+  /grocery/items:
+    get:
+      operationId: listGroceryItems
+      tags: [grocery]
+      summary: List grocery items (across all lists or master list)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: listId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: purchased
+          in: query
+          schema:
+            type: boolean
+        - name: favorite
+          in: query
+          schema:
+            type: boolean
+        - name: mealGenerated
+          in: query
+          schema:
+            type: boolean
+        - name: doorDashReady
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryItemListResponse"
+
+    post:
+      operationId: createGroceryItem
+      tags: [grocery]
+      summary: Create a grocery item (master list / quick-add)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGroceryItemRequest"
+      responses:
+        "201":
+          description: Created item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryItemResponse"
+
+  /grocery/items/{id}:
+    get:
+      operationId: getGroceryItem
+      tags: [grocery]
+      summary: Get a grocery item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryItemResponse"
+
+    patch:
+      operationId: updateGroceryItem
+      tags: [grocery]
+      summary: Update a grocery item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGroceryItemRequest"
+      responses:
+        "200":
+          description: Updated item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryItemResponse"
+
+    delete:
+      operationId: deleteGroceryItem
+      tags: [grocery]
+      summary: Delete a grocery item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /grocery/items/{id}/toggle:
+    post:
+      operationId: toggleGroceryItem
+      tags: [grocery]
+      summary: Toggle purchased state of a grocery item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Updated item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryItemResponse"
+
+  # ─── Frequent Items ───────────────────────────────────────────────────────────
+
+  /grocery/frequent:
+    get:
+      operationId: listFrequentGroceryItems
+      tags: [grocery]
+      summary: List frequently purchased grocery items
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Frequent items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FrequentItemListResponse"
+
+  # ─── Grocery Categories ───────────────────────────────────────────────────────
+
+  /grocery/categories:
+    get:
+      operationId: listGroceryCategories
+      tags: [grocery]
+      summary: List grocery categories
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Categories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryCategoryListResponse"
+
+    post:
+      operationId: createGroceryCategory
+      tags: [grocery]
+      summary: Create a grocery category
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGroceryCategoryRequest"
+      responses:
+        "201":
+          description: Created category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryCategoryResponse"
+
+  /grocery/categories/{id}:
+    patch:
+      operationId: updateGroceryCategory
+      tags: [grocery]
+      summary: Update a grocery category
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGroceryCategoryRequest"
+      responses:
+        "200":
+          description: Updated category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryCategoryResponse"
+
+    delete:
+      operationId: deleteGroceryCategory
+      tags: [grocery]
+      summary: Delete a grocery category
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  # ─── Grocery Templates ────────────────────────────────────────────────────────
+
+  /grocery/templates:
+    get:
+      operationId: listGroceryTemplates
+      tags: [grocery]
+      summary: List grocery templates
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Templates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryTemplateListResponse"
+
+    post:
+      operationId: createGroceryTemplate
+      tags: [grocery]
+      summary: Create a grocery template
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGroceryTemplateRequest"
+      responses:
+        "201":
+          description: Created template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryTemplateResponse"
+
+  /grocery/templates/{id}:
+    get:
+      operationId: getGroceryTemplate
+      tags: [grocery]
+      summary: Get a template with its items
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Template with items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryTemplateDetailResponse"
+
+    patch:
+      operationId: updateGroceryTemplate
+      tags: [grocery]
+      summary: Update a grocery template
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGroceryTemplateRequest"
+      responses:
+        "200":
+          description: Updated template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryTemplateResponse"
+
+    delete:
+      operationId: deleteGroceryTemplate
+      tags: [grocery]
+      summary: Delete a grocery template
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /grocery/templates/{id}/apply:
+    post:
+      operationId: applyGroceryTemplate
+      tags: [grocery]
+      summary: Apply a template — add its items to a grocery list
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyGroceryTemplateRequest"
+      responses:
+        "200":
+          description: Items added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplyTemplateResult"
+
+  /grocery/templates/{id}/items:
+    get:
+      operationId: listGroceryTemplateItems
+      tags: [grocery]
+      summary: List items in a template
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Template items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryTemplateItemListResponse"
+
+    post:
+      operationId: addGroceryTemplateItem
+      tags: [grocery]
+      summary: Add an item to a template
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGroceryTemplateItemRequest"
+      responses:
+        "201":
+          description: Created template item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryTemplateItemResponse"
+
+  /grocery/templates/{id}/items/{itemId}:
+    patch:
+      operationId: updateGroceryTemplateItem
+      tags: [grocery]
+      summary: Update a template item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGroceryTemplateItemRequest"
+      responses:
+        "200":
+          description: Updated template item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryTemplateItemResponse"
+
+    delete:
+      operationId: deleteGroceryTemplateItem
+      tags: [grocery]
+      summary: Delete a template item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2045,3 +2763,530 @@ components:
         note:
           $ref: "#/components/schemas/NoteItem"
       required: [task, note]
+
+    # ─── Grocery schemas ───────────────────────────────────────────────────────
+
+    GroceryListItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        isDefault:
+          type: integer
+        storePreference:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, userId, name, isDefault, createdAt, updatedAt]
+
+    GroceryListResponse:
+      type: object
+      properties:
+        list:
+          $ref: "#/components/schemas/GroceryListItem"
+      required: [list]
+
+    GroceryListListResponse:
+      type: object
+      properties:
+        lists:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroceryListItem"
+      required: [lists]
+
+    GroceryListDetailResponse:
+      type: object
+      properties:
+        list:
+          $ref: "#/components/schemas/GroceryListItem"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroceryItemDetail"
+      required: [list, items]
+
+    CreateGroceryListRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        isDefault:
+          type: boolean
+        storePreference:
+          type: string
+        color:
+          type: string
+      required: [name]
+
+    UpdateGroceryListRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          nullable: true
+        isDefault:
+          type: boolean
+        storePreference:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+
+    GroceryCategoryItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sortOrder:
+          type: integer
+        icon:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, userId, name, sortOrder, createdAt, updatedAt]
+
+    GroceryCategoryResponse:
+      type: object
+      properties:
+        category:
+          $ref: "#/components/schemas/GroceryCategoryItem"
+      required: [category]
+
+    GroceryCategoryListResponse:
+      type: object
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroceryCategoryItem"
+      required: [categories]
+
+    CreateGroceryCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        sortOrder:
+          type: integer
+        icon:
+          type: string
+        color:
+          type: string
+      required: [name]
+
+    UpdateGroceryCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        sortOrder:
+          type: integer
+        icon:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+
+    GroceryItemDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        listId:
+          type: string
+          format: uuid
+          nullable: true
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+        categoryName:
+          type: string
+          nullable: true
+        name:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        storePreference:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+        purchased:
+          type: integer
+        purchasedAt:
+          type: string
+          format: date-time
+          nullable: true
+        isFavorite:
+          type: integer
+        mealGenerated:
+          type: integer
+        fridgeScanGenerated:
+          type: integer
+        doorDashReady:
+          type: integer
+        source:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, userId, name, quantity, purchased, isFavorite, mealGenerated, fridgeScanGenerated, doorDashReady, sortOrder, source, createdAt, updatedAt]
+
+    GroceryItemResponse:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/GroceryItemDetail"
+      required: [item]
+
+    GroceryItemListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroceryItemDetail"
+      required: [items]
+
+    CreateGroceryItemRequest:
+      type: object
+      properties:
+        listId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+        quantity:
+          type: number
+        unit:
+          type: string
+        notes:
+          type: string
+        storePreference:
+          type: string
+        isFavorite:
+          type: boolean
+        mealGenerated:
+          type: boolean
+        fridgeScanGenerated:
+          type: boolean
+        doorDashReady:
+          type: boolean
+      required: [name]
+
+    UpdateGroceryItemRequest:
+      type: object
+      properties:
+        listId:
+          type: string
+          format: uuid
+          nullable: true
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+          minLength: 1
+        quantity:
+          type: number
+        unit:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        storePreference:
+          type: string
+          nullable: true
+        purchased:
+          type: boolean
+        isFavorite:
+          type: boolean
+        mealGenerated:
+          type: boolean
+        fridgeScanGenerated:
+          type: boolean
+        doorDashReady:
+          type: boolean
+
+    FrequentItem:
+      type: object
+      properties:
+        name:
+          type: string
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+        categoryName:
+          type: string
+          nullable: true
+        unit:
+          type: string
+          nullable: true
+        purchaseCount:
+          type: integer
+        lastPurchasedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [name, purchaseCount]
+
+    FrequentItemListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FrequentItem"
+      required: [items]
+
+    RepeatLastWeekResponse:
+      type: object
+      properties:
+        added:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroceryItemDetail"
+      required: [added, items]
+
+    GroceryTemplateItem2:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        templateId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+        categoryName:
+          type: string
+          nullable: true
+        name:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, userId, templateId, name, quantity, sortOrder, createdAt, updatedAt]
+
+    GroceryTemplateDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, userId, name, createdAt, updatedAt]
+
+    GroceryTemplateResponse:
+      type: object
+      properties:
+        template:
+          $ref: "#/components/schemas/GroceryTemplateDetail"
+      required: [template]
+
+    GroceryTemplateListResponse:
+      type: object
+      properties:
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroceryTemplateDetail"
+      required: [templates]
+
+    GroceryTemplateDetailResponse:
+      type: object
+      properties:
+        template:
+          $ref: "#/components/schemas/GroceryTemplateDetail"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroceryTemplateItem2"
+      required: [template, items]
+
+    CreateGroceryTemplateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+      required: [name]
+
+    UpdateGroceryTemplateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          nullable: true
+
+    GroceryTemplateItemResponse:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/GroceryTemplateItem2"
+      required: [item]
+
+    GroceryTemplateItemListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroceryTemplateItem2"
+      required: [items]
+
+    CreateGroceryTemplateItemRequest:
+      type: object
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+        quantity:
+          type: number
+        unit:
+          type: string
+        sortOrder:
+          type: integer
+      required: [name]
+
+    UpdateGroceryTemplateItemRequest:
+      type: object
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+          minLength: 1
+        quantity:
+          type: number
+        unit:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+
+    ApplyGroceryTemplateRequest:
+      type: object
+      properties:
+        listId:
+          type: string
+          format: uuid
+        skipDuplicates:
+          type: boolean
+          default: true
+      required: []
+
+    ApplyTemplateResult:
+      type: object
+      properties:
+        added:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroceryItemDetail"
+      required: [added, items]

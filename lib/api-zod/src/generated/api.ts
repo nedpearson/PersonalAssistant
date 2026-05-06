@@ -903,3 +903,713 @@ export const ConvertNoteToGroceryResponse = zod.object({
   placeholder: zod.boolean(),
   message: zod.string(),
 });
+
+/**
+ * @summary List grocery lists
+ */
+export const ListGroceryListsResponse = zod.object({
+  lists: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      name: zod.string(),
+      description: zod.string().nullish(),
+      isDefault: zod.number(),
+      storePreference: zod.string().nullish(),
+      color: zod.string().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a grocery list
+ */
+
+export const CreateGroceryListBody = zod.object({
+  name: zod.string().min(1),
+  description: zod.string().optional(),
+  isDefault: zod.boolean().optional(),
+  storePreference: zod.string().optional(),
+  color: zod.string().optional(),
+});
+
+/**
+ * @summary Get a grocery list with its items
+ */
+export const GetGroceryListParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetGroceryListResponse = zod.object({
+  list: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    name: zod.string(),
+    description: zod.string().nullish(),
+    isDefault: zod.number(),
+    storePreference: zod.string().nullish(),
+    color: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      listId: zod.string().uuid().nullish(),
+      categoryId: zod.string().uuid().nullish(),
+      categoryName: zod.string().nullish(),
+      name: zod.string(),
+      quantity: zod.number(),
+      unit: zod.string().nullish(),
+      notes: zod.string().nullish(),
+      storePreference: zod.string().nullish(),
+      sortOrder: zod.number(),
+      purchased: zod.number(),
+      purchasedAt: zod.coerce.date().nullish(),
+      isFavorite: zod.number(),
+      mealGenerated: zod.number(),
+      fridgeScanGenerated: zod.number(),
+      doorDashReady: zod.number(),
+      source: zod.string(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Update a grocery list
+ */
+export const UpdateGroceryListParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateGroceryListBody = zod.object({
+  name: zod.string().min(1).optional(),
+  description: zod.string().nullish(),
+  isDefault: zod.boolean().optional(),
+  storePreference: zod.string().nullish(),
+  color: zod.string().nullish(),
+});
+
+export const UpdateGroceryListResponse = zod.object({
+  list: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    name: zod.string(),
+    description: zod.string().nullish(),
+    isDefault: zod.number(),
+    storePreference: zod.string().nullish(),
+    color: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Delete a grocery list
+ */
+export const DeleteGroceryListParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteGroceryListResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary List items in a grocery list
+ */
+export const GetItemsForListParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetItemsForListQueryParams = zod.object({
+  category: zod.coerce.string().optional(),
+  purchased: zod.coerce.boolean().optional(),
+});
+
+export const GetItemsForListResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      listId: zod.string().uuid().nullish(),
+      categoryId: zod.string().uuid().nullish(),
+      categoryName: zod.string().nullish(),
+      name: zod.string(),
+      quantity: zod.number(),
+      unit: zod.string().nullish(),
+      notes: zod.string().nullish(),
+      storePreference: zod.string().nullish(),
+      sortOrder: zod.number(),
+      purchased: zod.number(),
+      purchasedAt: zod.coerce.date().nullish(),
+      isFavorite: zod.number(),
+      mealGenerated: zod.number(),
+      fridgeScanGenerated: zod.number(),
+      doorDashReady: zod.number(),
+      source: zod.string(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Add an item to a grocery list
+ */
+export const AddGroceryListItemParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const AddGroceryListItemBody = zod.object({
+  listId: zod.string().uuid().optional(),
+  categoryId: zod.string().uuid().optional(),
+  name: zod.string().min(1),
+  quantity: zod.number().optional(),
+  unit: zod.string().optional(),
+  notes: zod.string().optional(),
+  storePreference: zod.string().optional(),
+  isFavorite: zod.boolean().optional(),
+  mealGenerated: zod.boolean().optional(),
+  fridgeScanGenerated: zod.boolean().optional(),
+  doorDashReady: zod.boolean().optional(),
+});
+
+/**
+ * @summary Copy purchased items from ~7 days ago into the list
+ */
+export const RepeatLastWeekListParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const RepeatLastWeekListResponse = zod.object({
+  added: zod.number(),
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      listId: zod.string().uuid().nullish(),
+      categoryId: zod.string().uuid().nullish(),
+      categoryName: zod.string().nullish(),
+      name: zod.string(),
+      quantity: zod.number(),
+      unit: zod.string().nullish(),
+      notes: zod.string().nullish(),
+      storePreference: zod.string().nullish(),
+      sortOrder: zod.number(),
+      purchased: zod.number(),
+      purchasedAt: zod.coerce.date().nullish(),
+      isFavorite: zod.number(),
+      mealGenerated: zod.number(),
+      fridgeScanGenerated: zod.number(),
+      doorDashReady: zod.number(),
+      source: zod.string(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Remove all purchased items from a list
+ */
+export const ClearPurchasedItemsParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const ClearPurchasedItemsResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary List grocery items (across all lists or master list)
+ */
+export const ListGroceryItemsQueryParams = zod.object({
+  listId: zod.coerce.string().uuid().optional(),
+  categoryId: zod.coerce.string().uuid().optional(),
+  purchased: zod.coerce.boolean().optional(),
+  favorite: zod.coerce.boolean().optional(),
+  mealGenerated: zod.coerce.boolean().optional(),
+  doorDashReady: zod.coerce.boolean().optional(),
+});
+
+export const ListGroceryItemsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      listId: zod.string().uuid().nullish(),
+      categoryId: zod.string().uuid().nullish(),
+      categoryName: zod.string().nullish(),
+      name: zod.string(),
+      quantity: zod.number(),
+      unit: zod.string().nullish(),
+      notes: zod.string().nullish(),
+      storePreference: zod.string().nullish(),
+      sortOrder: zod.number(),
+      purchased: zod.number(),
+      purchasedAt: zod.coerce.date().nullish(),
+      isFavorite: zod.number(),
+      mealGenerated: zod.number(),
+      fridgeScanGenerated: zod.number(),
+      doorDashReady: zod.number(),
+      source: zod.string(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a grocery item (master list / quick-add)
+ */
+
+export const CreateGroceryItemBody = zod.object({
+  listId: zod.string().uuid().optional(),
+  categoryId: zod.string().uuid().optional(),
+  name: zod.string().min(1),
+  quantity: zod.number().optional(),
+  unit: zod.string().optional(),
+  notes: zod.string().optional(),
+  storePreference: zod.string().optional(),
+  isFavorite: zod.boolean().optional(),
+  mealGenerated: zod.boolean().optional(),
+  fridgeScanGenerated: zod.boolean().optional(),
+  doorDashReady: zod.boolean().optional(),
+});
+
+/**
+ * @summary Get a grocery item
+ */
+export const GetGroceryItemParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetGroceryItemResponse = zod.object({
+  item: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    listId: zod.string().uuid().nullish(),
+    categoryId: zod.string().uuid().nullish(),
+    categoryName: zod.string().nullish(),
+    name: zod.string(),
+    quantity: zod.number(),
+    unit: zod.string().nullish(),
+    notes: zod.string().nullish(),
+    storePreference: zod.string().nullish(),
+    sortOrder: zod.number(),
+    purchased: zod.number(),
+    purchasedAt: zod.coerce.date().nullish(),
+    isFavorite: zod.number(),
+    mealGenerated: zod.number(),
+    fridgeScanGenerated: zod.number(),
+    doorDashReady: zod.number(),
+    source: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Update a grocery item
+ */
+export const UpdateGroceryItemParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateGroceryItemBody = zod.object({
+  listId: zod.string().uuid().nullish(),
+  categoryId: zod.string().uuid().nullish(),
+  name: zod.string().min(1).optional(),
+  quantity: zod.number().optional(),
+  unit: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  storePreference: zod.string().nullish(),
+  purchased: zod.boolean().optional(),
+  isFavorite: zod.boolean().optional(),
+  mealGenerated: zod.boolean().optional(),
+  fridgeScanGenerated: zod.boolean().optional(),
+  doorDashReady: zod.boolean().optional(),
+});
+
+export const UpdateGroceryItemResponse = zod.object({
+  item: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    listId: zod.string().uuid().nullish(),
+    categoryId: zod.string().uuid().nullish(),
+    categoryName: zod.string().nullish(),
+    name: zod.string(),
+    quantity: zod.number(),
+    unit: zod.string().nullish(),
+    notes: zod.string().nullish(),
+    storePreference: zod.string().nullish(),
+    sortOrder: zod.number(),
+    purchased: zod.number(),
+    purchasedAt: zod.coerce.date().nullish(),
+    isFavorite: zod.number(),
+    mealGenerated: zod.number(),
+    fridgeScanGenerated: zod.number(),
+    doorDashReady: zod.number(),
+    source: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Delete a grocery item
+ */
+export const DeleteGroceryItemParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteGroceryItemResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Toggle purchased state of a grocery item
+ */
+export const ToggleGroceryItemParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const ToggleGroceryItemResponse = zod.object({
+  item: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    listId: zod.string().uuid().nullish(),
+    categoryId: zod.string().uuid().nullish(),
+    categoryName: zod.string().nullish(),
+    name: zod.string(),
+    quantity: zod.number(),
+    unit: zod.string().nullish(),
+    notes: zod.string().nullish(),
+    storePreference: zod.string().nullish(),
+    sortOrder: zod.number(),
+    purchased: zod.number(),
+    purchasedAt: zod.coerce.date().nullish(),
+    isFavorite: zod.number(),
+    mealGenerated: zod.number(),
+    fridgeScanGenerated: zod.number(),
+    doorDashReady: zod.number(),
+    source: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary List frequently purchased grocery items
+ */
+export const listFrequentGroceryItemsQueryLimitDefault = 20;
+
+export const ListFrequentGroceryItemsQueryParams = zod.object({
+  limit: zod.coerce.number().default(listFrequentGroceryItemsQueryLimitDefault),
+});
+
+export const ListFrequentGroceryItemsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      name: zod.string(),
+      categoryId: zod.string().uuid().nullish(),
+      categoryName: zod.string().nullish(),
+      unit: zod.string().nullish(),
+      purchaseCount: zod.number(),
+      lastPurchasedAt: zod.coerce.date().nullish(),
+    }),
+  ),
+});
+
+/**
+ * @summary List grocery categories
+ */
+export const ListGroceryCategoriesResponse = zod.object({
+  categories: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      name: zod.string(),
+      sortOrder: zod.number(),
+      icon: zod.string().nullish(),
+      color: zod.string().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a grocery category
+ */
+
+export const CreateGroceryCategoryBody = zod.object({
+  name: zod.string().min(1),
+  sortOrder: zod.number().optional(),
+  icon: zod.string().optional(),
+  color: zod.string().optional(),
+});
+
+/**
+ * @summary Update a grocery category
+ */
+export const UpdateGroceryCategoryParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateGroceryCategoryBody = zod.object({
+  name: zod.string().min(1).optional(),
+  sortOrder: zod.number().optional(),
+  icon: zod.string().nullish(),
+  color: zod.string().nullish(),
+});
+
+export const UpdateGroceryCategoryResponse = zod.object({
+  category: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    name: zod.string(),
+    sortOrder: zod.number(),
+    icon: zod.string().nullish(),
+    color: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Delete a grocery category
+ */
+export const DeleteGroceryCategoryParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteGroceryCategoryResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary List grocery templates
+ */
+export const ListGroceryTemplatesResponse = zod.object({
+  templates: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      name: zod.string(),
+      description: zod.string().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a grocery template
+ */
+
+export const CreateGroceryTemplateBody = zod.object({
+  name: zod.string().min(1),
+  description: zod.string().optional(),
+});
+
+/**
+ * @summary Get a template with its items
+ */
+export const GetGroceryTemplateParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetGroceryTemplateResponse = zod.object({
+  template: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    name: zod.string(),
+    description: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      templateId: zod.string().uuid(),
+      categoryId: zod.string().uuid().nullish(),
+      categoryName: zod.string().nullish(),
+      name: zod.string(),
+      quantity: zod.number(),
+      unit: zod.string().nullish(),
+      sortOrder: zod.number(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Update a grocery template
+ */
+export const UpdateGroceryTemplateParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateGroceryTemplateBody = zod.object({
+  name: zod.string().min(1).optional(),
+  description: zod.string().nullish(),
+});
+
+export const UpdateGroceryTemplateResponse = zod.object({
+  template: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    name: zod.string(),
+    description: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Delete a grocery template
+ */
+export const DeleteGroceryTemplateParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteGroceryTemplateResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Apply a template — add its items to a grocery list
+ */
+export const ApplyGroceryTemplateParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const applyGroceryTemplateBodySkipDuplicatesDefault = true;
+
+export const ApplyGroceryTemplateBody = zod.object({
+  listId: zod.string().uuid().optional(),
+  skipDuplicates: zod
+    .boolean()
+    .default(applyGroceryTemplateBodySkipDuplicatesDefault),
+});
+
+export const ApplyGroceryTemplateResponse = zod.object({
+  added: zod.number(),
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      listId: zod.string().uuid().nullish(),
+      categoryId: zod.string().uuid().nullish(),
+      categoryName: zod.string().nullish(),
+      name: zod.string(),
+      quantity: zod.number(),
+      unit: zod.string().nullish(),
+      notes: zod.string().nullish(),
+      storePreference: zod.string().nullish(),
+      sortOrder: zod.number(),
+      purchased: zod.number(),
+      purchasedAt: zod.coerce.date().nullish(),
+      isFavorite: zod.number(),
+      mealGenerated: zod.number(),
+      fridgeScanGenerated: zod.number(),
+      doorDashReady: zod.number(),
+      source: zod.string(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary List items in a template
+ */
+export const ListGroceryTemplateItemsParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const ListGroceryTemplateItemsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      templateId: zod.string().uuid(),
+      categoryId: zod.string().uuid().nullish(),
+      categoryName: zod.string().nullish(),
+      name: zod.string(),
+      quantity: zod.number(),
+      unit: zod.string().nullish(),
+      sortOrder: zod.number(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Add an item to a template
+ */
+export const AddGroceryTemplateItemParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const AddGroceryTemplateItemBody = zod.object({
+  categoryId: zod.string().uuid().optional(),
+  name: zod.string().min(1),
+  quantity: zod.number().optional(),
+  unit: zod.string().optional(),
+  sortOrder: zod.number().optional(),
+});
+
+/**
+ * @summary Update a template item
+ */
+export const UpdateGroceryTemplateItemParams = zod.object({
+  id: zod.coerce.string().uuid(),
+  itemId: zod.coerce.string().uuid(),
+});
+
+export const UpdateGroceryTemplateItemBody = zod.object({
+  categoryId: zod.string().uuid().nullish(),
+  name: zod.string().min(1).optional(),
+  quantity: zod.number().optional(),
+  unit: zod.string().nullish(),
+  sortOrder: zod.number().optional(),
+});
+
+export const UpdateGroceryTemplateItemResponse = zod.object({
+  item: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    templateId: zod.string().uuid(),
+    categoryId: zod.string().uuid().nullish(),
+    categoryName: zod.string().nullish(),
+    name: zod.string(),
+    quantity: zod.number(),
+    unit: zod.string().nullish(),
+    sortOrder: zod.number(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Delete a template item
+ */
+export const DeleteGroceryTemplateItemParams = zod.object({
+  id: zod.coerce.string().uuid(),
+  itemId: zod.coerce.string().uuid(),
+});
+
+export const DeleteGroceryTemplateItemResponse = zod.object({
+  ok: zod.boolean(),
+});

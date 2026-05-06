@@ -4,12 +4,40 @@ import {
   integer,
   pgTable,
   text,
+  timestamp,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { softDeleteCol, syncCols } from "./_common";
 import { usersTable } from "./users";
+
+// ─── Lists ────────────────────────────────────────────────────────────────────
+
+export const groceryListsTable = pgTable(
+  "grocery_lists",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 255 }).notNull(),
+    description: text("description"),
+    isDefault: integer("is_default").notNull().default(0),
+    storePreference: varchar("store_preference", { length: 128 }),
+    color: varchar("color", { length: 32 }),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("grocery_lists_user_idx").on(t.userId),
+    index("grocery_lists_updated_idx").on(t.updatedAt),
+    index("grocery_lists_sync_idx").on(t.syncVersion),
+    index("grocery_lists_deleted_idx").on(t.deletedAt),
+  ],
+);
+
+// ─── Categories ───────────────────────────────────────────────────────────────
 
 export const groceryCategoriesTable = pgTable(
   "grocery_categories",
@@ -21,6 +49,7 @@ export const groceryCategoriesTable = pgTable(
     name: varchar("name", { length: 96 }).notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
     icon: varchar("icon", { length: 32 }),
+    color: varchar("color", { length: 32 }),
     ...syncCols,
     ...softDeleteCol,
   },
@@ -34,6 +63,8 @@ export const groceryCategoriesTable = pgTable(
   ],
 );
 
+// ─── Items ────────────────────────────────────────────────────────────────────
+
 export const groceryItemsTable = pgTable(
   "grocery_items",
   {
@@ -41,6 +72,9 @@ export const groceryItemsTable = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
+    listId: uuid("list_id").references(() => groceryListsTable.id, {
+      onDelete: "set null",
+    }),
     categoryId: uuid("category_id").references(() => groceryCategoriesTable.id, {
       onDelete: "set null",
     }),
@@ -48,13 +82,22 @@ export const groceryItemsTable = pgTable(
     quantity: doublePrecision("quantity").notNull().default(1),
     unit: varchar("unit", { length: 32 }),
     notes: text("notes"),
+    storePreference: varchar("store_preference", { length: 128 }),
+    sortOrder: integer("sort_order").notNull().default(0),
     purchased: integer("purchased").notNull().default(0),
+    purchasedAt: timestamp("purchased_at", { withTimezone: true }),
+    isFavorite: integer("is_favorite").notNull().default(0),
+    mealGenerated: integer("meal_generated").notNull().default(0),
+    fridgeScanGenerated: integer("fridge_scan_generated").notNull().default(0),
+    doorDashReady: integer("door_dash_ready").notNull().default(0),
     ...syncCols,
     ...softDeleteCol,
   },
   (t) => [
     index("grocery_items_user_idx").on(t.userId),
+    index("grocery_items_list_idx").on(t.listId),
     index("grocery_items_category_idx").on(t.categoryId),
+    index("grocery_items_purchased_idx").on(t.purchased),
     index("grocery_items_updated_idx").on(t.updatedAt),
     index("grocery_items_sync_idx").on(t.syncVersion),
     index("grocery_items_deleted_idx").on(t.deletedAt),
@@ -62,6 +105,8 @@ export const groceryItemsTable = pgTable(
     index("grocery_items_source_idx").on(t.source),
   ],
 );
+
+// ─── Templates ────────────────────────────────────────────────────────────────
 
 export const groceryTemplatesTable = pgTable(
   "grocery_templates",
@@ -101,6 +146,7 @@ export const groceryTemplateItemsTable = pgTable(
     name: text("name").notNull(),
     quantity: doublePrecision("quantity").notNull().default(1),
     unit: varchar("unit", { length: 32 }),
+    sortOrder: integer("sort_order").notNull().default(0),
     ...syncCols,
     ...softDeleteCol,
   },
@@ -115,6 +161,13 @@ export const groceryTemplateItemsTable = pgTable(
     index("grocery_template_items_source_idx").on(t.source),
   ],
 );
+
+// ─── Drizzle-zod exports ──────────────────────────────────────────────────────
+
+export const insertGroceryListSchema = createInsertSchema(groceryListsTable);
+export const selectGroceryListSchema = createSelectSchema(groceryListsTable);
+export type GroceryList = typeof groceryListsTable.$inferSelect;
+export type InsertGroceryList = typeof groceryListsTable.$inferInsert;
 
 export const insertGroceryCategorySchema = createInsertSchema(groceryCategoriesTable);
 export const selectGroceryCategorySchema = createSelectSchema(groceryCategoriesTable);

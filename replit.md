@@ -56,7 +56,7 @@ LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Ca
 - Full email/password **authentication** shared across web and mobile (register, login, logout, refresh, `/auth/me`)
 - **Full app shell** — web: `AppLayout` with 12-section sidebar (Dashboard, Calendar, Gmail, Tasks, Notes, Family, Groceries, Meals, DoorDash, Fridge Scanner, AI Inbox, Settings) + Cmd+K command palette; mobile: 5-tab bar (Today, Voice, Calendar, Groceries, More) with 8 hidden screens accessible from More
 - **Reusable UI components** — `EmptyState`, `LoadingState`, `ErrorState`, `StatusBadge`, `ConfirmDialog`, `DetailDrawer` (web); `StatusBadge` (mobile)
-- **Stub section pages** — Groceries, DoorDash, Meals, Fridge Scanner, Family all have rich placeholder UIs with disabled buttons/tooltips and "coming soon" treatment; every element is clickable or clearly disabled
+- **Stub section pages** — DoorDash, Meals, Fridge Scanner, Family all have rich placeholder UIs with disabled buttons/tooltips and "coming soon" treatment; every element is clickable or clearly disabled
 - **Device registration** on login (fingerprint stored in metadata, upserts on re-registration)
 - **Audit log** written on every auth event (register, login, login failure, logout)
 - **Sync-ready DB schema** (45 tables + auth_sessions, all with sync envelope) and offline-sync design doc
@@ -66,6 +66,7 @@ LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Ca
 - **Dashboard** — real data from calendar + email APIs; stats cards link to sections; Today's agenda + recent emails; all-sections grid
 - **Tasks & Reminders** — full CRUD: create/edit/delete/complete tasks with priority (0–4), due date, category, description; per-task reminders with dismiss; view filters (Today/Upcoming/Overdue/Completed/All); web: sidebar filters + detail drawer with inline reminder management; mobile: segmented filter tabs + modal sheet for create/edit
 - **Notes** — full CRUD: create/edit/delete notes with title, body, tags, category, pin; convert to task; web: card grid with tag/pin filters + detail drawer; mobile: card list + modal sheet; voice transcript note type supported
+- **Groceries** — full CRUD grocery module: multiple named shopping lists (with a default list auto-selected), 14 auto-seeded categories (Produce→Pet), items with name/quantity/unit/notes/category, toggle purchased (checkbox), clear purchased items, add/edit/delete; templates (create, apply, manage items); frequent items; "Build DoorDash Draft" button disabled with tooltip; web: sidebar list selector + items grouped by category with filter tabs (All/Pending/Purchased); mobile: list picker header + grouped items + add/edit modal sheet; routes at `/api/grocery/*`
 
 ## Gotchas
 
@@ -82,6 +83,8 @@ LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Ca
 - `EmptyState.action` must be `ReactNode` (render a `<button>` directly, not `{ label, onClick }`).
 - `ConfirmDialog` uses `onOpenChange` prop (not `onCancel`).
 - `LoadingState` uses `label` prop (not `message`); `ErrorState` uses `message`.
+- `GroceryListItem` does NOT have `itemCount` or `purchasedCount` fields — fetch items separately if counts are needed.
+- Codegen uses `lib/api-spec/fix-zod-index.mjs` post-processor to prevent naming conflicts between Zod schemas (`api.ts`) and TypeScript types (`types/`) when operations with path + query params share a generated name. This runs automatically as part of the `codegen` npm script.
 
 ## Pointers
 

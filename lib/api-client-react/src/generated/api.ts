@@ -17,6 +17,8 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  ApplyGroceryTemplateRequest,
+  ApplyTemplateResult,
   AuthResponse,
   CalendarEventListResponse,
   CalendarEventResponse,
@@ -25,6 +27,11 @@ import type {
   ChangePasswordRequest,
   ConvertNoteToTaskResponse,
   CreateCalendarEventRequest,
+  CreateGroceryCategoryRequest,
+  CreateGroceryItemRequest,
+  CreateGroceryListRequest,
+  CreateGroceryTemplateItemRequest,
+  CreateGroceryTemplateRequest,
   CreateNoteRequest,
   CreateReminderRequest,
   CreateTaskRequest,
@@ -34,9 +41,25 @@ import type {
   EmailThreadListResponse,
   EmailThreadMessagesResponse,
   ErrorResponse,
+  FrequentItemListResponse,
+  GetItemsForListParams,
+  GroceryCategoryListResponse,
+  GroceryCategoryResponse,
+  GroceryItemListResponse,
+  GroceryItemResponse,
+  GroceryListDetailResponse,
+  GroceryListListResponse,
+  GroceryListResponse,
+  GroceryTemplateDetailResponse,
+  GroceryTemplateItemListResponse,
+  GroceryTemplateItemResponse,
+  GroceryTemplateListResponse,
+  GroceryTemplateResponse,
   HealthStatus,
   ListCalendarEventsParams,
   ListEmailThreadsParams,
+  ListFrequentGroceryItemsParams,
+  ListGroceryItemsParams,
   ListNotesParams,
   ListRemindersParams,
   ListTasksParams,
@@ -58,11 +81,17 @@ import type {
   RegisterRequest,
   ReminderListResponse,
   ReminderResponse,
+  RepeatLastWeekResponse,
   SendEmailRequest,
   SendEmailResponse,
   SystemInfo,
   TaskListResponse,
   TaskResponse,
+  UpdateGroceryCategoryRequest,
+  UpdateGroceryItemRequest,
+  UpdateGroceryListRequest,
+  UpdateGroceryTemplateItemRequest,
+  UpdateGroceryTemplateRequest,
   UpdateNoteRequest,
   UpdateProfileRequest,
   UpdateReminderRequest,
@@ -4248,4 +4277,2653 @@ export const useConvertNoteToGrocery = <
   TContext
 > => {
   return useMutation(getConvertNoteToGroceryMutationOptions(options));
+};
+
+/**
+ * @summary List grocery lists
+ */
+export const getListGroceryListsUrl = () => {
+  return `/api/grocery/lists`;
+};
+
+export const listGroceryLists = async (
+  options?: RequestInit,
+): Promise<GroceryListListResponse> => {
+  return customFetch<GroceryListListResponse>(getListGroceryListsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListGroceryListsQueryKey = () => {
+  return [`/api/grocery/lists`] as const;
+};
+
+export const getListGroceryListsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listGroceryLists>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listGroceryLists>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListGroceryListsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listGroceryLists>>
+  > = ({ signal }) => listGroceryLists({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listGroceryLists>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListGroceryListsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listGroceryLists>>
+>;
+export type ListGroceryListsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List grocery lists
+ */
+
+export function useListGroceryLists<
+  TData = Awaited<ReturnType<typeof listGroceryLists>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listGroceryLists>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListGroceryListsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a grocery list
+ */
+export const getCreateGroceryListUrl = () => {
+  return `/api/grocery/lists`;
+};
+
+export const createGroceryList = async (
+  createGroceryListRequest: CreateGroceryListRequest,
+  options?: RequestInit,
+): Promise<GroceryListResponse> => {
+  return customFetch<GroceryListResponse>(getCreateGroceryListUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createGroceryListRequest),
+  });
+};
+
+export const getCreateGroceryListMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createGroceryList>>,
+    TError,
+    { data: BodyType<CreateGroceryListRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createGroceryList>>,
+  TError,
+  { data: BodyType<CreateGroceryListRequest> },
+  TContext
+> => {
+  const mutationKey = ["createGroceryList"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createGroceryList>>,
+    { data: BodyType<CreateGroceryListRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createGroceryList(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateGroceryListMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createGroceryList>>
+>;
+export type CreateGroceryListMutationBody = BodyType<CreateGroceryListRequest>;
+export type CreateGroceryListMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a grocery list
+ */
+export const useCreateGroceryList = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createGroceryList>>,
+    TError,
+    { data: BodyType<CreateGroceryListRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createGroceryList>>,
+  TError,
+  { data: BodyType<CreateGroceryListRequest> },
+  TContext
+> => {
+  return useMutation(getCreateGroceryListMutationOptions(options));
+};
+
+/**
+ * @summary Get a grocery list with its items
+ */
+export const getGetGroceryListUrl = (id: string) => {
+  return `/api/grocery/lists/${id}`;
+};
+
+export const getGroceryList = async (
+  id: string,
+  options?: RequestInit,
+): Promise<GroceryListDetailResponse> => {
+  return customFetch<GroceryListDetailResponse>(getGetGroceryListUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGroceryListQueryKey = (id: string) => {
+  return [`/api/grocery/lists/${id}`] as const;
+};
+
+export const getGetGroceryListQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGroceryList>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGroceryList>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGroceryListQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGroceryList>>> = ({
+    signal,
+  }) => getGroceryList(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGroceryList>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGroceryListQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGroceryList>>
+>;
+export type GetGroceryListQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get a grocery list with its items
+ */
+
+export function useGetGroceryList<
+  TData = Awaited<ReturnType<typeof getGroceryList>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGroceryList>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGroceryListQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update a grocery list
+ */
+export const getUpdateGroceryListUrl = (id: string) => {
+  return `/api/grocery/lists/${id}`;
+};
+
+export const updateGroceryList = async (
+  id: string,
+  updateGroceryListRequest: UpdateGroceryListRequest,
+  options?: RequestInit,
+): Promise<GroceryListResponse> => {
+  return customFetch<GroceryListResponse>(getUpdateGroceryListUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateGroceryListRequest),
+  });
+};
+
+export const getUpdateGroceryListMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateGroceryList>>,
+    TError,
+    { id: string; data: BodyType<UpdateGroceryListRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateGroceryList>>,
+  TError,
+  { id: string; data: BodyType<UpdateGroceryListRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateGroceryList"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateGroceryList>>,
+    { id: string; data: BodyType<UpdateGroceryListRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateGroceryList(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateGroceryListMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateGroceryList>>
+>;
+export type UpdateGroceryListMutationBody = BodyType<UpdateGroceryListRequest>;
+export type UpdateGroceryListMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a grocery list
+ */
+export const useUpdateGroceryList = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateGroceryList>>,
+    TError,
+    { id: string; data: BodyType<UpdateGroceryListRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateGroceryList>>,
+  TError,
+  { id: string; data: BodyType<UpdateGroceryListRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateGroceryListMutationOptions(options));
+};
+
+/**
+ * @summary Delete a grocery list
+ */
+export const getDeleteGroceryListUrl = (id: string) => {
+  return `/api/grocery/lists/${id}`;
+};
+
+export const deleteGroceryList = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteGroceryListUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteGroceryListMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteGroceryList>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteGroceryList>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteGroceryList"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteGroceryList>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteGroceryList(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteGroceryListMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteGroceryList>>
+>;
+
+export type DeleteGroceryListMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a grocery list
+ */
+export const useDeleteGroceryList = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteGroceryList>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteGroceryList>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteGroceryListMutationOptions(options));
+};
+
+/**
+ * @summary List items in a grocery list
+ */
+export const getGetItemsForListUrl = (
+  id: string,
+  params?: GetItemsForListParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/grocery/lists/${id}/items?${stringifiedParams}`
+    : `/api/grocery/lists/${id}/items`;
+};
+
+export const getItemsForList = async (
+  id: string,
+  params?: GetItemsForListParams,
+  options?: RequestInit,
+): Promise<GroceryItemListResponse> => {
+  return customFetch<GroceryItemListResponse>(
+    getGetItemsForListUrl(id, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetItemsForListQueryKey = (
+  id: string,
+  params?: GetItemsForListParams,
+) => {
+  return [
+    `/api/grocery/lists/${id}/items`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetItemsForListQueryOptions = <
+  TData = Awaited<ReturnType<typeof getItemsForList>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  params?: GetItemsForListParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getItemsForList>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetItemsForListQueryKey(id, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getItemsForList>>> = ({
+    signal,
+  }) => getItemsForList(id, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getItemsForList>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetItemsForListQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getItemsForList>>
+>;
+export type GetItemsForListQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List items in a grocery list
+ */
+
+export function useGetItemsForList<
+  TData = Awaited<ReturnType<typeof getItemsForList>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  params?: GetItemsForListParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getItemsForList>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetItemsForListQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Add an item to a grocery list
+ */
+export const getAddGroceryListItemUrl = (id: string) => {
+  return `/api/grocery/lists/${id}/items`;
+};
+
+export const addGroceryListItem = async (
+  id: string,
+  createGroceryItemRequest: CreateGroceryItemRequest,
+  options?: RequestInit,
+): Promise<GroceryItemResponse> => {
+  return customFetch<GroceryItemResponse>(getAddGroceryListItemUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createGroceryItemRequest),
+  });
+};
+
+export const getAddGroceryListItemMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addGroceryListItem>>,
+    TError,
+    { id: string; data: BodyType<CreateGroceryItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addGroceryListItem>>,
+  TError,
+  { id: string; data: BodyType<CreateGroceryItemRequest> },
+  TContext
+> => {
+  const mutationKey = ["addGroceryListItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addGroceryListItem>>,
+    { id: string; data: BodyType<CreateGroceryItemRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return addGroceryListItem(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddGroceryListItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addGroceryListItem>>
+>;
+export type AddGroceryListItemMutationBody = BodyType<CreateGroceryItemRequest>;
+export type AddGroceryListItemMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Add an item to a grocery list
+ */
+export const useAddGroceryListItem = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addGroceryListItem>>,
+    TError,
+    { id: string; data: BodyType<CreateGroceryItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addGroceryListItem>>,
+  TError,
+  { id: string; data: BodyType<CreateGroceryItemRequest> },
+  TContext
+> => {
+  return useMutation(getAddGroceryListItemMutationOptions(options));
+};
+
+/**
+ * @summary Copy purchased items from ~7 days ago into the list
+ */
+export const getRepeatLastWeekListUrl = (id: string) => {
+  return `/api/grocery/lists/${id}/repeat-last-week`;
+};
+
+export const repeatLastWeekList = async (
+  id: string,
+  options?: RequestInit,
+): Promise<RepeatLastWeekResponse> => {
+  return customFetch<RepeatLastWeekResponse>(getRepeatLastWeekListUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRepeatLastWeekListMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof repeatLastWeekList>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof repeatLastWeekList>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["repeatLastWeekList"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof repeatLastWeekList>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return repeatLastWeekList(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RepeatLastWeekListMutationResult = NonNullable<
+  Awaited<ReturnType<typeof repeatLastWeekList>>
+>;
+
+export type RepeatLastWeekListMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Copy purchased items from ~7 days ago into the list
+ */
+export const useRepeatLastWeekList = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof repeatLastWeekList>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof repeatLastWeekList>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getRepeatLastWeekListMutationOptions(options));
+};
+
+/**
+ * @summary Remove all purchased items from a list
+ */
+export const getClearPurchasedItemsUrl = (id: string) => {
+  return `/api/grocery/lists/${id}/clear-purchased`;
+};
+
+export const clearPurchasedItems = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getClearPurchasedItemsUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getClearPurchasedItemsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof clearPurchasedItems>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof clearPurchasedItems>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["clearPurchasedItems"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof clearPurchasedItems>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return clearPurchasedItems(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ClearPurchasedItemsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof clearPurchasedItems>>
+>;
+
+export type ClearPurchasedItemsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Remove all purchased items from a list
+ */
+export const useClearPurchasedItems = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof clearPurchasedItems>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof clearPurchasedItems>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getClearPurchasedItemsMutationOptions(options));
+};
+
+/**
+ * @summary List grocery items (across all lists or master list)
+ */
+export const getListGroceryItemsUrl = (params?: ListGroceryItemsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/grocery/items?${stringifiedParams}`
+    : `/api/grocery/items`;
+};
+
+export const listGroceryItems = async (
+  params?: ListGroceryItemsParams,
+  options?: RequestInit,
+): Promise<GroceryItemListResponse> => {
+  return customFetch<GroceryItemListResponse>(getListGroceryItemsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListGroceryItemsQueryKey = (
+  params?: ListGroceryItemsParams,
+) => {
+  return [`/api/grocery/items`, ...(params ? [params] : [])] as const;
+};
+
+export const getListGroceryItemsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listGroceryItems>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListGroceryItemsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listGroceryItems>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListGroceryItemsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listGroceryItems>>
+  > = ({ signal }) => listGroceryItems(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listGroceryItems>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListGroceryItemsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listGroceryItems>>
+>;
+export type ListGroceryItemsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List grocery items (across all lists or master list)
+ */
+
+export function useListGroceryItems<
+  TData = Awaited<ReturnType<typeof listGroceryItems>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListGroceryItemsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listGroceryItems>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListGroceryItemsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a grocery item (master list / quick-add)
+ */
+export const getCreateGroceryItemUrl = () => {
+  return `/api/grocery/items`;
+};
+
+export const createGroceryItem = async (
+  createGroceryItemRequest: CreateGroceryItemRequest,
+  options?: RequestInit,
+): Promise<GroceryItemResponse> => {
+  return customFetch<GroceryItemResponse>(getCreateGroceryItemUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createGroceryItemRequest),
+  });
+};
+
+export const getCreateGroceryItemMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createGroceryItem>>,
+    TError,
+    { data: BodyType<CreateGroceryItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createGroceryItem>>,
+  TError,
+  { data: BodyType<CreateGroceryItemRequest> },
+  TContext
+> => {
+  const mutationKey = ["createGroceryItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createGroceryItem>>,
+    { data: BodyType<CreateGroceryItemRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createGroceryItem(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateGroceryItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createGroceryItem>>
+>;
+export type CreateGroceryItemMutationBody = BodyType<CreateGroceryItemRequest>;
+export type CreateGroceryItemMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a grocery item (master list / quick-add)
+ */
+export const useCreateGroceryItem = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createGroceryItem>>,
+    TError,
+    { data: BodyType<CreateGroceryItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createGroceryItem>>,
+  TError,
+  { data: BodyType<CreateGroceryItemRequest> },
+  TContext
+> => {
+  return useMutation(getCreateGroceryItemMutationOptions(options));
+};
+
+/**
+ * @summary Get a grocery item
+ */
+export const getGetGroceryItemUrl = (id: string) => {
+  return `/api/grocery/items/${id}`;
+};
+
+export const getGroceryItem = async (
+  id: string,
+  options?: RequestInit,
+): Promise<GroceryItemResponse> => {
+  return customFetch<GroceryItemResponse>(getGetGroceryItemUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGroceryItemQueryKey = (id: string) => {
+  return [`/api/grocery/items/${id}`] as const;
+};
+
+export const getGetGroceryItemQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGroceryItem>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGroceryItem>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGroceryItemQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGroceryItem>>> = ({
+    signal,
+  }) => getGroceryItem(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGroceryItem>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGroceryItemQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGroceryItem>>
+>;
+export type GetGroceryItemQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get a grocery item
+ */
+
+export function useGetGroceryItem<
+  TData = Awaited<ReturnType<typeof getGroceryItem>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGroceryItem>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGroceryItemQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update a grocery item
+ */
+export const getUpdateGroceryItemUrl = (id: string) => {
+  return `/api/grocery/items/${id}`;
+};
+
+export const updateGroceryItem = async (
+  id: string,
+  updateGroceryItemRequest: UpdateGroceryItemRequest,
+  options?: RequestInit,
+): Promise<GroceryItemResponse> => {
+  return customFetch<GroceryItemResponse>(getUpdateGroceryItemUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateGroceryItemRequest),
+  });
+};
+
+export const getUpdateGroceryItemMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateGroceryItem>>,
+    TError,
+    { id: string; data: BodyType<UpdateGroceryItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateGroceryItem>>,
+  TError,
+  { id: string; data: BodyType<UpdateGroceryItemRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateGroceryItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateGroceryItem>>,
+    { id: string; data: BodyType<UpdateGroceryItemRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateGroceryItem(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateGroceryItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateGroceryItem>>
+>;
+export type UpdateGroceryItemMutationBody = BodyType<UpdateGroceryItemRequest>;
+export type UpdateGroceryItemMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a grocery item
+ */
+export const useUpdateGroceryItem = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateGroceryItem>>,
+    TError,
+    { id: string; data: BodyType<UpdateGroceryItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateGroceryItem>>,
+  TError,
+  { id: string; data: BodyType<UpdateGroceryItemRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateGroceryItemMutationOptions(options));
+};
+
+/**
+ * @summary Delete a grocery item
+ */
+export const getDeleteGroceryItemUrl = (id: string) => {
+  return `/api/grocery/items/${id}`;
+};
+
+export const deleteGroceryItem = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteGroceryItemUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteGroceryItemMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteGroceryItem>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteGroceryItem>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteGroceryItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteGroceryItem>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteGroceryItem(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteGroceryItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteGroceryItem>>
+>;
+
+export type DeleteGroceryItemMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a grocery item
+ */
+export const useDeleteGroceryItem = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteGroceryItem>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteGroceryItem>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteGroceryItemMutationOptions(options));
+};
+
+/**
+ * @summary Toggle purchased state of a grocery item
+ */
+export const getToggleGroceryItemUrl = (id: string) => {
+  return `/api/grocery/items/${id}/toggle`;
+};
+
+export const toggleGroceryItem = async (
+  id: string,
+  options?: RequestInit,
+): Promise<GroceryItemResponse> => {
+  return customFetch<GroceryItemResponse>(getToggleGroceryItemUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getToggleGroceryItemMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof toggleGroceryItem>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof toggleGroceryItem>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["toggleGroceryItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof toggleGroceryItem>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return toggleGroceryItem(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ToggleGroceryItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof toggleGroceryItem>>
+>;
+
+export type ToggleGroceryItemMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Toggle purchased state of a grocery item
+ */
+export const useToggleGroceryItem = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof toggleGroceryItem>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof toggleGroceryItem>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getToggleGroceryItemMutationOptions(options));
+};
+
+/**
+ * @summary List frequently purchased grocery items
+ */
+export const getListFrequentGroceryItemsUrl = (
+  params?: ListFrequentGroceryItemsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/grocery/frequent?${stringifiedParams}`
+    : `/api/grocery/frequent`;
+};
+
+export const listFrequentGroceryItems = async (
+  params?: ListFrequentGroceryItemsParams,
+  options?: RequestInit,
+): Promise<FrequentItemListResponse> => {
+  return customFetch<FrequentItemListResponse>(
+    getListFrequentGroceryItemsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListFrequentGroceryItemsQueryKey = (
+  params?: ListFrequentGroceryItemsParams,
+) => {
+  return [`/api/grocery/frequent`, ...(params ? [params] : [])] as const;
+};
+
+export const getListFrequentGroceryItemsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFrequentGroceryItems>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListFrequentGroceryItemsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listFrequentGroceryItems>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListFrequentGroceryItemsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listFrequentGroceryItems>>
+  > = ({ signal }) =>
+    listFrequentGroceryItems(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFrequentGroceryItems>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListFrequentGroceryItemsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFrequentGroceryItems>>
+>;
+export type ListFrequentGroceryItemsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List frequently purchased grocery items
+ */
+
+export function useListFrequentGroceryItems<
+  TData = Awaited<ReturnType<typeof listFrequentGroceryItems>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListFrequentGroceryItemsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listFrequentGroceryItems>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListFrequentGroceryItemsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List grocery categories
+ */
+export const getListGroceryCategoriesUrl = () => {
+  return `/api/grocery/categories`;
+};
+
+export const listGroceryCategories = async (
+  options?: RequestInit,
+): Promise<GroceryCategoryListResponse> => {
+  return customFetch<GroceryCategoryListResponse>(
+    getListGroceryCategoriesUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListGroceryCategoriesQueryKey = () => {
+  return [`/api/grocery/categories`] as const;
+};
+
+export const getListGroceryCategoriesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listGroceryCategories>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listGroceryCategories>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListGroceryCategoriesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listGroceryCategories>>
+  > = ({ signal }) => listGroceryCategories({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listGroceryCategories>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListGroceryCategoriesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listGroceryCategories>>
+>;
+export type ListGroceryCategoriesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List grocery categories
+ */
+
+export function useListGroceryCategories<
+  TData = Awaited<ReturnType<typeof listGroceryCategories>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listGroceryCategories>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListGroceryCategoriesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a grocery category
+ */
+export const getCreateGroceryCategoryUrl = () => {
+  return `/api/grocery/categories`;
+};
+
+export const createGroceryCategory = async (
+  createGroceryCategoryRequest: CreateGroceryCategoryRequest,
+  options?: RequestInit,
+): Promise<GroceryCategoryResponse> => {
+  return customFetch<GroceryCategoryResponse>(getCreateGroceryCategoryUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createGroceryCategoryRequest),
+  });
+};
+
+export const getCreateGroceryCategoryMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createGroceryCategory>>,
+    TError,
+    { data: BodyType<CreateGroceryCategoryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createGroceryCategory>>,
+  TError,
+  { data: BodyType<CreateGroceryCategoryRequest> },
+  TContext
+> => {
+  const mutationKey = ["createGroceryCategory"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createGroceryCategory>>,
+    { data: BodyType<CreateGroceryCategoryRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createGroceryCategory(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateGroceryCategoryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createGroceryCategory>>
+>;
+export type CreateGroceryCategoryMutationBody =
+  BodyType<CreateGroceryCategoryRequest>;
+export type CreateGroceryCategoryMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a grocery category
+ */
+export const useCreateGroceryCategory = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createGroceryCategory>>,
+    TError,
+    { data: BodyType<CreateGroceryCategoryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createGroceryCategory>>,
+  TError,
+  { data: BodyType<CreateGroceryCategoryRequest> },
+  TContext
+> => {
+  return useMutation(getCreateGroceryCategoryMutationOptions(options));
+};
+
+/**
+ * @summary Update a grocery category
+ */
+export const getUpdateGroceryCategoryUrl = (id: string) => {
+  return `/api/grocery/categories/${id}`;
+};
+
+export const updateGroceryCategory = async (
+  id: string,
+  updateGroceryCategoryRequest: UpdateGroceryCategoryRequest,
+  options?: RequestInit,
+): Promise<GroceryCategoryResponse> => {
+  return customFetch<GroceryCategoryResponse>(getUpdateGroceryCategoryUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateGroceryCategoryRequest),
+  });
+};
+
+export const getUpdateGroceryCategoryMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateGroceryCategory>>,
+    TError,
+    { id: string; data: BodyType<UpdateGroceryCategoryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateGroceryCategory>>,
+  TError,
+  { id: string; data: BodyType<UpdateGroceryCategoryRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateGroceryCategory"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateGroceryCategory>>,
+    { id: string; data: BodyType<UpdateGroceryCategoryRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateGroceryCategory(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateGroceryCategoryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateGroceryCategory>>
+>;
+export type UpdateGroceryCategoryMutationBody =
+  BodyType<UpdateGroceryCategoryRequest>;
+export type UpdateGroceryCategoryMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a grocery category
+ */
+export const useUpdateGroceryCategory = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateGroceryCategory>>,
+    TError,
+    { id: string; data: BodyType<UpdateGroceryCategoryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateGroceryCategory>>,
+  TError,
+  { id: string; data: BodyType<UpdateGroceryCategoryRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateGroceryCategoryMutationOptions(options));
+};
+
+/**
+ * @summary Delete a grocery category
+ */
+export const getDeleteGroceryCategoryUrl = (id: string) => {
+  return `/api/grocery/categories/${id}`;
+};
+
+export const deleteGroceryCategory = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteGroceryCategoryUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteGroceryCategoryMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteGroceryCategory>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteGroceryCategory>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteGroceryCategory"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteGroceryCategory>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteGroceryCategory(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteGroceryCategoryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteGroceryCategory>>
+>;
+
+export type DeleteGroceryCategoryMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a grocery category
+ */
+export const useDeleteGroceryCategory = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteGroceryCategory>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteGroceryCategory>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteGroceryCategoryMutationOptions(options));
+};
+
+/**
+ * @summary List grocery templates
+ */
+export const getListGroceryTemplatesUrl = () => {
+  return `/api/grocery/templates`;
+};
+
+export const listGroceryTemplates = async (
+  options?: RequestInit,
+): Promise<GroceryTemplateListResponse> => {
+  return customFetch<GroceryTemplateListResponse>(
+    getListGroceryTemplatesUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListGroceryTemplatesQueryKey = () => {
+  return [`/api/grocery/templates`] as const;
+};
+
+export const getListGroceryTemplatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listGroceryTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listGroceryTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListGroceryTemplatesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listGroceryTemplates>>
+  > = ({ signal }) => listGroceryTemplates({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listGroceryTemplates>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListGroceryTemplatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listGroceryTemplates>>
+>;
+export type ListGroceryTemplatesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List grocery templates
+ */
+
+export function useListGroceryTemplates<
+  TData = Awaited<ReturnType<typeof listGroceryTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listGroceryTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListGroceryTemplatesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a grocery template
+ */
+export const getCreateGroceryTemplateUrl = () => {
+  return `/api/grocery/templates`;
+};
+
+export const createGroceryTemplate = async (
+  createGroceryTemplateRequest: CreateGroceryTemplateRequest,
+  options?: RequestInit,
+): Promise<GroceryTemplateResponse> => {
+  return customFetch<GroceryTemplateResponse>(getCreateGroceryTemplateUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createGroceryTemplateRequest),
+  });
+};
+
+export const getCreateGroceryTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createGroceryTemplate>>,
+    TError,
+    { data: BodyType<CreateGroceryTemplateRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createGroceryTemplate>>,
+  TError,
+  { data: BodyType<CreateGroceryTemplateRequest> },
+  TContext
+> => {
+  const mutationKey = ["createGroceryTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createGroceryTemplate>>,
+    { data: BodyType<CreateGroceryTemplateRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createGroceryTemplate(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateGroceryTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createGroceryTemplate>>
+>;
+export type CreateGroceryTemplateMutationBody =
+  BodyType<CreateGroceryTemplateRequest>;
+export type CreateGroceryTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a grocery template
+ */
+export const useCreateGroceryTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createGroceryTemplate>>,
+    TError,
+    { data: BodyType<CreateGroceryTemplateRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createGroceryTemplate>>,
+  TError,
+  { data: BodyType<CreateGroceryTemplateRequest> },
+  TContext
+> => {
+  return useMutation(getCreateGroceryTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Get a template with its items
+ */
+export const getGetGroceryTemplateUrl = (id: string) => {
+  return `/api/grocery/templates/${id}`;
+};
+
+export const getGroceryTemplate = async (
+  id: string,
+  options?: RequestInit,
+): Promise<GroceryTemplateDetailResponse> => {
+  return customFetch<GroceryTemplateDetailResponse>(
+    getGetGroceryTemplateUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetGroceryTemplateQueryKey = (id: string) => {
+  return [`/api/grocery/templates/${id}`] as const;
+};
+
+export const getGetGroceryTemplateQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGroceryTemplate>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGroceryTemplate>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGroceryTemplateQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getGroceryTemplate>>
+  > = ({ signal }) => getGroceryTemplate(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGroceryTemplate>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGroceryTemplateQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGroceryTemplate>>
+>;
+export type GetGroceryTemplateQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get a template with its items
+ */
+
+export function useGetGroceryTemplate<
+  TData = Awaited<ReturnType<typeof getGroceryTemplate>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGroceryTemplate>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGroceryTemplateQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update a grocery template
+ */
+export const getUpdateGroceryTemplateUrl = (id: string) => {
+  return `/api/grocery/templates/${id}`;
+};
+
+export const updateGroceryTemplate = async (
+  id: string,
+  updateGroceryTemplateRequest: UpdateGroceryTemplateRequest,
+  options?: RequestInit,
+): Promise<GroceryTemplateResponse> => {
+  return customFetch<GroceryTemplateResponse>(getUpdateGroceryTemplateUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateGroceryTemplateRequest),
+  });
+};
+
+export const getUpdateGroceryTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateGroceryTemplate>>,
+    TError,
+    { id: string; data: BodyType<UpdateGroceryTemplateRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateGroceryTemplate>>,
+  TError,
+  { id: string; data: BodyType<UpdateGroceryTemplateRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateGroceryTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateGroceryTemplate>>,
+    { id: string; data: BodyType<UpdateGroceryTemplateRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateGroceryTemplate(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateGroceryTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateGroceryTemplate>>
+>;
+export type UpdateGroceryTemplateMutationBody =
+  BodyType<UpdateGroceryTemplateRequest>;
+export type UpdateGroceryTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a grocery template
+ */
+export const useUpdateGroceryTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateGroceryTemplate>>,
+    TError,
+    { id: string; data: BodyType<UpdateGroceryTemplateRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateGroceryTemplate>>,
+  TError,
+  { id: string; data: BodyType<UpdateGroceryTemplateRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateGroceryTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Delete a grocery template
+ */
+export const getDeleteGroceryTemplateUrl = (id: string) => {
+  return `/api/grocery/templates/${id}`;
+};
+
+export const deleteGroceryTemplate = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteGroceryTemplateUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteGroceryTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteGroceryTemplate>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteGroceryTemplate>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteGroceryTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteGroceryTemplate>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteGroceryTemplate(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteGroceryTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteGroceryTemplate>>
+>;
+
+export type DeleteGroceryTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a grocery template
+ */
+export const useDeleteGroceryTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteGroceryTemplate>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteGroceryTemplate>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteGroceryTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Apply a template — add its items to a grocery list
+ */
+export const getApplyGroceryTemplateUrl = (id: string) => {
+  return `/api/grocery/templates/${id}/apply`;
+};
+
+export const applyGroceryTemplate = async (
+  id: string,
+  applyGroceryTemplateRequest: ApplyGroceryTemplateRequest,
+  options?: RequestInit,
+): Promise<ApplyTemplateResult> => {
+  return customFetch<ApplyTemplateResult>(getApplyGroceryTemplateUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(applyGroceryTemplateRequest),
+  });
+};
+
+export const getApplyGroceryTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof applyGroceryTemplate>>,
+    TError,
+    { id: string; data: BodyType<ApplyGroceryTemplateRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof applyGroceryTemplate>>,
+  TError,
+  { id: string; data: BodyType<ApplyGroceryTemplateRequest> },
+  TContext
+> => {
+  const mutationKey = ["applyGroceryTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof applyGroceryTemplate>>,
+    { id: string; data: BodyType<ApplyGroceryTemplateRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return applyGroceryTemplate(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ApplyGroceryTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof applyGroceryTemplate>>
+>;
+export type ApplyGroceryTemplateMutationBody =
+  BodyType<ApplyGroceryTemplateRequest>;
+export type ApplyGroceryTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Apply a template — add its items to a grocery list
+ */
+export const useApplyGroceryTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof applyGroceryTemplate>>,
+    TError,
+    { id: string; data: BodyType<ApplyGroceryTemplateRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof applyGroceryTemplate>>,
+  TError,
+  { id: string; data: BodyType<ApplyGroceryTemplateRequest> },
+  TContext
+> => {
+  return useMutation(getApplyGroceryTemplateMutationOptions(options));
+};
+
+/**
+ * @summary List items in a template
+ */
+export const getListGroceryTemplateItemsUrl = (id: string) => {
+  return `/api/grocery/templates/${id}/items`;
+};
+
+export const listGroceryTemplateItems = async (
+  id: string,
+  options?: RequestInit,
+): Promise<GroceryTemplateItemListResponse> => {
+  return customFetch<GroceryTemplateItemListResponse>(
+    getListGroceryTemplateItemsUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListGroceryTemplateItemsQueryKey = (id: string) => {
+  return [`/api/grocery/templates/${id}/items`] as const;
+};
+
+export const getListGroceryTemplateItemsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listGroceryTemplateItems>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listGroceryTemplateItems>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListGroceryTemplateItemsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listGroceryTemplateItems>>
+  > = ({ signal }) =>
+    listGroceryTemplateItems(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listGroceryTemplateItems>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListGroceryTemplateItemsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listGroceryTemplateItems>>
+>;
+export type ListGroceryTemplateItemsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List items in a template
+ */
+
+export function useListGroceryTemplateItems<
+  TData = Awaited<ReturnType<typeof listGroceryTemplateItems>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listGroceryTemplateItems>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListGroceryTemplateItemsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Add an item to a template
+ */
+export const getAddGroceryTemplateItemUrl = (id: string) => {
+  return `/api/grocery/templates/${id}/items`;
+};
+
+export const addGroceryTemplateItem = async (
+  id: string,
+  createGroceryTemplateItemRequest: CreateGroceryTemplateItemRequest,
+  options?: RequestInit,
+): Promise<GroceryTemplateItemResponse> => {
+  return customFetch<GroceryTemplateItemResponse>(
+    getAddGroceryTemplateItemUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(createGroceryTemplateItemRequest),
+    },
+  );
+};
+
+export const getAddGroceryTemplateItemMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addGroceryTemplateItem>>,
+    TError,
+    { id: string; data: BodyType<CreateGroceryTemplateItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addGroceryTemplateItem>>,
+  TError,
+  { id: string; data: BodyType<CreateGroceryTemplateItemRequest> },
+  TContext
+> => {
+  const mutationKey = ["addGroceryTemplateItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addGroceryTemplateItem>>,
+    { id: string; data: BodyType<CreateGroceryTemplateItemRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return addGroceryTemplateItem(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddGroceryTemplateItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addGroceryTemplateItem>>
+>;
+export type AddGroceryTemplateItemMutationBody =
+  BodyType<CreateGroceryTemplateItemRequest>;
+export type AddGroceryTemplateItemMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Add an item to a template
+ */
+export const useAddGroceryTemplateItem = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addGroceryTemplateItem>>,
+    TError,
+    { id: string; data: BodyType<CreateGroceryTemplateItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addGroceryTemplateItem>>,
+  TError,
+  { id: string; data: BodyType<CreateGroceryTemplateItemRequest> },
+  TContext
+> => {
+  return useMutation(getAddGroceryTemplateItemMutationOptions(options));
+};
+
+/**
+ * @summary Update a template item
+ */
+export const getUpdateGroceryTemplateItemUrl = (id: string, itemId: string) => {
+  return `/api/grocery/templates/${id}/items/${itemId}`;
+};
+
+export const updateGroceryTemplateItem = async (
+  id: string,
+  itemId: string,
+  updateGroceryTemplateItemRequest: UpdateGroceryTemplateItemRequest,
+  options?: RequestInit,
+): Promise<GroceryTemplateItemResponse> => {
+  return customFetch<GroceryTemplateItemResponse>(
+    getUpdateGroceryTemplateItemUrl(id, itemId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateGroceryTemplateItemRequest),
+    },
+  );
+};
+
+export const getUpdateGroceryTemplateItemMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateGroceryTemplateItem>>,
+    TError,
+    {
+      id: string;
+      itemId: string;
+      data: BodyType<UpdateGroceryTemplateItemRequest>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateGroceryTemplateItem>>,
+  TError,
+  {
+    id: string;
+    itemId: string;
+    data: BodyType<UpdateGroceryTemplateItemRequest>;
+  },
+  TContext
+> => {
+  const mutationKey = ["updateGroceryTemplateItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateGroceryTemplateItem>>,
+    {
+      id: string;
+      itemId: string;
+      data: BodyType<UpdateGroceryTemplateItemRequest>;
+    }
+  > = (props) => {
+    const { id, itemId, data } = props ?? {};
+
+    return updateGroceryTemplateItem(id, itemId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateGroceryTemplateItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateGroceryTemplateItem>>
+>;
+export type UpdateGroceryTemplateItemMutationBody =
+  BodyType<UpdateGroceryTemplateItemRequest>;
+export type UpdateGroceryTemplateItemMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a template item
+ */
+export const useUpdateGroceryTemplateItem = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateGroceryTemplateItem>>,
+    TError,
+    {
+      id: string;
+      itemId: string;
+      data: BodyType<UpdateGroceryTemplateItemRequest>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateGroceryTemplateItem>>,
+  TError,
+  {
+    id: string;
+    itemId: string;
+    data: BodyType<UpdateGroceryTemplateItemRequest>;
+  },
+  TContext
+> => {
+  return useMutation(getUpdateGroceryTemplateItemMutationOptions(options));
+};
+
+/**
+ * @summary Delete a template item
+ */
+export const getDeleteGroceryTemplateItemUrl = (id: string, itemId: string) => {
+  return `/api/grocery/templates/${id}/items/${itemId}`;
+};
+
+export const deleteGroceryTemplateItem = async (
+  id: string,
+  itemId: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteGroceryTemplateItemUrl(id, itemId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteGroceryTemplateItemMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteGroceryTemplateItem>>,
+    TError,
+    { id: string; itemId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteGroceryTemplateItem>>,
+  TError,
+  { id: string; itemId: string },
+  TContext
+> => {
+  const mutationKey = ["deleteGroceryTemplateItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteGroceryTemplateItem>>,
+    { id: string; itemId: string }
+  > = (props) => {
+    const { id, itemId } = props ?? {};
+
+    return deleteGroceryTemplateItem(id, itemId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteGroceryTemplateItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteGroceryTemplateItem>>
+>;
+
+export type DeleteGroceryTemplateItemMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a template item
+ */
+export const useDeleteGroceryTemplateItem = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteGroceryTemplateItem>>,
+    TError,
+    { id: string; itemId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteGroceryTemplateItem>>,
+  TError,
+  { id: string; itemId: string },
+  TContext
+> => {
+  return useMutation(getDeleteGroceryTemplateItemMutationOptions(options));
 };

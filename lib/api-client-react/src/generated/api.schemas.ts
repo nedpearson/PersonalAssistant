@@ -420,6 +420,248 @@ export interface ConvertNoteToTaskResponse {
   note: NoteItem;
 }
 
+export interface GroceryListItem {
+  id: string;
+  userId: string;
+  name: string;
+  description?: string | null;
+  isDefault: number;
+  storePreference?: string | null;
+  color?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GroceryListResponse {
+  list: GroceryListItem;
+}
+
+export interface GroceryListListResponse {
+  lists: GroceryListItem[];
+}
+
+export interface GroceryItemDetail {
+  id: string;
+  userId: string;
+  listId?: string | null;
+  categoryId?: string | null;
+  categoryName?: string | null;
+  name: string;
+  quantity: number;
+  unit?: string | null;
+  notes?: string | null;
+  storePreference?: string | null;
+  sortOrder: number;
+  purchased: number;
+  purchasedAt?: string | null;
+  isFavorite: number;
+  mealGenerated: number;
+  fridgeScanGenerated: number;
+  doorDashReady: number;
+  source: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GroceryListDetailResponse {
+  list: GroceryListItem;
+  items: GroceryItemDetail[];
+}
+
+export interface CreateGroceryListRequest {
+  /** @minLength 1 */
+  name: string;
+  description?: string;
+  isDefault?: boolean;
+  storePreference?: string;
+  color?: string;
+}
+
+export interface UpdateGroceryListRequest {
+  /** @minLength 1 */
+  name?: string;
+  description?: string | null;
+  isDefault?: boolean;
+  storePreference?: string | null;
+  color?: string | null;
+}
+
+export interface GroceryCategoryItem {
+  id: string;
+  userId: string;
+  name: string;
+  sortOrder: number;
+  icon?: string | null;
+  color?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GroceryCategoryResponse {
+  category: GroceryCategoryItem;
+}
+
+export interface GroceryCategoryListResponse {
+  categories: GroceryCategoryItem[];
+}
+
+export interface CreateGroceryCategoryRequest {
+  /** @minLength 1 */
+  name: string;
+  sortOrder?: number;
+  icon?: string;
+  color?: string;
+}
+
+export interface UpdateGroceryCategoryRequest {
+  /** @minLength 1 */
+  name?: string;
+  sortOrder?: number;
+  icon?: string | null;
+  color?: string | null;
+}
+
+export interface GroceryItemResponse {
+  item: GroceryItemDetail;
+}
+
+export interface GroceryItemListResponse {
+  items: GroceryItemDetail[];
+}
+
+export interface CreateGroceryItemRequest {
+  listId?: string;
+  categoryId?: string;
+  /** @minLength 1 */
+  name: string;
+  quantity?: number;
+  unit?: string;
+  notes?: string;
+  storePreference?: string;
+  isFavorite?: boolean;
+  mealGenerated?: boolean;
+  fridgeScanGenerated?: boolean;
+  doorDashReady?: boolean;
+}
+
+export interface UpdateGroceryItemRequest {
+  listId?: string | null;
+  categoryId?: string | null;
+  /** @minLength 1 */
+  name?: string;
+  quantity?: number;
+  unit?: string | null;
+  notes?: string | null;
+  storePreference?: string | null;
+  purchased?: boolean;
+  isFavorite?: boolean;
+  mealGenerated?: boolean;
+  fridgeScanGenerated?: boolean;
+  doorDashReady?: boolean;
+}
+
+export interface FrequentItem {
+  name: string;
+  categoryId?: string | null;
+  categoryName?: string | null;
+  unit?: string | null;
+  purchaseCount: number;
+  lastPurchasedAt?: string | null;
+}
+
+export interface FrequentItemListResponse {
+  items: FrequentItem[];
+}
+
+export interface RepeatLastWeekResponse {
+  added: number;
+  items: GroceryItemDetail[];
+}
+
+export interface GroceryTemplateItem2 {
+  id: string;
+  userId: string;
+  templateId: string;
+  categoryId?: string | null;
+  categoryName?: string | null;
+  name: string;
+  quantity: number;
+  unit?: string | null;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GroceryTemplateDetail {
+  id: string;
+  userId: string;
+  name: string;
+  description?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GroceryTemplateResponse {
+  template: GroceryTemplateDetail;
+}
+
+export interface GroceryTemplateListResponse {
+  templates: GroceryTemplateDetail[];
+}
+
+export interface GroceryTemplateDetailResponse {
+  template: GroceryTemplateDetail;
+  items: GroceryTemplateItem2[];
+}
+
+export interface CreateGroceryTemplateRequest {
+  /** @minLength 1 */
+  name: string;
+  description?: string;
+}
+
+export interface UpdateGroceryTemplateRequest {
+  /** @minLength 1 */
+  name?: string;
+  description?: string | null;
+}
+
+export interface GroceryTemplateItemResponse {
+  item: GroceryTemplateItem2;
+}
+
+export interface GroceryTemplateItemListResponse {
+  items: GroceryTemplateItem2[];
+}
+
+export interface CreateGroceryTemplateItemRequest {
+  categoryId?: string;
+  /** @minLength 1 */
+  name: string;
+  quantity?: number;
+  unit?: string;
+  sortOrder?: number;
+}
+
+export interface UpdateGroceryTemplateItemRequest {
+  categoryId?: string | null;
+  /** @minLength 1 */
+  name?: string;
+  quantity?: number;
+  unit?: string | null;
+  sortOrder?: number;
+}
+
+export interface ApplyGroceryTemplateRequest {
+  listId?: string;
+  skipDuplicates?: boolean;
+}
+
+export interface ApplyTemplateResult {
+  added: number;
+  items: GroceryItemDetail[];
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;
@@ -470,3 +712,21 @@ export const ListNotesType = {
   text: "text",
   voice_transcript: "voice_transcript",
 } as const;
+
+export type GetItemsForListParams = {
+  category?: string;
+  purchased?: boolean;
+};
+
+export type ListGroceryItemsParams = {
+  listId?: string;
+  categoryId?: string;
+  purchased?: boolean;
+  favorite?: boolean;
+  mealGenerated?: boolean;
+  doorDashReady?: boolean;
+};
+
+export type ListFrequentGroceryItemsParams = {
+  limit?: number;
+};

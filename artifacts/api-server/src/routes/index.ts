@@ -10,6 +10,7 @@ import openaiRouter from "./openai/index";
 import tasksRouter from "./tasks";
 import notesRouter from "./notes";
 import remindersRouter from "./reminders";
+import groceryRouter from "./grocery";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(openaiRouter);
 router.use(tasksRouter);
 router.use(notesRouter);
 router.use(remindersRouter);
+router.use(groceryRouter);
 
 export default router;
