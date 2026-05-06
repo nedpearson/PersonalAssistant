@@ -1,164 +1,111 @@
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { SymbolView } from "expo-symbols";
+import { Feather } from "@expo/vector-icons";
+import { Platform } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
-import {
-  useHealthCheck,
-  useGetSystemInfo,
-  getHealthCheckQueryKey,
-  getGetSystemInfoQueryKey,
-} from "@workspace/api-client-react";
-
-function StatusDot({ ok, color }: { ok: boolean; color: string }) {
-  return (
-    <View
-      style={{
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: ok ? "#10b981" : color,
-      }}
-    />
-  );
-}
+import { useAuth } from "@/context/AuthContext";
+import { useHealthCheck, getHealthCheckQueryKey } from "@workspace/api-client-react";
 
 export default function HomeScreen() {
   const colors = useColors();
+  const { user } = useAuth();
   const health = useHealthCheck({
-    query: { refetchInterval: 5000, queryKey: getHealthCheckQueryKey() },
-  });
-  const info = useGetSystemInfo({
-    query: { queryKey: getGetSystemInfoQueryKey() },
+    query: { refetchInterval: 10000, queryKey: getHealthCheckQueryKey() },
   });
 
-  const ok = health.data?.status === "ok";
-  const apiOk = info.data?.status === "ok";
+  const apiOk = health.data?.status === "ok";
+  const isIOS = Platform.OS === "ios";
 
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.container}
     >
-      <Text style={[styles.eyebrow, { color: colors.mutedForeground }]}>
-        LifeFlow AI
+      <Text style={[styles.greeting, { color: colors.mutedForeground }]}>
+        Welcome back
       </Text>
-      <Text style={[styles.title, { color: colors.foreground }]}>
-        Platform status
-      </Text>
-      <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-        Synced web and mobile clients backed by a shared API.
+      <Text style={[styles.name, { color: colors.foreground }]}>
+        {user?.displayName || user?.email || ""}
       </Text>
 
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colors.card, borderColor: colors.border },
-        ]}
-      >
-        <View style={styles.row}>
-          <StatusDot ok={ok} color={colors.mutedForeground} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.rowTitle, { color: colors.foreground }]}>
-              API server
-            </Text>
-            <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
-              {health.isLoading
-                ? "Checking…"
-                : ok
-                  ? `Healthy · uptime ${Math.round(health.data?.uptimeSeconds ?? 0)}s`
-                  : "Unreachable"}
-            </Text>
-          </View>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={styles.cardHeader}>
+          {isIOS ? (
+            <SymbolView name="sparkles" size={20} tintColor={colors.primary} />
+          ) : (
+            <Feather name="zap" size={20} color={colors.primary} />
+          )}
+          <Text style={[styles.cardTitle, { color: colors.foreground }]}>
+            LifeFlow AI
+          </Text>
         </View>
+        <Text style={[styles.cardBody, { color: colors.mutedForeground }]}>
+          Your personal life-flow assistant. Calendar, email, AI chat, and food delivery — all in one place.
+        </Text>
       </View>
 
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colors.card, borderColor: colors.border },
-        ]}
-      >
-        <View style={styles.row}>
-          <StatusDot ok={apiOk} color={colors.mutedForeground} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.rowTitle, { color: colors.foreground }]}>
-              System info
-            </Text>
-            <Text style={[styles.rowSub, { color: colors.mutedForeground }]}>
-              {info.isLoading
-                ? "Checking…"
-                : apiOk
-                  ? "Reachable · GET /api/system/info"
-                  : "Unreachable"}
-            </Text>
-          </View>
-        </View>
+      <View style={[styles.statusRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={[styles.dot, { backgroundColor: apiOk ? "#10b981" : colors.mutedForeground }]} />
+        <Text style={[styles.statusText, { color: colors.mutedForeground }]}>
+          {health.isLoading ? "Connecting to server…" : apiOk ? "Server connected" : "Server unreachable"}
+        </Text>
       </View>
-
-      <Text style={[styles.footer, { color: colors.mutedForeground }]}>
-        Integration credentials are configured via .env (see .env.example).
-      </Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    padding: 20,
-    paddingBottom: 60,
-    gap: 12,
+    padding: 24,
+    paddingBottom: 80,
+    gap: 16,
   },
-  eyebrow: {
-    fontSize: 11,
-    letterSpacing: 1.5,
-    textTransform: "uppercase",
-    fontFamily: "Inter_500Medium",
-  },
-  title: {
-    fontSize: 26,
-    fontFamily: "Inter_700Bold",
-    marginTop: 4,
-  },
-  subtitle: {
+  greeting: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
-    marginBottom: 12,
+    marginBottom: 2,
+  },
+  name: {
+    fontSize: 28,
+    fontFamily: "Inter_700Bold",
+    marginBottom: 8,
   },
   card: {
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 16,
-    gap: 12,
+    borderRadius: 16,
+    padding: 20,
+    gap: 10,
   },
   cardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  integrationRow: {
-    justifyContent: "space-between",
-  },
-  rowEnd: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  rowTitle: {
-    fontSize: 15,
+  cardTitle: {
+    fontSize: 17,
     fontFamily: "Inter_600SemiBold",
   },
-  rowSub: {
-    fontSize: 12,
+  cardBody: {
+    fontSize: 14,
     fontFamily: "Inter_400Regular",
-    marginTop: 2,
+    lineHeight: 21,
   },
-  footer: {
-    fontSize: 12,
-    marginTop: 8,
+  statusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  statusText: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
   },
 });
