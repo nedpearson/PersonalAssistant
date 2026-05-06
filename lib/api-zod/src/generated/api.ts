@@ -173,6 +173,31 @@ export const ListCalendarsResponse = zod.object({
       provider: zod.string(),
       providerCalendarId: zod.string().nullish(),
       isPrimary: zod.boolean(),
+      kind: zod.string().optional().describe("personal | family | shared"),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a local calendar (e.g. a family calendar)
+ */
+export const CreateCalendarBody = zod.object({
+  name: zod.string(),
+  kind: zod.enum(["personal", "family", "shared"]).optional(),
+  color: zod.string().optional(),
+  timezone: zod.string().optional(),
+});
+
+/**
+ * @summary Voice captures whose calendar intent needs more info
+ */
+export const ListCalendarInboxResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      transcript: zod.string(),
+      intent: zod.string().nullish(),
+      capturedAt: zod.coerce.date(),
     }),
   ),
 });
@@ -200,6 +225,8 @@ export const ListCalendarEventsResponse = zod.object({
       providerEventId: zod.string().nullish(),
       calendarName: zod.string().nullish(),
       calendarColor: zod.string().nullish(),
+      calendarKind: zod.string().nullish(),
+      familyMemberId: zod.string().uuid().nullish(),
     }),
   ),
 });
@@ -208,13 +235,73 @@ export const ListCalendarEventsResponse = zod.object({
  * @summary Create a calendar event
  */
 export const CreateCalendarEventBody = zod.object({
-  calendarId: zod.string().uuid(),
+  calendarId: zod.string().uuid().optional(),
   title: zod.string(),
   description: zod.string().optional(),
   location: zod.string().optional(),
   startsAt: zod.coerce.date(),
-  endsAt: zod.coerce.date(),
+  endsAt: zod.coerce.date().optional(),
   allDay: zod.boolean().optional(),
+  attendees: zod
+    .array(zod.string())
+    .optional()
+    .describe("Names (matched against family members) or raw email addresses."),
+  familyMember: zod
+    .string()
+    .optional()
+    .describe("Family member display name to link the event to."),
+  audience: zod.enum(["personal", "family"]).optional(),
+  durationMinutes: zod.number().optional(),
+});
+
+/**
+ * @summary Get a single calendar event with attendees + navigation links
+ */
+export const GetCalendarEventParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetCalendarEventResponse = zod.object({
+  event: zod
+    .object({
+      id: zod.string().uuid(),
+      calendarId: zod.string().uuid(),
+      title: zod.string(),
+      description: zod.string().nullish(),
+      location: zod.string().nullish(),
+      startsAt: zod.coerce.date(),
+      endsAt: zod.coerce.date(),
+      allDay: zod.boolean(),
+      recurrenceRule: zod.string().nullish(),
+      providerEventId: zod.string().nullish(),
+      calendarName: zod.string().nullish(),
+      calendarColor: zod.string().nullish(),
+      calendarKind: zod.string().nullish(),
+      familyMemberId: zod.string().uuid().nullish(),
+    })
+    .and(
+      zod.object({
+        attendees: zod.array(
+          zod.object({
+            id: zod.string().uuid(),
+            email: zod.string(),
+            displayName: zod.string().nullish(),
+            response: zod.string(),
+            isOrganizer: zod.boolean(),
+          }),
+        ),
+        familyMember: zod
+          .object({
+            id: zod.string().uuid(),
+            name: zod.string(),
+          })
+          .nullish(),
+      }),
+    ),
+  navigation: zod.object({
+    waze: zod.string().nullable(),
+    googleMaps: zod.string().nullable(),
+  }),
 });
 
 /**
@@ -222,6 +309,18 @@ export const CreateCalendarEventBody = zod.object({
  */
 export const DeleteCalendarEventParams = zod.object({
   id: zod.coerce.string().uuid(),
+});
+
+/**
+ * @summary Add an attendee to an existing event
+ */
+export const AddCalendarEventAttendeeParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const AddCalendarEventAttendeeBody = zod.object({
+  email: zod.string(),
+  displayName: zod.string().optional(),
 });
 
 /**

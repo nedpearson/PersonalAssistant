@@ -19,6 +19,8 @@ export interface CalendarItem {
   provider: string;
   providerCalendarId?: string | null;
   isPrimary: boolean;
+  /** personal | family | shared */
+  kind?: string;
 }
 
 export interface CalendarListResponse {
@@ -38,6 +40,8 @@ export interface CalendarEventItem {
   providerEventId?: string | null;
   calendarName?: string | null;
   calendarColor?: string | null;
+  calendarKind?: string | null;
+  familyMemberId?: string | null;
 }
 
 export interface CalendarEventListResponse {
@@ -48,14 +52,120 @@ export interface CalendarEventResponse {
   event: CalendarEventItem;
 }
 
+export type CreateCalendarEventResultGoogle = {
+  pushed: boolean;
+  providerEventId: string | null;
+  error: string | null;
+} | null;
+
+export interface CalendarAttendeeItem {
+  id: string;
+  email: string;
+  displayName?: string | null;
+  response: string;
+  isOrganizer: boolean;
+}
+
+export type CalendarEventDetailFamilyMember = {
+  id: string;
+  name: string;
+} | null;
+
+export type CalendarEventDetail = CalendarEventItem & {
+  attendees: CalendarAttendeeItem[];
+  familyMember?: CalendarEventDetailFamilyMember;
+};
+
+export interface EventNavigationLinks {
+  waze: string | null;
+  googleMaps: string | null;
+}
+
+/**
+ * Returned by POST /calendar/events. Either `event` is present (created),
+or `status` indicates the agent needs more info (needs_datetime,
+needs_attendee_email, no_calendar). When `status="needs_attendee_email"`,
+`needsEmailFor` lists the unresolved names.
+
+ */
+export interface CreateCalendarEventResult {
+  event?: CalendarEventDetail | null;
+  navigation?: EventNavigationLinks | null;
+  google?: CreateCalendarEventResultGoogle;
+  status?: string | null;
+  spokenReply?: string | null;
+  needsEmailFor?: string[] | null;
+}
+
+export type CreateCalendarEventRequestAudience =
+  (typeof CreateCalendarEventRequestAudience)[keyof typeof CreateCalendarEventRequestAudience];
+
+export const CreateCalendarEventRequestAudience = {
+  personal: "personal",
+  family: "family",
+} as const;
+
 export interface CreateCalendarEventRequest {
-  calendarId: string;
+  calendarId?: string;
   title: string;
   description?: string;
   location?: string;
   startsAt: string;
-  endsAt: string;
+  endsAt?: string;
   allDay?: boolean;
+  /** Names (matched against family members) or raw email addresses. */
+  attendees?: string[];
+  /** Family member display name to link the event to. */
+  familyMember?: string;
+  audience?: CreateCalendarEventRequestAudience;
+  durationMinutes?: number;
+}
+
+export type CreateCalendarRequestKind =
+  (typeof CreateCalendarRequestKind)[keyof typeof CreateCalendarRequestKind];
+
+export const CreateCalendarRequestKind = {
+  personal: "personal",
+  family: "family",
+  shared: "shared",
+} as const;
+
+export interface CreateCalendarRequest {
+  name: string;
+  kind?: CreateCalendarRequestKind;
+  color?: string;
+  timezone?: string;
+}
+
+export type CreateCalendarResponseCalendar = { [key: string]: unknown };
+
+export interface CreateCalendarResponse {
+  calendar: CreateCalendarResponseCalendar;
+}
+
+export interface CalendarAttendeeResponse {
+  attendee: CalendarAttendeeItem;
+}
+
+export interface AddCalendarAttendeeRequest {
+  email: string;
+  displayName?: string;
+}
+
+export interface CalendarEventDetailResponse {
+  event: CalendarEventDetail;
+  navigation: EventNavigationLinks;
+}
+
+export interface CalendarInboxItem {
+  id: string;
+  transcript: string;
+  intent?: string | null;
+  capturedAt: string;
+}
+
+export interface CalendarInboxResponse {
+  items: CalendarInboxItem[];
 }
 
 export interface OpenaiConversation {

@@ -3,7 +3,7 @@
  */
 import { db, voiceCapturesTable } from "@workspace/db";
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { createVoiceCapture, logVoiceAction, updateCaptureIntent, type VoiceSource } from "./voiceAuditService";
+import { createVoiceCapture, logVoiceAction, updateCaptureIntent, updateCaptureStatus, type VoiceSource } from "./voiceAuditService";
 import { routeCommand } from "./commandRouterService";
 import type { ExecutionResult } from "./actionExecutionService";
 import { type Intent } from "./siriCommandService";
@@ -40,6 +40,9 @@ export async function executeVoiceCommand(input: ExecuteVoiceCommandInput): Prom
   try {
     const { classified, execution } = await routeCommand(input.userId, text);
     await updateCaptureIntent(capture.id, classified.intent, classified.confidence);
+    if (execution.status === "needs_confirmation") {
+      await updateCaptureStatus(capture.id, "needs_confirmation");
+    }
     await logVoiceAction({
       userId: input.userId,
       captureId: capture.id,

@@ -2,9 +2,20 @@ import { Router, type IRouter } from "express";
 import { z } from "zod/v4";
 import { requireAuth, type AuthRequest } from "../middleware/requireAuth";
 import { syncCalendars, getCalendarsForUser, getEventsForUser } from "../services/calendarSync";
-import { createEvent, updateEvent, deleteEvent } from "../services/googleCalendar";
-import { db, calendarsTable, calendarEventsTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { deleteEvent } from "../services/googleCalendar";
+import {
+  createEventFromSlots,
+  createFamilyCalendar,
+} from "../services/calendar/calendarAgent";
+import {
+  getEventOwnedByUser,
+  addAttendeeToEvent,
+  createCalendar,
+  getCalendarOwnedByUser,
+} from "../services/calendar/calendarService";
+import { getEventNavigation } from "../services/calendar/eventNavigationService";
+import { db, calendarsTable, calendarEventsTable, voiceCapturesTable } from "@workspace/db";
+import { eq, and, desc, isNull } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -31,6 +42,35 @@ router.get("/calendar/calendars", requireAuth, async (req, res) => {
   }
 });
 
+// POST /calendar/calendars — create a local (or family) calendar
+const createCalendarSchema = z.object({
+  name: z.string().min(1).max(120),
+  kind: z.enum(["personal", "family", "shared"]).optional(),
+  color: z.string().max(16).optional(),
+  timezone: z.string().max(64).optional(),
+});
+router.post("/calendar/calendars", requireAuth, async (req, res) => {
+  const parsed = createCalendarSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
+    return;
+  }
+  const userId = (req as AuthRequest).userId;
+  if (parsed.data.kind === "family" && !parsed.data.name) {
+    const result = await createFamilyCalendar(userId);
+    res.status(201).json({ calendar: { id: result.familyCalendarId } });
+    return;
+  }
+  const cal = await createCalendar(userId, {
+    name: parsed.data.name,
+    kind: parsed.data.kind ?? "personal",
+    color: parsed.data.color ?? null,
+    timezone: parsed.data.timezone ?? "UTC",
+    source: "web",
+  });
+  res.status(201).json({ calendar: cal });
+});
+
 // GET /calendar/events — list events in a date range
 const eventsQuerySchema = z.object({
   from: z.string().optional(),
@@ -54,15 +94,19 @@ router.get("/calendar/events", requireAuth, async (req, res) => {
   }
 });
 
-// POST /calendar/events — create an event in Google Calendar + DB
+// POST /calendar/events — create an event (local + Google + attendees)
 const createEventSchema = z.object({
-  calendarId: z.string(),
-  title: z.string().min(1),
-  description: z.string().optional(),
-  location: z.string().optional(),
+  calendarId: z.string().uuid().optional(),
+  title: z.string().min(1).max(500),
+  description: z.string().max(5000).optional(),
+  location: z.string().max(500).optional(),
   startsAt: z.string(),
-  endsAt: z.string(),
+  endsAt: z.string().optional(),
   allDay: z.boolean().optional().default(false),
+  attendees: z.array(z.string().min(1).max(320)).max(50).optional(),
+  familyMember: z.string().max(120).optional(),
+  audience: z.enum(["personal", "family"]).optional(),
+  durationMinutes: z.number().int().positive().max(60 * 24).optional(),
 });
 
 router.post("/calendar/events", requireAuth, async (req, res) => {
@@ -71,69 +115,104 @@ router.post("/calendar/events", requireAuth, async (req, res) => {
     res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
     return;
   }
-
   const userId = (req as AuthRequest).userId;
-  const { calendarId, title, description, location, startsAt, endsAt, allDay } = parsed.data;
-
-  // Verify the calendar belongs to this user
-  const [cal] = await db
-    .select()
-    .from(calendarsTable)
-    .where(and(eq(calendarsTable.id, calendarId), eq(calendarsTable.userId, userId)));
-
-  if (!cal || !cal.providerCalendarId) {
-    res.status(404).json({ error: "NotFound", message: "Calendar not found" });
-    return;
-  }
-
   try {
-    const gcalEvent = allDay
-      ? {
-          summary: title,
-          description,
-          location,
-          start: { date: startsAt.slice(0, 10) },
-          end: { date: endsAt.slice(0, 10) },
-        }
-      : {
-          summary: title,
-          description,
-          location,
-          start: { dateTime: startsAt, timeZone: cal.timezone },
-          end: { dateTime: endsAt, timeZone: cal.timezone },
-        };
-
-    const created = await createEvent(cal.providerCalendarId, gcalEvent);
-
-    const [dbEvent] = await db
-      .insert(calendarEventsTable)
-      .values({
-        userId,
-        calendarId,
-        title,
-        description: description ?? null,
-        location: location ?? null,
-        startsAt: new Date(startsAt),
-        endsAt: new Date(endsAt),
-        allDay,
-        providerEventId: created.id,
-        source: "google",
-      })
-      .returning();
-
-    res.status(201).json({ event: dbEvent });
+    const result = await createEventFromSlots(userId, parsed.data);
+    if (result.status === "created" && result.eventId) {
+      const detail = await getEventOwnedByUser(userId, result.eventId);
+      res.status(201).json({
+        event: detail,
+        navigation: result.navigation ?? null,
+        google: result.google,
+      });
+      return;
+    }
+    res.status(202).json({
+      status: result.status,
+      spokenReply: result.spokenReply,
+      needsEmailFor: result.needsEmailFor ?? null,
+    });
   } catch (err) {
     req.log.error({ err }, "create event failed");
-    const e = err as Error;
-    res.status(502).json({ error: "SyncError", message: e.message });
+    res.status(500).json({ error: "InternalError", message: "Failed to create event" });
   }
+});
+
+// GET /calendar/events/:id — single event with attendees + navigation links
+router.get("/calendar/events/:id", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
+  const eventId = String(req.params.id);
+  const detail = await getEventOwnedByUser(userId, eventId);
+  if (!detail) {
+    res.status(404).json({ error: "NotFound", message: "Event not found" });
+    return;
+  }
+  res.json({
+    event: detail,
+    navigation: getEventNavigation({ location: detail.location }),
+  });
+});
+
+// POST /calendar/events/:id/attendees — add an attendee to an existing event
+const addAttendeeSchema = z.object({
+  email: z.string().email().max(320),
+  displayName: z.string().max(255).optional(),
+});
+router.post("/calendar/events/:id/attendees", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
+  const parsed = addAttendeeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
+    return;
+  }
+  const detail = await getEventOwnedByUser(userId, String(req.params.id));
+  if (!detail) {
+    res.status(404).json({ error: "NotFound", message: "Event not found" });
+    return;
+  }
+  const att = await addAttendeeToEvent(userId, detail.id, {
+    email: parsed.data.email,
+    displayName: parsed.data.displayName ?? null,
+    source: "web",
+  });
+  res.status(201).json({ attendee: att });
+});
+
+// GET /calendar/inbox — voice captures whose calendar intent didn't have
+// enough info to schedule (date/time missing, attendee email missing).
+router.get("/calendar/inbox", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
+  const rows = await db
+    .select()
+    .from(voiceCapturesTable)
+    .where(
+      and(
+        eq(voiceCapturesTable.userId, userId),
+        eq(voiceCapturesTable.status, "needs_confirmation"),
+        isNull(voiceCapturesTable.deletedAt),
+      ),
+    )
+    .orderBy(desc(voiceCapturesTable.capturedAt))
+    .limit(50);
+  const items = rows
+    .filter((r) =>
+      r.intent === "create_calendar_event" ||
+      r.intent === "create_family_event",
+    )
+    .map((r) => ({
+      id: r.id,
+      transcript: r.transcript,
+      intent: r.intent,
+      capturedAt: r.capturedAt.toISOString(),
+    }));
+  res.json({ items });
 });
 
 // DELETE /calendar/events/:id
 router.delete("/calendar/events/:id", requireAuth, async (req, res) => {
   const userId = (req as AuthRequest).userId;
 
-  const eventId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const eventId = String(req.params.id);
   const [ev] = await db
     .select()
     .from(calendarEventsTable)
@@ -144,11 +223,7 @@ router.delete("/calendar/events/:id", requireAuth, async (req, res) => {
     return;
   }
 
-  const [cal] = await db
-    .select()
-    .from(calendarsTable)
-    .where(eq(calendarsTable.id, ev.calendarId));
-
+  const cal = await getCalendarOwnedByUser(userId, ev.calendarId);
   if (cal?.providerCalendarId && ev.providerEventId) {
     try {
       await deleteEvent(cal.providerCalendarId, ev.providerEventId);

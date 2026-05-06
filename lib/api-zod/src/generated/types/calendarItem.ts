@@ -14,4 +14,6 @@ export interface CalendarItem {
   provider: string;
   providerCalendarId?: string | null;
   isPrimary: boolean;
+  /** personal | family | shared */
+  kind?: string;
 }

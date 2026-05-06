@@ -277,6 +277,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CalendarListResponse"
+    post:
+      operationId: createCalendar
+      tags: [calendar]
+      summary: Create a local calendar (e.g. a family calendar)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCalendarRequest"
+      responses:
+        "201":
+          description: Calendar created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateCalendarResponse"
+
+  /calendar/inbox:
+    get:
+      operationId: listCalendarInbox
+      tags: [calendar]
+      summary: Voice captures whose calendar intent needs more info
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Pending calendar inbox items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarInboxResponse"
 
   /calendar/events:
     get:
@@ -321,7 +355,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CalendarEventResponse"
+                $ref: "#/components/schemas/CreateCalendarEventResult"
+        "202":
+          description: Agent needs more info (date/time, attendee email, calendar)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateCalendarEventResult"
         "422":
           description: Validation error
           content:
@@ -330,6 +370,32 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
   /calendar/events/{id}:
+    get:
+      operationId: getCalendarEvent
+      tags: [calendar]
+      summary: Get a single calendar event with attendees + navigation links
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Event detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEventDetailResponse"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     delete:
       operationId: deleteCalendarEvent
       tags: [calendar]
@@ -346,6 +412,40 @@ paths:
       responses:
         "204":
           description: Event deleted
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /calendar/events/{id}/attendees:
+    post:
+      operationId: addCalendarEventAttendee
+      tags: [calendar]
+      summary: Add an attendee to an existing event
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCalendarAttendeeRequest"
+      responses:
+        "201":
+          description: Attendee added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarAttendeeResponse"
         "404":
           description: Event not found
           content:
@@ -2150,6 +2250,9 @@ components:
           nullable: true
         isPrimary:
           type: boolean
+        kind:
+          type: string
+          description: "personal | family | shared"
       required: [id, name, timezone, provider, isPrimary]
 
     CalendarListResponse:
@@ -2198,6 +2301,13 @@ components:
         calendarColor:
           type: string
           nullable: true
+        calendarKind:
+          type: string
+          nullable: true
+        familyMemberId:
+          type: string
+          format: uuid
+          nullable: true
       required: [id, calendarId, title, startsAt, endsAt, allDay]
 
     CalendarEventListResponse:
@@ -2215,6 +2325,45 @@ components:
         event:
           $ref: "#/components/schemas/CalendarEventItem"
       required: [event]
+
+    CreateCalendarEventResult:
+      type: object
+      description: |
+        Returned by POST /calendar/events. Either `event` is present (created),
+        or `status` indicates the agent needs more info (needs_datetime,
+        needs_attendee_email, no_calendar). When `status="needs_attendee_email"`,
+        `needsEmailFor` lists the unresolved names.
+      properties:
+        event:
+          $ref: "#/components/schemas/CalendarEventDetail"
+          nullable: true
+        navigation:
+          $ref: "#/components/schemas/EventNavigationLinks"
+          nullable: true
+        google:
+          type: object
+          nullable: true
+          properties:
+            pushed:
+              type: boolean
+            providerEventId:
+              type: string
+              nullable: true
+            error:
+              type: string
+              nullable: true
+          required: [pushed, providerEventId, error]
+        status:
+          type: string
+          nullable: true
+        spokenReply:
+          type: string
+          nullable: true
+        needsEmailFor:
+          type: array
+          nullable: true
+          items:
+            type: string
 
     CreateCalendarEventRequest:
       type: object
@@ -2236,7 +2385,141 @@ components:
           format: date-time
         allDay:
           type: boolean
-      required: [calendarId, title, startsAt, endsAt]
+        attendees:
+          type: array
+          items:
+            type: string
+          description: Names (matched against family members) or raw email addresses.
+        familyMember:
+          type: string
+          description: Family member display name to link the event to.
+        audience:
+          type: string
+          enum: [personal, family]
+        durationMinutes:
+          type: integer
+      required: [title, startsAt]
+
+    CreateCalendarRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [personal, family, shared]
+        color:
+          type: string
+        timezone:
+          type: string
+      required: [name]
+
+    CreateCalendarResponse:
+      type: object
+      properties:
+        calendar:
+          type: object
+          additionalProperties: true
+      required: [calendar]
+
+    CalendarAttendeeItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        displayName:
+          type: string
+          nullable: true
+        response:
+          type: string
+        isOrganizer:
+          type: boolean
+      required: [id, email, response, isOrganizer]
+
+    CalendarAttendeeResponse:
+      type: object
+      properties:
+        attendee:
+          $ref: "#/components/schemas/CalendarAttendeeItem"
+      required: [attendee]
+
+    AddCalendarAttendeeRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        displayName:
+          type: string
+      required: [email]
+
+    EventNavigationLinks:
+      type: object
+      properties:
+        waze:
+          type: string
+          nullable: true
+        googleMaps:
+          type: string
+          nullable: true
+      required: [waze, googleMaps]
+
+    CalendarEventDetail:
+      allOf:
+        - $ref: "#/components/schemas/CalendarEventItem"
+        - type: object
+          properties:
+            attendees:
+              type: array
+              items:
+                $ref: "#/components/schemas/CalendarAttendeeItem"
+            familyMember:
+              type: object
+              nullable: true
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+              required: [id, name]
+          required: [attendees]
+
+    CalendarEventDetailResponse:
+      type: object
+      properties:
+        event:
+          $ref: "#/components/schemas/CalendarEventDetail"
+        navigation:
+          $ref: "#/components/schemas/EventNavigationLinks"
+      required: [event, navigation]
+
+    CalendarInboxItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        transcript:
+          type: string
+        intent:
+          type: string
+          nullable: true
+        capturedAt:
+          type: string
+          format: date-time
+      required: [id, transcript, capturedAt]
+
+    CalendarInboxResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarInboxItem"
+      required: [items]
 
     OpenaiConversation:
       type: object

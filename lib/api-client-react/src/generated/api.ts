@@ -17,16 +17,22 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AddCalendarAttendeeRequest,
   ApplyGroceryTemplateRequest,
   ApplyTemplateResult,
   AuthResponse,
+  CalendarAttendeeResponse,
+  CalendarEventDetailResponse,
   CalendarEventListResponse,
-  CalendarEventResponse,
+  CalendarInboxResponse,
   CalendarListResponse,
   CalendarSyncResult,
   ChangePasswordRequest,
   ConvertNoteToTaskResponse,
   CreateCalendarEventRequest,
+  CreateCalendarEventResult,
+  CreateCalendarRequest,
+  CreateCalendarResponse,
   CreateDoorDashHandoffRequest,
   CreateGroceryCategoryRequest,
   CreateGroceryItemRequest,
@@ -1096,6 +1102,167 @@ export function useListCalendars<
 }
 
 /**
+ * @summary Create a local calendar (e.g. a family calendar)
+ */
+export const getCreateCalendarUrl = () => {
+  return `/api/calendar/calendars`;
+};
+
+export const createCalendar = async (
+  createCalendarRequest: CreateCalendarRequest,
+  options?: RequestInit,
+): Promise<CreateCalendarResponse> => {
+  return customFetch<CreateCalendarResponse>(getCreateCalendarUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createCalendarRequest),
+  });
+};
+
+export const getCreateCalendarMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCalendar>>,
+    TError,
+    { data: BodyType<CreateCalendarRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createCalendar>>,
+  TError,
+  { data: BodyType<CreateCalendarRequest> },
+  TContext
+> => {
+  const mutationKey = ["createCalendar"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createCalendar>>,
+    { data: BodyType<CreateCalendarRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createCalendar(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateCalendarMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createCalendar>>
+>;
+export type CreateCalendarMutationBody = BodyType<CreateCalendarRequest>;
+export type CreateCalendarMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a local calendar (e.g. a family calendar)
+ */
+export const useCreateCalendar = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCalendar>>,
+    TError,
+    { data: BodyType<CreateCalendarRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createCalendar>>,
+  TError,
+  { data: BodyType<CreateCalendarRequest> },
+  TContext
+> => {
+  return useMutation(getCreateCalendarMutationOptions(options));
+};
+
+/**
+ * @summary Voice captures whose calendar intent needs more info
+ */
+export const getListCalendarInboxUrl = () => {
+  return `/api/calendar/inbox`;
+};
+
+export const listCalendarInbox = async (
+  options?: RequestInit,
+): Promise<CalendarInboxResponse> => {
+  return customFetch<CalendarInboxResponse>(getListCalendarInboxUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListCalendarInboxQueryKey = () => {
+  return [`/api/calendar/inbox`] as const;
+};
+
+export const getListCalendarInboxQueryOptions = <
+  TData = Awaited<ReturnType<typeof listCalendarInbox>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listCalendarInbox>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListCalendarInboxQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listCalendarInbox>>
+  > = ({ signal }) => listCalendarInbox({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listCalendarInbox>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListCalendarInboxQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listCalendarInbox>>
+>;
+export type ListCalendarInboxQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Voice captures whose calendar intent needs more info
+ */
+
+export function useListCalendarInbox<
+  TData = Awaited<ReturnType<typeof listCalendarInbox>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listCalendarInbox>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListCalendarInboxQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * @summary List calendar events in a date range
  */
 export const getListCalendarEventsUrl = (params?: ListCalendarEventsParams) => {
@@ -1205,8 +1372,8 @@ export const getCreateCalendarEventUrl = () => {
 export const createCalendarEvent = async (
   createCalendarEventRequest: CreateCalendarEventRequest,
   options?: RequestInit,
-): Promise<CalendarEventResponse> => {
-  return customFetch<CalendarEventResponse>(getCreateCalendarEventUrl(), {
+): Promise<CreateCalendarEventResult> => {
+  return customFetch<CreateCalendarEventResult>(getCreateCalendarEventUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -1281,6 +1448,93 @@ export const useCreateCalendarEvent = <
 > => {
   return useMutation(getCreateCalendarEventMutationOptions(options));
 };
+
+/**
+ * @summary Get a single calendar event with attendees + navigation links
+ */
+export const getGetCalendarEventUrl = (id: string) => {
+  return `/api/calendar/events/${id}`;
+};
+
+export const getCalendarEvent = async (
+  id: string,
+  options?: RequestInit,
+): Promise<CalendarEventDetailResponse> => {
+  return customFetch<CalendarEventDetailResponse>(getGetCalendarEventUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCalendarEventQueryKey = (id: string) => {
+  return [`/api/calendar/events/${id}`] as const;
+};
+
+export const getGetCalendarEventQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCalendarEvent>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCalendarEvent>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCalendarEventQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCalendarEvent>>
+  > = ({ signal }) => getCalendarEvent(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCalendarEvent>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCalendarEventQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCalendarEvent>>
+>;
+export type GetCalendarEventQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a single calendar event with attendees + navigation links
+ */
+
+export function useGetCalendarEvent<
+  TData = Awaited<ReturnType<typeof getCalendarEvent>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCalendarEvent>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCalendarEventQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Delete a calendar event
@@ -1364,6 +1618,97 @@ export const useDeleteCalendarEvent = <
   TContext
 > => {
   return useMutation(getDeleteCalendarEventMutationOptions(options));
+};
+
+/**
+ * @summary Add an attendee to an existing event
+ */
+export const getAddCalendarEventAttendeeUrl = (id: string) => {
+  return `/api/calendar/events/${id}/attendees`;
+};
+
+export const addCalendarEventAttendee = async (
+  id: string,
+  addCalendarAttendeeRequest: AddCalendarAttendeeRequest,
+  options?: RequestInit,
+): Promise<CalendarAttendeeResponse> => {
+  return customFetch<CalendarAttendeeResponse>(
+    getAddCalendarEventAttendeeUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(addCalendarAttendeeRequest),
+    },
+  );
+};
+
+export const getAddCalendarEventAttendeeMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addCalendarEventAttendee>>,
+    TError,
+    { id: string; data: BodyType<AddCalendarAttendeeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addCalendarEventAttendee>>,
+  TError,
+  { id: string; data: BodyType<AddCalendarAttendeeRequest> },
+  TContext
+> => {
+  const mutationKey = ["addCalendarEventAttendee"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addCalendarEventAttendee>>,
+    { id: string; data: BodyType<AddCalendarAttendeeRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return addCalendarEventAttendee(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddCalendarEventAttendeeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addCalendarEventAttendee>>
+>;
+export type AddCalendarEventAttendeeMutationBody =
+  BodyType<AddCalendarAttendeeRequest>;
+export type AddCalendarEventAttendeeMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Add an attendee to an existing event
+ */
+export const useAddCalendarEventAttendee = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addCalendarEventAttendee>>,
+    TError,
+    { id: string; data: BodyType<AddCalendarAttendeeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addCalendarEventAttendee>>,
+  TError,
+  { id: string; data: BodyType<AddCalendarAttendeeRequest> },
+  TContext
+> => {
+  return useMutation(getAddCalendarEventAttendeeMutationOptions(options));
 };
 
 /**

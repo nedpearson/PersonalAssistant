@@ -10,9 +10,12 @@ import {
 import { useState, useCallback } from "react";
 import { format, isToday, isSameDay, addDays, startOfWeek } from "date-fns";
 import { useColors } from "@/hooks/useColors";
+import * as Linking from "expo-linking";
 import {
   useSyncCalendar,
   useListCalendarEvents,
+  useGetCalendarEvent,
+  getGetCalendarEventQueryKey,
   getListCalendarEventsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -68,14 +71,24 @@ function WeekStrip({
   );
 }
 
-function EventCard({ event }: { event: CalendarEventItem }) {
+function EventCard({ event, expanded, onToggle }: { event: CalendarEventItem; expanded: boolean; onToggle: () => void }) {
   const colors = useColors();
   const accent = event.calendarColor ?? colors.primary;
   const start = new Date(event.startsAt);
   const end = new Date(event.endsAt);
+  const detailQ = useGetCalendarEvent(event.id, {
+    query: { enabled: expanded, queryKey: getGetCalendarEventQueryKey(event.id) },
+  });
+  const detail = detailQ.data?.event;
+  const nav = detailQ.data?.navigation;
+  const attendees = detail?.attendees ?? [];
+  const familyMember = detail?.familyMember ?? null;
 
   return (
-    <View style={[styles.eventCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <Pressable
+      onPress={onToggle}
+      style={[styles.eventCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+    >
       <View style={[styles.accentBar, { backgroundColor: accent }]} />
       <View style={styles.eventBody}>
         <Text style={[styles.eventTitle, { color: colors.foreground }]} numberOfLines={1}>
@@ -91,17 +104,62 @@ function EventCard({ event }: { event: CalendarEventItem }) {
             📍 {event.location}
           </Text>
         ) : null}
-        {event.calendarName ? (
-          <Text style={[styles.eventCal, { color: accent }]}>{event.calendarName}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+          {event.calendarName ? (
+            <Text style={[styles.eventCal, { color: accent }]}>{event.calendarName}</Text>
+          ) : null}
+          {event.calendarKind === "family" ? (
+            <Text style={{ fontSize: 10, fontWeight: "700", color: "#9a3412", backgroundColor: "#fed7aa", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+              FAMILY
+            </Text>
+          ) : null}
+          {familyMember ? (
+            <Text style={{ fontSize: 10, fontWeight: "700", color: "#3730a3", backgroundColor: "#e0e7ff", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+              {familyMember.name.toUpperCase()}
+            </Text>
+          ) : null}
+        </View>
+        {expanded && (nav?.waze || nav?.googleMaps) ? (
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+            {nav.waze ? (
+              <Pressable
+                onPress={() => Linking.openURL(nav.waze!)}
+                style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, backgroundColor: "#0284c7" }}
+              >
+                <Text style={{ color: "#fff", fontSize: 12, fontWeight: "600" }}>Waze</Text>
+              </Pressable>
+            ) : null}
+            {nav.googleMaps ? (
+              <Pressable
+                onPress={() => Linking.openURL(nav.googleMaps!)}
+                style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, backgroundColor: "#059669" }}
+              >
+                <Text style={{ color: "#fff", fontSize: 12, fontWeight: "600" }}>Maps</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+        {expanded && attendees.length > 0 ? (
+          <View style={{ marginTop: 8 }}>
+            <Text style={{ fontSize: 10, fontWeight: "700", color: colors.mutedForeground, textTransform: "uppercase" }}>
+              Attendees ({attendees.length})
+            </Text>
+            {attendees.map((a) => (
+              <Text key={a.id} style={{ fontSize: 12, color: colors.foreground, marginTop: 2 }}>
+                {a.displayName ?? a.email} <Text style={{ color: colors.mutedForeground }}>· {a.response}</Text>
+              </Text>
+            ))}
+          </View>
         ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 export default function CalendarScreen() {
   const colors = useColors();
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const qc = useQueryClient();
 
   const weekStart = startOfWeek(selectedDate);
@@ -172,7 +230,14 @@ export default function CalendarScreen() {
             </Pressable>
           </View>
         ) : (
-          events.map((ev) => <EventCard key={ev.id} event={ev} />)
+          events.map((ev) => (
+            <EventCard
+              key={ev.id}
+              event={ev}
+              expanded={expandedId === ev.id}
+              onToggle={() => setExpandedId(expandedId === ev.id ? null : ev.id)}
+            />
+          ))
         )}
       </ScrollView>
     </View>

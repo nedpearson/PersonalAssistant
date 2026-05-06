@@ -5,13 +5,20 @@
  * LifeFlow AI API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CreateCalendarEventRequestAudience } from "./createCalendarEventRequestAudience";
 
 export interface CreateCalendarEventRequest {
-  calendarId: string;
+  calendarId?: string;
   title: string;
   description?: string;
   location?: string;
   startsAt: Date;
-  endsAt: Date;
+  endsAt?: Date;
   allDay?: boolean;
+  /** Names (matched against family members) or raw email addresses. */
+  attendees?: string[];
+  /** Family member display name to link the event to. */
+  familyMember?: string;
+  audience?: CreateCalendarEventRequestAudience;
+  durationMinutes?: number;
 }

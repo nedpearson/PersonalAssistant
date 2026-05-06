@@ -16,6 +16,11 @@ import { executeDoorDashVoiceOrder, executeDoorDashReorder } from "../doordash/d
 import { getLatestDraft } from "../doordash/doordashCartDraftService";
 import { buildDeepLink } from "../doordash/doordashHandoffService";
 import { buildWazeLink, findNextEventWithLocation } from "./wazeService";
+import {
+  createEventFromSlots,
+  createFamilyCalendar,
+  type CreateEventSlots,
+} from "../calendar/calendarAgent";
 import type { ClassifiedCommand, Intent } from "./siriCommandService";
 
 const APP_SCHEME = "lifeflow";
@@ -113,24 +118,56 @@ export async function executeIntent(
 
       case "create_calendar_event":
       case "create_family_event": {
-        // Calendar events come from Google sync; without a write integration
-        // we create a task with a due date as a stand-in so nothing is lost.
-        const title = asString(slots.title);
-        const startsAt = asDate(slots.startsAt);
-        if (!title) return { status: "needs_confirmation", spokenReply: "What's the event?" };
-        const task = await tasks.createTask(userId, {
-          title,
-          dueAt: startsAt,
-          category: intent === "create_family_event" ? "family" : "calendar",
-        });
-        const linkPath = intent === "create_family_event" ? `family/${task.id}` : `calendar/${task.id}`;
+        const eventSlots: CreateEventSlots = {
+          title: asString(slots.title) ?? null,
+          startsAt: asString(slots.startsAt) ?? null,
+          endsAt: asString(slots.endsAt) ?? null,
+          location: asString(slots.location) ?? null,
+          description: asString(slots.description) ?? null,
+          attendees: Array.isArray(slots.attendees)
+            ? (slots.attendees.filter((a) => typeof a === "string") as string[])
+            : null,
+          familyMember: asString(slots.familyMember) ?? null,
+          audience: intent === "create_family_event" ? "family" : (asString(slots.audience) as "family" | "personal" | undefined) ?? "personal",
+          durationMinutes: asNumber(slots.durationMinutes) ?? null,
+        };
+        const result = await createEventFromSlots(userId, eventSlots);
+        if (result.status === "created") {
+          return {
+            status: "executed",
+            spokenReply: classified.reply ?? result.spokenReply,
+            objectType: "calendar_event",
+            objectId: result.eventId,
+            deepLink: lifeflowLink(`calendar/${result.eventId}`),
+            data: {
+              calendarId: result.calendarId,
+              navigation: result.navigation,
+              googleSync: result.google,
+              attendeeCount: result.attendees?.filter((a) => a.kind === "resolved").length ?? 0,
+            },
+          };
+        }
         return {
-          status: "executed",
-          spokenReply: classified.reply ?? `Created your ${intent === "create_family_event" ? "family" : "calendar"} event.`,
-          objectType: "task",
-          objectId: task.id,
-          deepLink: lifeflowLink(linkPath),
-          data: { stagedAs: "task", startsAt: startsAt?.toISOString() ?? null },
+          status: "needs_confirmation",
+          spokenReply: result.spokenReply,
+          deepLink: lifeflowLink("ai"),
+          data: {
+            reason: result.status,
+            needsEmailFor: result.needsEmailFor,
+            inboxPayload: result.inboxPayload,
+          },
+        };
+      }
+
+      case "create_family_calendar": {
+        const result = await createFamilyCalendar(userId, { name: asString(slots.name) ?? null });
+        return {
+          status: result.status === "created" ? "executed" : "error",
+          spokenReply: classified.reply ?? result.spokenReply,
+          objectType: "calendar",
+          objectId: result.familyCalendarId,
+          deepLink: lifeflowLink("family"),
+          data: { calendarId: result.calendarId },
         };
       }
 

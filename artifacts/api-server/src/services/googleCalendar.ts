@@ -60,17 +60,25 @@ export async function listEvents(
 export async function createEvent(
   calendarId: string,
   event: Partial<GCalEvent>,
+  opts: { sendUpdates?: "all" | "externalOnly" | "none" } = {},
 ): Promise<GCalEvent> {
   const connectors = getClient();
+  const params = new URLSearchParams();
+  if (opts.sendUpdates) params.set("sendUpdates", opts.sendUpdates);
+  const qs = params.toString();
   const res = await connectors.proxy(
     "google-calendar",
-    `${V3}/calendars/${encodeURIComponent(calendarId)}/events`,
+    `${V3}/calendars/${encodeURIComponent(calendarId)}/events${qs ? `?${qs}` : ""}`,
     {
       method: "POST",
       body: JSON.stringify(event),
       headers: { "Content-Type": "application/json" },
     },
   );
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Google Calendar createEvent failed: ${res.status} ${body.slice(0, 300)}`);
+  }
   return await res.json() as GCalEvent;
 }
 

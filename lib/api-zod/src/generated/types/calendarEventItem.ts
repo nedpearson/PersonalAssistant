@@ -19,4 +19,6 @@ export interface CalendarEventItem {
   providerEventId?: string | null;
   calendarName?: string | null;
   calendarColor?: string | null;
+  calendarKind?: string | null;
+  familyMemberId?: string | null;
 }

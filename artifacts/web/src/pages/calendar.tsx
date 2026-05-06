@@ -4,6 +4,7 @@ import {
   useSyncCalendar,
   useListCalendarEvents,
   useListCalendars,
+  useGetCalendarEvent,
   getListCalendarEventsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -36,6 +37,12 @@ function EventPill({ event, onClick }: { event: CalendarEventItem; onClick: () =
 function EventDetailPanel({ event, onClose }: { event: CalendarEventItem; onClose: () => void }) {
   const start = new Date(event.startsAt);
   const end = new Date(event.endsAt);
+  const detailQ = useGetCalendarEvent(event.id);
+  const detail = detailQ.data?.event;
+  const nav = detailQ.data?.navigation;
+  const attendees = detail?.attendees ?? [];
+  const familyMember = detail?.familyMember ?? null;
+
   return (
     <div className="fixed inset-y-0 right-0 z-30 w-80 border-l border-zinc-200 bg-white shadow-xl flex flex-col">
       <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
@@ -44,9 +51,19 @@ function EventDetailPanel({ event, onClose }: { event: CalendarEventItem; onClos
       </div>
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
             <EventDot color={event.calendarColor} />
             <span className="text-xs text-zinc-400">{event.calendarName}</span>
+            {event.calendarKind === "family" && (
+              <span className="text-[10px] uppercase tracking-wide font-semibold text-orange-700 bg-orange-100 px-1.5 py-0.5 rounded">
+                Family
+              </span>
+            )}
+            {familyMember && (
+              <span className="text-[10px] uppercase tracking-wide font-semibold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded">
+                {familyMember.name}
+              </span>
+            )}
           </div>
           <h2 className="text-lg font-semibold text-zinc-900">{event.title}</h2>
         </div>
@@ -64,6 +81,50 @@ function EventDetailPanel({ event, onClose }: { event: CalendarEventItem; onClos
           <div>
             <p className="text-xs font-medium text-zinc-400 uppercase tracking-wide mb-1">Location</p>
             <p className="text-sm text-zinc-700">{event.location}</p>
+            {(nav?.waze || nav?.googleMaps) && (
+              <div className="mt-2 flex gap-2">
+                {nav.waze && (
+                  <a
+                    href={nav.waze}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-medium px-3 py-1.5 rounded bg-sky-600 text-white hover:bg-sky-700"
+                  >
+                    Open in Waze
+                  </a>
+                )}
+                {nav.googleMaps && (
+                  <a
+                    href={nav.googleMaps}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-medium px-3 py-1.5 rounded bg-emerald-600 text-white hover:bg-emerald-700"
+                  >
+                    Google Maps
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {attendees.length > 0 && (
+          <div>
+            <p className="text-xs font-medium text-zinc-400 uppercase tracking-wide mb-1">
+              Attendees ({attendees.length})
+            </p>
+            <ul className="space-y-1">
+              {attendees.map((a) => (
+                <li key={a.id} className="text-sm text-zinc-700 flex items-center justify-between">
+                  <span>
+                    {a.displayName ?? a.email}
+                    {a.isOrganizer && (
+                      <span className="ml-1 text-[10px] uppercase text-zinc-400">organizer</span>
+                    )}
+                  </span>
+                  <span className="text-[10px] uppercase text-zinc-400">{a.response}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {event.description && (

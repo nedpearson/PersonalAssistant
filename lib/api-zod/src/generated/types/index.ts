@@ -6,18 +6,33 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./addCalendarAttendeeRequest";
 export * from "./applyGroceryTemplateRequest";
 export * from "./applyTemplateResult";
 export * from "./authResponse";
+export * from "./calendarAttendeeItem";
+export * from "./calendarAttendeeResponse";
+export * from "./calendarEventDetail";
+export * from "./calendarEventDetailFamilyMember";
+export * from "./calendarEventDetailResponse";
 export * from "./calendarEventItem";
 export * from "./calendarEventListResponse";
 export * from "./calendarEventResponse";
+export * from "./calendarInboxItem";
+export * from "./calendarInboxResponse";
 export * from "./calendarItem";
 export * from "./calendarListResponse";
 export * from "./calendarSyncResult";
 export * from "./changePasswordRequest";
 export * from "./convertNoteToTaskResponse";
 export * from "./createCalendarEventRequest";
+export * from "./createCalendarEventRequestAudience";
+export * from "./createCalendarEventResult";
+export * from "./createCalendarEventResultGoogle";
+export * from "./createCalendarRequest";
+export * from "./createCalendarRequestKind";
+export * from "./createCalendarResponse";
+export * from "./createCalendarResponseCalendar";
 export * from "./createDoorDashHandoffRequest";
 export * from "./createGroceryCategoryRequest";
 export * from "./createGroceryItemRequest";
@@ -46,6 +61,7 @@ export * from "./emailThreadItem";
 export * from "./emailThreadListResponse";
 export * from "./emailThreadMessagesResponse";
 export * from "./errorResponse";
+export * from "./eventNavigationLinks";
 export * from "./executeCommandRequest";
 export * from "./executeCommandRequestSource";
 export * from "./executeCommandResponseData";

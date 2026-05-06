@@ -39,6 +39,13 @@ export async function updateCaptureIntent(captureId: string, intent: string, con
     .where(eqId(captureId));
 }
 
+export async function updateCaptureStatus(captureId: string, status: string) {
+  await db
+    .update(voiceCapturesTable)
+    .set({ status, updatedAt: new Date() })
+    .where(eqId(captureId));
+}
+
 import { eq } from "drizzle-orm";
 function eqId(id: string) {
   return eq(voiceCapturesTable.id, id);

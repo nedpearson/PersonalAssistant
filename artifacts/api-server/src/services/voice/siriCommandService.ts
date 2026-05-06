@@ -6,6 +6,7 @@ export const SUPPORTED_INTENTS = [
   "create_reminder",
   "create_calendar_event",
   "create_family_event",
+  "create_family_calendar",
   "create_note",
   "open_app_section",
   "daily_briefing",
@@ -48,8 +49,12 @@ Slot guidance:
 - add_grocery_item: { "name": string, "quantity"?: number, "unit"?: string }
 - create_task: { "title": string, "dueDate"?: ISO8601, "priority"?: 0..4, "category"?: string }
 - create_reminder: { "title": string, "remindAt": ISO8601 }
-- create_calendar_event: { "title": string, "startsAt": ISO8601, "endsAt"?: ISO8601, "location"?: string }
-- create_family_event: same as calendar + { "audience": "family" }
+- create_calendar_event: { "title": string, "startsAt": ISO8601, "endsAt"?: ISO8601, "location"?: string,
+    "attendees"?: [string] (names like "Mom" or emails), "familyMember"?: string (e.g. "Jack" — links the event to him),
+    "audience"?: "personal"|"family", "durationMinutes"?: integer }
+- create_family_event: same as create_calendar_event but always { "audience": "family" }; use when the user says "family",
+    "kids", "Jack/Sophie/etc.", "soccer practice", "school pickup", "dentist for the kids", etc.
+- create_family_calendar: { "name"?: string } (e.g. "create a family calendar", "make a kids calendar")
 - create_note: { "title"?: string, "body": string }
 - open_app_section: { "section": "calendar"|"groceries"|"tasks"|"notes"|"meals"|"doordash"|"family"|"ai"|"settings"|"dashboard" }
 - doordash_restaurant_order / _grocery_order / _convenience_order / _retail_order / _cart_handoff:

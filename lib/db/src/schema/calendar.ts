@@ -25,6 +25,8 @@ export const calendarsTable = pgTable(
     provider: varchar("provider", { length: 32 }).notNull().default("internal"),
     providerCalendarId: varchar("provider_calendar_id", { length: 255 }),
     isPrimary: boolean("is_primary").notNull().default(false),
+    /** "personal" | "family" | "shared" — controls UI grouping and default attendees. */
+    kind: varchar("kind", { length: 16 }).notNull().default("personal"),
     ...syncCols,
     ...softDeleteCol,
   },
@@ -58,12 +60,15 @@ export const calendarEventsTable = pgTable(
     allDay: boolean("all_day").notNull().default(false),
     recurrenceRule: text("recurrence_rule"),
     providerEventId: varchar("provider_event_id", { length: 255 }),
+    /** Optional link to a family member (the event "belongs to" them, e.g. Jack's soccer). */
+    familyMemberId: uuid("family_member_id"),
     ...syncCols,
     ...softDeleteCol,
   },
   (t) => [
     index("calendar_events_user_idx").on(t.userId),
     index("calendar_events_calendar_idx").on(t.calendarId),
+    index("calendar_events_family_idx").on(t.familyMemberId),
     index("calendar_events_starts_idx").on(t.startsAt),
     index("calendar_events_updated_idx").on(t.updatedAt),
     index("calendar_events_sync_idx").on(t.syncVersion),
