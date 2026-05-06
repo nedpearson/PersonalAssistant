@@ -5,136 +5,48 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import LoginPage from "@/pages/login";
 import RegisterPage from "@/pages/register";
-import AccountPage from "@/pages/account";
+import DashboardPage from "@/pages/dashboard";
 import CalendarPage from "@/pages/calendar";
 import EmailPage from "@/pages/email";
 import AiChatPage from "@/pages/ai-chat";
+import TasksPage from "@/pages/tasks";
+import GroceriesPage from "@/pages/groceries";
+import DoorDashPage from "@/pages/doordash";
+import MealsPage from "@/pages/meals";
+import FridgeScannerPage from "@/pages/fridge-scanner";
+import FamilyPage from "@/pages/family";
+import NotesPage from "@/pages/notes";
+import SettingsPage from "@/pages/settings";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
-import { ProtectedShell } from "@/components/ProtectedShell";
-import {
-  useHealthCheck,
-  useGetSystemInfo,
-  getHealthCheckQueryKey,
-  getGetSystemInfoQueryKey,
-} from "@workspace/api-client-react";
+import { AppLayout } from "@/components/AppLayout";
 
 const queryClient = new QueryClient();
 
-function StatusDot({ ok }: { ok: boolean }) {
+function Spinner() {
   return (
-    <span
-      className={`inline-block h-2 w-2 rounded-full ${
-        ok ? "bg-emerald-500" : "bg-zinc-400"
-      }`}
-      aria-hidden
-    />
-  );
-}
-
-function Home() {
-  const health = useHealthCheck({
-    query: { refetchInterval: 5000, queryKey: getHealthCheckQueryKey() },
-  });
-  const info = useGetSystemInfo({
-    query: { queryKey: getGetSystemInfoQueryKey() },
-  });
-
-  const ok = health.data?.status === "ok";
-  const apiOk = info.data?.status === "ok";
-
-  return (
-    <div className="mx-auto max-w-3xl px-6 py-16">
-      <div className="mb-10">
-        <h1 className="text-3xl font-semibold tracking-tight">Platform status</h1>
-        <p className="mt-2 text-sm text-zinc-600">
-          Synced web and mobile clients backed by a shared API.
-        </p>
-      </div>
-
-      <section className="rounded-xl border border-zinc-200 bg-white p-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <StatusDot ok={ok} />
-            <div>
-              <div className="text-sm font-medium">API server</div>
-              <div className="text-xs text-zinc-500">
-                {health.isLoading
-                  ? "Checking…"
-                  : ok
-                    ? `Healthy · uptime ${Math.round(health.data?.uptimeSeconds ?? 0)}s`
-                    : "Unreachable"}
-              </div>
-            </div>
-          </div>
-          <code className="rounded bg-zinc-100 px-2 py-1 text-xs text-zinc-600">
-            GET /api/healthz
-          </code>
-        </div>
-      </section>
-
-      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <StatusDot ok={apiOk} />
-            <div>
-              <div className="text-sm font-medium">System info</div>
-              <div className="text-xs text-zinc-500">
-                {info.isLoading ? "Checking…" : apiOk ? "Reachable" : "Unreachable"}
-              </div>
-            </div>
-          </div>
-          <code className="rounded bg-zinc-100 px-2 py-1 text-xs text-zinc-600">
-            GET /api/system/info
-          </code>
-        </div>
-        <p className="mt-4 text-xs text-zinc-500">
-          Integration credentials are configured via <code>.env</code> (see{" "}
-          <code>.env.example</code>).
-        </p>
-      </section>
+    <div className="flex min-h-screen items-center justify-center">
+      <div className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-700" />
     </div>
   );
 }
 
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
-  const [location] = [typeof window !== "undefined" ? window.location.pathname : "/"];
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <span className="text-sm text-zinc-400">Loading…</span>
-      </div>
-    );
-  }
+  if (loading) return <Spinner />;
   if (!user) return <Redirect to="/login" />;
-  return <ProtectedShell>{children}</ProtectedShell>;
+  return <AppLayout>{children}</AppLayout>;
 }
 
 function Router() {
   const { user, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <span className="text-sm text-zinc-400">Loading…</span>
-      </div>
-    );
-  }
+  if (loading) return <Spinner />;
 
   return (
     <Switch>
-      <Route path="/login">
-        {user ? <Redirect to="/" /> : <LoginPage />}
-      </Route>
-      <Route path="/register">
-        {user ? <Redirect to="/" /> : <RegisterPage />}
-      </Route>
+      <Route path="/login">{user ? <Redirect to="/" /> : <LoginPage />}</Route>
+      <Route path="/register">{user ? <Redirect to="/" /> : <RegisterPage />}</Route>
       <Route path="/">
-        <AuthGate><Home /></AuthGate>
-      </Route>
-      <Route path="/account">
-        <AuthGate><AccountPage /></AuthGate>
+        <AuthGate><DashboardPage /></AuthGate>
       </Route>
       <Route path="/calendar">
         <AuthGate><CalendarPage /></AuthGate>
@@ -144,6 +56,33 @@ function Router() {
       </Route>
       <Route path="/ai">
         <AuthGate><AiChatPage /></AuthGate>
+      </Route>
+      <Route path="/tasks">
+        <AuthGate><TasksPage /></AuthGate>
+      </Route>
+      <Route path="/groceries">
+        <AuthGate><GroceriesPage /></AuthGate>
+      </Route>
+      <Route path="/doordash">
+        <AuthGate><DoorDashPage /></AuthGate>
+      </Route>
+      <Route path="/meals">
+        <AuthGate><MealsPage /></AuthGate>
+      </Route>
+      <Route path="/fridge-scanner">
+        <AuthGate><FridgeScannerPage /></AuthGate>
+      </Route>
+      <Route path="/family">
+        <AuthGate><FamilyPage /></AuthGate>
+      </Route>
+      <Route path="/notes">
+        <AuthGate><NotesPage /></AuthGate>
+      </Route>
+      <Route path="/settings">
+        <AuthGate><SettingsPage /></AuthGate>
+      </Route>
+      <Route path="/account">
+        <Redirect to="/settings" />
       </Route>
       <Route component={NotFound} />
     </Switch>

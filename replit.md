@@ -54,14 +54,16 @@ Required env vars (see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `ENCRYPTIO
 
 LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Calendar), email (Gmail), AI chat/vision, and food delivery (DoorDash). The current scaffold is a production-ready monorepo with:
 - Full email/password **authentication** shared across web and mobile (register, login, logout, refresh, `/auth/me`)
-- **Protected shells** on both platforms — unauthenticated users are redirected to login
-- **Account settings** on both platforms (profile edit, password change, sign out)
+- **Full app shell** — web: `AppLayout` with 12-section sidebar (Dashboard, Calendar, Gmail, Tasks, Notes, Family, Groceries, Meals, DoorDash, Fridge Scanner, AI Inbox, Settings) + Cmd+K command palette; mobile: 5-tab bar (Today, Voice, Calendar, Groceries, More) with 8 hidden screens accessible from More
+- **Reusable UI components** — `EmptyState`, `LoadingState`, `ErrorState`, `StatusBadge`, `ConfirmDialog`, `DetailDrawer` (web); `StatusBadge` (mobile)
+- **Stub section pages** — Tasks, Groceries, DoorDash, Meals, Fridge Scanner, Family, Notes all have rich placeholder UIs with disabled buttons/tooltips and "coming soon" treatment; every element is clickable or clearly disabled
 - **Device registration** on login (fingerprint stored in metadata, upserts on re-registration)
 - **Audit log** written on every auth event (register, login, login failure, logout)
 - **Sync-ready DB schema** (45 tables + auth_sessions, all with sync envelope) and offline-sync design doc
 - **Google Calendar sync** — POST /api/calendar/sync pulls calendars + events (next 60 days) from Google into DB; GET /api/calendar/events serves them with range filters; web has a full month grid calendar view; mobile has a week strip + day agenda view; both have a Sync button
-- **Gmail sync** — POST /api/email/sync pulls inbox threads+messages from Gmail into DB (emailThreadsTable + emailMessagesTable); GET /api/email/threads lists by category; GET /api/email/threads/:id/messages reads messages with decoded body; POST /api/email/send sends via Gmail; DELETE /api/email/messages/:id trashes; web has a split-pane inbox (thread list + message reader); mobile has a Gmail tab with category pills + thread/message views
-- **AI Chat** — OpenAI via Replit AI Integrations proxy (`AI_INTEGRATIONS_OPENAI_BASE_URL` + `AI_INTEGRATIONS_OPENAI_API_KEY`); `conversations` + `messages` tables in DB; SSE streaming via `POST /api/openai/conversations/:id/messages`; context-aware (injects calendar + email summary via `aiContext.ts`); web at `/ai` (sidebar conversation list + streaming chat); mobile AI tab with same UX. Libs: `lib/integrations-openai-ai-server` (OpenAI client), `lib/integrations-openai-ai-react` (React hooks).
+- **Gmail sync** — POST /api/email/sync pulls inbox threads+messages from Gmail into DB (emailThreadsTable + emailMessagesTable); GET /api/email/threads lists by category; GET /api/email/threads/:id/messages reads messages with decoded body; POST /api/email/send sends via Gmail; DELETE /api/email/messages/:id trashes; web has a split-pane inbox (thread list + message reader); mobile Gmail accessible from More tab
+- **AI Chat** — OpenAI via Replit AI Integrations proxy; SSE streaming; context-aware; web at `/ai` (sidebar conversation list + streaming chat); mobile AI Inbox accessible from More tab
+- **Dashboard** — real data from calendar + email APIs; stats cards link to sections; Today's agenda + recent emails; all-sections grid
 
 ## Gotchas
 
@@ -70,6 +72,10 @@ LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Ca
 - Don't run `pnpm dev` at the repo root; use `restart_workflow` per artifact (workflows wire `PORT` and `BASE_PATH`).
 - For Expo, do not change bundle id or downgrade React Native / Expo. Use `restart_workflow` (not `npx expo start`).
 - Mobile API hooks need `setBaseUrl(...)` called once in `app/_layout.tsx` (already wired) — Expo can't use the dev proxy.
+- `EmailThreadItem` has: `id`, `providerThreadId`, `subject?`, `snippet?`, `lastMessageAt?`, `category?` — no `from` or `read` fields (those are on `EmailMessageItem`).
+- `SystemInfo` only has `status: string` — no `integrations` sub-object in the generated schema.
+- Web stub pages use `useToast` + disabled buttons with `<Tooltip>` for "coming soon" interactions. Mobile stubs use `Alert.alert`.
+- `/account` route redirects to `/settings` (the new consolidated settings page).
 
 ## Pointers
 

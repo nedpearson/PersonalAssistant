@@ -2,7 +2,7 @@ import { BlurView } from "expo-blur";
 import { Tabs } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
@@ -37,23 +37,33 @@ function ClassicTabLayout() {
             />
           ) : isWeb ? (
             <View
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: colors.background },
-              ]}
+              style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}
             />
           ) : null,
       }}
     >
+      {/* ── Visible tabs ── */}
       <Tabs.Screen
         name="index"
         options={{
-          title: "Home",
+          title: "Today",
           tabBarIcon: ({ color }) =>
             isIOS ? (
-              <SymbolView name="house" tintColor={color} size={24} />
+              <SymbolView name="sun.max" tintColor={color} size={24} />
             ) : (
-              <Feather name="home" size={22} color={color} />
+              <Feather name="sun" size={22} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
+        name="voice"
+        options={{
+          title: "Voice",
+          tabBarIcon: ({ color }) =>
+            isIOS ? (
+              <SymbolView name="mic" tintColor={color} size={24} />
+            ) : (
+              <Feather name="mic" size={22} color={color} />
             ),
         }}
       />
@@ -70,41 +80,39 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="email"
+        name="groceries"
         options={{
-          title: "Gmail",
+          title: "Groceries",
           tabBarIcon: ({ color }) =>
             isIOS ? (
-              <SymbolView name="envelope" tintColor={color} size={24} />
+              <SymbolView name="cart" tintColor={color} size={24} />
             ) : (
-              <Feather name="mail" size={22} color={color} />
+              <Feather name="shopping-cart" size={22} color={color} />
             ),
         }}
       />
       <Tabs.Screen
-        name="ai"
+        name="more"
         options={{
-          title: "AI",
+          title: "More",
           tabBarIcon: ({ color }) =>
             isIOS ? (
-              <SymbolView name="sparkles" tintColor={color} size={24} />
+              <SymbolView name="ellipsis" tintColor={color} size={24} />
             ) : (
-              <Feather name="cpu" size={22} color={color} />
+              <Feather name="grid" size={22} color={color} />
             ),
         }}
       />
-      <Tabs.Screen
-        name="account"
-        options={{
-          title: "Account",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="person.circle" tintColor={color} size={24} />
-            ) : (
-              <Feather name="user" size={22} color={color} />
-            ),
-        }}
-      />
+
+      {/* ── Hidden screens (accessible from More) ── */}
+      <Tabs.Screen name="email" options={{ tabBarButton: () => null, title: "Gmail" }} />
+      <Tabs.Screen name="ai" options={{ tabBarButton: () => null, title: "AI Inbox" }} />
+      <Tabs.Screen name="account" options={{ tabBarButton: () => null, title: "Settings" }} />
+      <Tabs.Screen name="tasks" options={{ tabBarButton: () => null, title: "Tasks" }} />
+      <Tabs.Screen name="meals" options={{ tabBarButton: () => null, title: "Meals" }} />
+      <Tabs.Screen name="doordash" options={{ tabBarButton: () => null, title: "DoorDash" }} />
+      <Tabs.Screen name="notes" options={{ tabBarButton: () => null, title: "Notes" }} />
+      <Tabs.Screen name="family" options={{ tabBarButton: () => null, title: "Family" }} />
     </Tabs>
   );
 }
@@ -120,31 +128,31 @@ try {
       return (
         <NativeTabs>
           <NativeTabs.Trigger name="index">
-            <Icon sf={{ default: "house", selected: "house.fill" }} />
-            <Label>Home</Label>
+            <Icon sf={{ default: "sun.max", selected: "sun.max.fill" }} />
+            <Label>Today</Label>
+          </NativeTabs.Trigger>
+          <NativeTabs.Trigger name="voice">
+            <Icon sf={{ default: "mic", selected: "mic.fill" }} />
+            <Label>Voice</Label>
           </NativeTabs.Trigger>
           <NativeTabs.Trigger name="calendar">
             <Icon sf={{ default: "calendar", selected: "calendar.fill" }} />
             <Label>Calendar</Label>
           </NativeTabs.Trigger>
-          <NativeTabs.Trigger name="email">
-            <Icon sf={{ default: "envelope", selected: "envelope.fill" }} />
-            <Label>Gmail</Label>
+          <NativeTabs.Trigger name="groceries">
+            <Icon sf={{ default: "cart", selected: "cart.fill" }} />
+            <Label>Groceries</Label>
           </NativeTabs.Trigger>
-          <NativeTabs.Trigger name="ai">
-            <Icon sf={{ default: "sparkles", selected: "sparkles" }} />
-            <Label>AI</Label>
-          </NativeTabs.Trigger>
-          <NativeTabs.Trigger name="account">
-            <Icon sf={{ default: "person.circle", selected: "person.circle.fill" }} />
-            <Label>Account</Label>
+          <NativeTabs.Trigger name="more">
+            <Icon sf={{ default: "ellipsis", selected: "ellipsis" }} />
+            <Label>More</Label>
           </NativeTabs.Trigger>
         </NativeTabs>
       );
     };
   }
 } catch {
-  // expo-glass-effect or unstable-native-tabs not available in this environment
+  // expo-glass-effect or unstable-native-tabs not available
 }
 
 export default function TabLayout() {
