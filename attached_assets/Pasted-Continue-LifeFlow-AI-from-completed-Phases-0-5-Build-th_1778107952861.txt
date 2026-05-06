@@ -1,0 +1,88 @@
+Continue LifeFlow AI from completed Phases 0–5.
+
+Build the Global Voice Master layer with full DoorDash ordering intelligence.
+
+Goal:
+The user can say:
+
+“Siri, we need carrots”
+“Siri, add soccer practice tomorrow at 5”
+“Siri, remind me to pay insurance Friday”
+“Siri, order Canes for me”
+“Siri, order Raising Cane’s 3 Finger Combo with 2 extra toasts and deliver to 8792 West Fairway Dr Baton Rouge LA 70809”
+“Siri, reorder my usual DoorDash lunch”
+“Siri, order groceries from DoorDash”
+“Siri, open my DoorDash draft”
+
+Siri must be the master entry point.
+
+All commands must flow through:
+Siri → App Intent → LifeFlow backend → AI command router → correct module → mobile/desktop sync.
+
+Supported master intents:
+- add_grocery_item
+- create_task
+- create_reminder
+- create_calendar_event
+- create_family_event
+- create_note
+- open_app_section
+- daily_briefing
+- meal_plan_request
+- recipe_request
+- doordash_restaurant_order
+- doordash_grocery_order
+- doordash_convenience_order
+- doordash_retail_order
+- doordash_reorder
+- doordash_order_status
+- doordash_cart_handoff
+- set_alarm
+- set_timer
+- unknown
+
+DoorDash order examples to parse:
+- restaurant name
+- menu item
+- modifiers
+- quantity
+- delivery address
+- delivery time
+- substitutions
+- special instructions
+- reorder preference
+- budget preference
+
+Create services:
+- voiceMasterService
+- siriCommandService
+- commandRouterService
+- actionExecutionService
+- doordashVoiceAgent
+- doordashOrderParserService
+- doordashMerchantResolverService
+- doordashCartDraftService
+- doordashHandoffService
+- voiceAuditService
+
+Execution rules:
+- Grocery additions can auto-create.
+- Tasks/reminders can auto-create.
+- Calendar events can auto-create if complete.
+- DoorDash orders can create a draft and open DoorDash ready for confirmation.
+- DoorDash checkout/payment must never auto-submit.
+- Email sending must never auto-send.
+- Deletions require confirmation.
+
+Every command must create:
+- VoiceCapture
+- CommandExecutionResult
+- AuditLog
+- linked object if created
+
+Test:
+“Siri, we need carrots”
+“Siri, order Canes 3 Finger Combo with 2 toasts”
+“Siri, order groceries from DoorDash”
+“Siri, reorder my usual lunch”
+“Siri, open DoorDash draft”

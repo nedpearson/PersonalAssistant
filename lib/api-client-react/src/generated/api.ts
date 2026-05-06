@@ -38,6 +38,7 @@ import type {
   CreateTaskRequest,
   DeviceResponse,
   DoorDashDraftListResponse,
+  DoorDashDraftWithLink,
   DoorDashGroceryItemsResponse,
   DoorDashHandoffResponse,
   DoorDashPreferredStoreResponse,
@@ -68,6 +69,7 @@ import type {
   ListNotesParams,
   ListRemindersParams,
   ListTasksParams,
+  ListVoiceCapturesParams,
   LoginRequest,
   LogoutRequest,
   MarkEmailThreadRead200,
@@ -80,6 +82,8 @@ import type {
   OpenaiError,
   OpenaiMessage,
   OpenaiSendMessageBody,
+  ParseDoorDashOrderRequest,
+  ParsedDoorDashOrder,
   PlaceholderResponse,
   RefreshRequest,
   RegisterDeviceRequest,
@@ -103,6 +107,9 @@ import type {
   UpdateReminderRequest,
   UpdateTaskRequest,
   UserProfile,
+  VoiceCaptureListResponse,
+  VoiceCommandRequest,
+  VoiceCommandResponse,
   VoiceTranscriptRequest,
 } from "./api.schemas";
 
@@ -7343,3 +7350,445 @@ export const useDeleteGroceryTemplateItem = <
 > => {
   return useMutation(getDeleteGroceryTemplateItemMutationOptions(options));
 };
+
+/**
+ * @summary Execute a voice/Siri natural-language command
+ */
+export const getExecuteVoiceCommandUrl = () => {
+  return `/api/voice/command`;
+};
+
+export const executeVoiceCommand = async (
+  voiceCommandRequest: VoiceCommandRequest,
+  options?: RequestInit,
+): Promise<VoiceCommandResponse> => {
+  return customFetch<VoiceCommandResponse>(getExecuteVoiceCommandUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(voiceCommandRequest),
+  });
+};
+
+export const getExecuteVoiceCommandMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof executeVoiceCommand>>,
+    TError,
+    { data: BodyType<VoiceCommandRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof executeVoiceCommand>>,
+  TError,
+  { data: BodyType<VoiceCommandRequest> },
+  TContext
+> => {
+  const mutationKey = ["executeVoiceCommand"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof executeVoiceCommand>>,
+    { data: BodyType<VoiceCommandRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return executeVoiceCommand(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ExecuteVoiceCommandMutationResult = NonNullable<
+  Awaited<ReturnType<typeof executeVoiceCommand>>
+>;
+export type ExecuteVoiceCommandMutationBody = BodyType<VoiceCommandRequest>;
+export type ExecuteVoiceCommandMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Execute a voice/Siri natural-language command
+ */
+export const useExecuteVoiceCommand = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof executeVoiceCommand>>,
+    TError,
+    { data: BodyType<VoiceCommandRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof executeVoiceCommand>>,
+  TError,
+  { data: BodyType<VoiceCommandRequest> },
+  TContext
+> => {
+  return useMutation(getExecuteVoiceCommandMutationOptions(options));
+};
+
+/**
+ * @summary List recent voice captures
+ */
+export const getListVoiceCapturesUrl = (params?: ListVoiceCapturesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/voice/captures?${stringifiedParams}`
+    : `/api/voice/captures`;
+};
+
+export const listVoiceCaptures = async (
+  params?: ListVoiceCapturesParams,
+  options?: RequestInit,
+): Promise<VoiceCaptureListResponse> => {
+  return customFetch<VoiceCaptureListResponse>(
+    getListVoiceCapturesUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListVoiceCapturesQueryKey = (
+  params?: ListVoiceCapturesParams,
+) => {
+  return [`/api/voice/captures`, ...(params ? [params] : [])] as const;
+};
+
+export const getListVoiceCapturesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listVoiceCaptures>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListVoiceCapturesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listVoiceCaptures>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListVoiceCapturesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listVoiceCaptures>>
+  > = ({ signal }) => listVoiceCaptures(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listVoiceCaptures>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListVoiceCapturesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listVoiceCaptures>>
+>;
+export type ListVoiceCapturesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List recent voice captures
+ */
+
+export function useListVoiceCaptures<
+  TData = Awaited<ReturnType<typeof listVoiceCaptures>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListVoiceCapturesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listVoiceCaptures>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListVoiceCapturesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Parse a natural-language DoorDash order without executing
+ */
+export const getParseDoorDashOrderUrl = () => {
+  return `/api/doordash/parse-order`;
+};
+
+export const parseDoorDashOrder = async (
+  parseDoorDashOrderRequest: ParseDoorDashOrderRequest,
+  options?: RequestInit,
+): Promise<ParsedDoorDashOrder> => {
+  return customFetch<ParsedDoorDashOrder>(getParseDoorDashOrderUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(parseDoorDashOrderRequest),
+  });
+};
+
+export const getParseDoorDashOrderMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof parseDoorDashOrder>>,
+    TError,
+    { data: BodyType<ParseDoorDashOrderRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof parseDoorDashOrder>>,
+  TError,
+  { data: BodyType<ParseDoorDashOrderRequest> },
+  TContext
+> => {
+  const mutationKey = ["parseDoorDashOrder"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof parseDoorDashOrder>>,
+    { data: BodyType<ParseDoorDashOrderRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return parseDoorDashOrder(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ParseDoorDashOrderMutationResult = NonNullable<
+  Awaited<ReturnType<typeof parseDoorDashOrder>>
+>;
+export type ParseDoorDashOrderMutationBody =
+  BodyType<ParseDoorDashOrderRequest>;
+export type ParseDoorDashOrderMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Parse a natural-language DoorDash order without executing
+ */
+export const useParseDoorDashOrder = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof parseDoorDashOrder>>,
+    TError,
+    { data: BodyType<ParseDoorDashOrderRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof parseDoorDashOrder>>,
+  TError,
+  { data: BodyType<ParseDoorDashOrderRequest> },
+  TContext
+> => {
+  return useMutation(getParseDoorDashOrderMutationOptions(options));
+};
+
+/**
+ * @summary Reorder the user's last DoorDash draft (creates a new draft + deep link)
+ */
+export const getReorderLastDoorDashUrl = () => {
+  return `/api/doordash/reorder`;
+};
+
+export const reorderLastDoorDash = async (
+  options?: RequestInit,
+): Promise<DoorDashHandoffResponse> => {
+  return customFetch<DoorDashHandoffResponse>(getReorderLastDoorDashUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getReorderLastDoorDashMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reorderLastDoorDash>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof reorderLastDoorDash>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["reorderLastDoorDash"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof reorderLastDoorDash>>,
+    void
+  > = () => {
+    return reorderLastDoorDash(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReorderLastDoorDashMutationResult = NonNullable<
+  Awaited<ReturnType<typeof reorderLastDoorDash>>
+>;
+
+export type ReorderLastDoorDashMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Reorder the user's last DoorDash draft (creates a new draft + deep link)
+ */
+export const useReorderLastDoorDash = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reorderLastDoorDash>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof reorderLastDoorDash>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getReorderLastDoorDashMutationOptions(options));
+};
+
+/**
+ * @summary Get a single DoorDash draft with deep link
+ */
+export const getGetDoorDashDraftUrl = (draftId: string) => {
+  return `/api/doordash/drafts/${draftId}`;
+};
+
+export const getDoorDashDraft = async (
+  draftId: string,
+  options?: RequestInit,
+): Promise<DoorDashDraftWithLink> => {
+  return customFetch<DoorDashDraftWithLink>(getGetDoorDashDraftUrl(draftId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDoorDashDraftQueryKey = (draftId: string) => {
+  return [`/api/doordash/drafts/${draftId}`] as const;
+};
+
+export const getGetDoorDashDraftQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDoorDashDraft>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  draftId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDoorDashDraft>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDoorDashDraftQueryKey(draftId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDoorDashDraft>>
+  > = ({ signal }) => getDoorDashDraft(draftId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!draftId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDoorDashDraft>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDoorDashDraftQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDoorDashDraft>>
+>;
+export type GetDoorDashDraftQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a single DoorDash draft with deep link
+ */
+
+export function useGetDoorDashDraft<
+  TData = Awaited<ReturnType<typeof getDoorDashDraft>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  draftId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDoorDashDraft>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDoorDashDraftQueryOptions(draftId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

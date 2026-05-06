@@ -12,6 +12,7 @@ import notesRouter from "./notes";
 import remindersRouter from "./reminders";
 import groceryRouter from "./grocery";
 import doordashRouter from "./doordash";
+import voiceRouter from "./voice";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(notesRouter);
 router.use(remindersRouter);
 router.use(groceryRouter);
 router.use(doordashRouter);
+router.use(voiceRouter);
 
 export default router;

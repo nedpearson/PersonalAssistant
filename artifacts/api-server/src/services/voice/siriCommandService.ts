@@ -1,0 +1,91 @@
+import { openai } from "@workspace/integrations-openai-ai-server";
+
+export const SUPPORTED_INTENTS = [
+  "add_grocery_item",
+  "create_task",
+  "create_reminder",
+  "create_calendar_event",
+  "create_family_event",
+  "create_note",
+  "open_app_section",
+  "daily_briefing",
+  "meal_plan_request",
+  "recipe_request",
+  "doordash_restaurant_order",
+  "doordash_grocery_order",
+  "doordash_convenience_order",
+  "doordash_retail_order",
+  "doordash_reorder",
+  "doordash_order_status",
+  "doordash_cart_handoff",
+  "set_alarm",
+  "set_timer",
+  "unknown",
+] as const;
+export type Intent = (typeof SUPPORTED_INTENTS)[number];
+
+export interface ClassifiedCommand {
+  intent: Intent;
+  confidence: number;
+  /** Free-form structured slots the AI extracted */
+  slots: Record<string, unknown>;
+  /** Concise spoken-style reply suggestion */
+  reply?: string;
+}
+
+const SYSTEM_PROMPT = `You are LifeFlow's Siri Master Router. Classify the user's spoken command into ONE intent from this list:
+${SUPPORTED_INTENTS.join(", ")}
+
+Return STRICT JSON: { "intent": "<one>", "confidence": 0..1, "slots": { ... }, "reply": "<short spoken reply>" }
+
+Slot guidance:
+- add_grocery_item: { "name": string, "quantity"?: number, "unit"?: string }
+- create_task: { "title": string, "dueDate"?: ISO8601, "priority"?: 0..4, "category"?: string }
+- create_reminder: { "title": string, "remindAt": ISO8601 }
+- create_calendar_event: { "title": string, "startsAt": ISO8601, "endsAt"?: ISO8601, "location"?: string }
+- create_family_event: same as calendar + { "audience": "family" }
+- create_note: { "title"?: string, "body": string }
+- open_app_section: { "section": "calendar"|"groceries"|"tasks"|"notes"|"meals"|"doordash"|"family"|"ai"|"settings"|"dashboard" }
+- doordash_restaurant_order / _grocery_order / _convenience_order / _retail_order / _cart_handoff:
+    { "merchantName"?: string, "merchantCategory"?: "restaurant"|"grocery"|"convenience"|"retail",
+      "items": [{ "name": string, "quantity"?: number, "modifiers"?: [string], "specialInstructions"?: string }],
+      "deliveryAddress"?: string, "deliveryTime"?: string, "substitutionPolicy"?: string,
+      "budgetCents"?: integer, "notes"?: string }
+- doordash_reorder: {} (no slots needed)
+- doordash_order_status: {}
+- set_alarm / set_timer: { "label"?: string, "at"?: ISO8601, "durationSeconds"?: integer }
+- unknown: {} (use this if nothing else fits)
+
+Today is ${new Date().toISOString()}. Resolve relative times ("tomorrow at 5", "Friday") to absolute ISO8601.
+Reply concisely as Siri would (e.g. "Added carrots to your list.").`;
+
+export async function classifyCommand(text: string): Promise<ClassifiedCommand> {
+  const completion = await openai.chat.completions.create({
+    model: "gpt-5.4",
+    max_completion_tokens: 1024,
+    messages: [
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: text },
+    ],
+    response_format: { type: "json_object" },
+  });
+
+  const raw = completion.choices[0]?.message?.content ?? "{}";
+  let parsed: Partial<ClassifiedCommand>;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = {};
+  }
+
+  const intent = (SUPPORTED_INTENTS as readonly string[]).includes(parsed.intent ?? "")
+    ? (parsed.intent as Intent)
+    : "unknown";
+
+  return {
+    intent,
+    confidence: typeof parsed.confidence === "number" ? parsed.confidence : 0.5,
+    slots: (parsed.slots && typeof parsed.slots === "object" ? parsed.slots : {}) as Record<string, unknown>,
+    reply: parsed.reply,
+  };
+}

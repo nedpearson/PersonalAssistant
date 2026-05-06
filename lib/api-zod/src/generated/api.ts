@@ -1697,3 +1697,121 @@ export const DeleteGroceryTemplateItemParams = zod.object({
 export const DeleteGroceryTemplateItemResponse = zod.object({
   ok: zod.boolean(),
 });
+
+/**
+ * @summary Execute a voice/Siri natural-language command
+ */
+export const executeVoiceCommandBodySourceDefault = `siri`;
+
+export const ExecuteVoiceCommandBody = zod.object({
+  text: zod.string().describe("Raw transcribed text (e.g. from Siri)"),
+  source: zod
+    .enum(["siri", "mobile", "web", "ai", "system"])
+    .default(executeVoiceCommandBodySourceDefault),
+  contextHint: zod
+    .string()
+    .nullish()
+    .describe("Optional hint about active screen \/ module"),
+});
+
+export const ExecuteVoiceCommandResponse = zod.object({
+  captureId: zod.string().uuid(),
+  intent: zod.string(),
+  status: zod.enum([
+    "executed",
+    "draft",
+    "needs_confirmation",
+    "unknown",
+    "error",
+  ]),
+  spokenReply: zod.string(),
+  objectType: zod.string().nullish(),
+  objectId: zod.string().nullish(),
+  deepLink: zod.string().nullish(),
+  data: zod.record(zod.string(), zod.unknown()).nullish(),
+});
+
+/**
+ * @summary List recent voice captures
+ */
+export const listVoiceCapturesQueryLimitDefault = 20;
+
+export const ListVoiceCapturesQueryParams = zod.object({
+  limit: zod.coerce.number().default(listVoiceCapturesQueryLimitDefault),
+});
+
+export const ListVoiceCapturesResponse = zod.object({
+  captures: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      transcript: zod.string(),
+      intent: zod.string().nullish(),
+      capturedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Parse a natural-language DoorDash order without executing
+ */
+export const ParseDoorDashOrderBody = zod.object({
+  text: zod.string(),
+});
+
+export const parseDoorDashOrderResponseItemsItemQuantityDefault = 1;
+
+export const ParseDoorDashOrderResponse = zod.object({
+  merchantName: zod.string().nullish(),
+  merchantCategory: zod
+    .string()
+    .nullish()
+    .describe("restaurant | grocery | convenience | retail | unknown"),
+  items: zod.array(
+    zod.object({
+      name: zod.string(),
+      quantity: zod
+        .number()
+        .default(parseDoorDashOrderResponseItemsItemQuantityDefault),
+      modifiers: zod.array(zod.string()).optional(),
+      specialInstructions: zod.string().nullish(),
+    }),
+  ),
+  deliveryAddress: zod.string().nullish(),
+  deliveryTime: zod.string().nullish(),
+  substitutionPolicy: zod.string().nullish(),
+  budgetCents: zod.number().nullish(),
+  notes: zod.string().nullish(),
+  confidence: zod.number(),
+});
+
+/**
+ * @summary Reorder the user's last DoorDash draft (creates a new draft + deep link)
+ */
+export const ReorderLastDoorDashResponse = zod.object({
+  deepLinkUrl: zod.string(),
+  draftId: zod.string().uuid(),
+});
+
+/**
+ * @summary Get a single DoorDash draft with deep link
+ */
+export const GetDoorDashDraftParams = zod.object({
+  draftId: zod.coerce.string().uuid(),
+});
+
+export const GetDoorDashDraftResponse = zod.object({
+  id: zod.string().uuid(),
+  storeId: zod.string().nullish(),
+  storeName: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  deepLinkUrl: zod.string(),
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      name: zod.string(),
+      quantity: zod.number(),
+      unit: zod.string().nullish(),
+      groceryItemId: zod.string().uuid().nullish(),
+    }),
+  ),
+});

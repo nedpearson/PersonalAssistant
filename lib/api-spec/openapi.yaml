@@ -30,6 +30,8 @@ tags:
     description: Text and voice-transcript notes
   - name: doordash
     description: DoorDash grocery cart handoff and order management
+  - name: voice
+    description: Global voice master — Siri intent classification and command routing
 paths:
   /healthz:
     get:
@@ -1971,6 +1973,122 @@ paths:
               schema:
                 $ref: "#/components/schemas/OkResponse"
 
+  # ─── Voice Master ─────────────────────────────────────────────────────────────
+
+  /voice/command:
+    post:
+      operationId: executeVoiceCommand
+      tags: [voice]
+      summary: Execute a voice/Siri natural-language command
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceCommandRequest"
+      responses:
+        "200":
+          description: Command executed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceCommandResponse"
+
+  /voice/captures:
+    get:
+      operationId: listVoiceCaptures
+      tags: [voice]
+      summary: List recent voice captures
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Recent voice captures
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceCaptureListResponse"
+
+  # ─── DoorDash Voice extensions ────────────────────────────────────────────────
+
+  /doordash/parse-order:
+    post:
+      operationId: parseDoorDashOrder
+      tags: [doordash]
+      summary: Parse a natural-language DoorDash order without executing
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParseDoorDashOrderRequest"
+      responses:
+        "200":
+          description: Parsed order preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParsedDoorDashOrder"
+
+  /doordash/reorder:
+    post:
+      operationId: reorderLastDoorDash
+      tags: [doordash]
+      summary: Reorder the user's last DoorDash draft (creates a new draft + deep link)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: New draft + deep link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashHandoffResponse"
+        "404":
+          description: No previous order found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /doordash/drafts/{draftId}:
+    get:
+      operationId: getDoorDashDraft
+      tags: [doordash]
+      summary: Get a single DoorDash draft with deep link
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: draftId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Draft detail with deep link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashDraftWithLink"
+        "404":
+          description: Draft not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 
 components:
   securitySchemes:
@@ -3533,3 +3651,154 @@ components:
             $ref: "#/components/schemas/GroceryItemDetail"
       required: [added, items]
 
+
+    # ─── Voice Master schemas ─────────────────────────────────────────────────
+    VoiceCommandRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: Raw transcribed text (e.g. from Siri)
+        source:
+          type: string
+          enum: [siri, mobile, web, ai, system]
+          default: siri
+        contextHint:
+          type: string
+          nullable: true
+          description: Optional hint about active screen / module
+      required: [text]
+
+    VoiceCommandResponse:
+      type: object
+      properties:
+        captureId:
+          type: string
+          format: uuid
+        intent:
+          type: string
+        status:
+          type: string
+          enum: [executed, draft, needs_confirmation, unknown, error]
+        spokenReply:
+          type: string
+        objectType:
+          type: string
+          nullable: true
+        objectId:
+          type: string
+          nullable: true
+        deepLink:
+          type: string
+          nullable: true
+        data:
+          type: object
+          additionalProperties: true
+          nullable: true
+      required: [captureId, intent, status, spokenReply]
+
+    VoiceCaptureItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        transcript:
+          type: string
+        intent:
+          type: string
+          nullable: true
+        capturedAt:
+          type: string
+          format: date-time
+      required: [id, transcript, capturedAt]
+
+    VoiceCaptureListResponse:
+      type: object
+      properties:
+        captures:
+          type: array
+          items:
+            $ref: "#/components/schemas/VoiceCaptureItem"
+      required: [captures]
+
+    # ─── DoorDash Voice schemas ───────────────────────────────────────────────
+    ParseDoorDashOrderRequest:
+      type: object
+      properties:
+        text:
+          type: string
+      required: [text]
+
+    ParsedDoorDashOrderItem:
+      type: object
+      properties:
+        name:
+          type: string
+        quantity:
+          type: number
+          default: 1
+        modifiers:
+          type: array
+          items:
+            type: string
+        specialInstructions:
+          type: string
+          nullable: true
+      required: [name, quantity]
+
+    ParsedDoorDashOrder:
+      type: object
+      properties:
+        merchantName:
+          type: string
+          nullable: true
+        merchantCategory:
+          type: string
+          nullable: true
+          description: restaurant | grocery | convenience | retail | unknown
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParsedDoorDashOrderItem"
+        deliveryAddress:
+          type: string
+          nullable: true
+        deliveryTime:
+          type: string
+          nullable: true
+        substitutionPolicy:
+          type: string
+          nullable: true
+        budgetCents:
+          type: integer
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        confidence:
+          type: number
+      required: [items, confidence]
+
+    DoorDashDraftWithLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        storeId:
+          type: string
+          nullable: true
+        storeName:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        deepLinkUrl:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DoorDashDraftItemDetail"
+      required: [id, createdAt, items, deepLinkUrl]

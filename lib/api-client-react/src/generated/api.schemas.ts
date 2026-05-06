@@ -728,6 +728,93 @@ export interface ApplyTemplateResult {
   items: GroceryItemDetail[];
 }
 
+export type VoiceCommandRequestSource =
+  (typeof VoiceCommandRequestSource)[keyof typeof VoiceCommandRequestSource];
+
+export const VoiceCommandRequestSource = {
+  siri: "siri",
+  mobile: "mobile",
+  web: "web",
+  ai: "ai",
+  system: "system",
+} as const;
+
+export interface VoiceCommandRequest {
+  /** Raw transcribed text (e.g. from Siri) */
+  text: string;
+  source?: VoiceCommandRequestSource;
+  /** Optional hint about active screen / module */
+  contextHint?: string | null;
+}
+
+export type VoiceCommandResponseStatus =
+  (typeof VoiceCommandResponseStatus)[keyof typeof VoiceCommandResponseStatus];
+
+export const VoiceCommandResponseStatus = {
+  executed: "executed",
+  draft: "draft",
+  needs_confirmation: "needs_confirmation",
+  unknown: "unknown",
+  error: "error",
+} as const;
+
+export type VoiceCommandResponseData = { [key: string]: unknown } | null;
+
+export interface VoiceCommandResponse {
+  captureId: string;
+  intent: string;
+  status: VoiceCommandResponseStatus;
+  spokenReply: string;
+  objectType?: string | null;
+  objectId?: string | null;
+  deepLink?: string | null;
+  data?: VoiceCommandResponseData;
+}
+
+export interface VoiceCaptureItem {
+  id: string;
+  transcript: string;
+  intent?: string | null;
+  capturedAt: string;
+}
+
+export interface VoiceCaptureListResponse {
+  captures: VoiceCaptureItem[];
+}
+
+export interface ParseDoorDashOrderRequest {
+  text: string;
+}
+
+export interface ParsedDoorDashOrderItem {
+  name: string;
+  quantity: number;
+  modifiers?: string[];
+  specialInstructions?: string | null;
+}
+
+export interface ParsedDoorDashOrder {
+  merchantName?: string | null;
+  /** restaurant | grocery | convenience | retail | unknown */
+  merchantCategory?: string | null;
+  items: ParsedDoorDashOrderItem[];
+  deliveryAddress?: string | null;
+  deliveryTime?: string | null;
+  substitutionPolicy?: string | null;
+  budgetCents?: number | null;
+  notes?: string | null;
+  confidence: number;
+}
+
+export interface DoorDashDraftWithLink {
+  id: string;
+  storeId?: string | null;
+  storeName?: string | null;
+  createdAt: string;
+  deepLinkUrl: string;
+  items: DoorDashDraftItemDetail[];
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;
@@ -794,5 +881,9 @@ export type ListGroceryItemsParams = {
 };
 
 export type ListFrequentGroceryItemsParams = {
+  limit?: number;
+};
+
+export type ListVoiceCapturesParams = {
   limit?: number;
 };

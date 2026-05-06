@@ -235,4 +235,62 @@ router.get("/doordash/drafts", requireAuth, async (req, res) => {
   res.json({ drafts: result });
 });
 
+// ─── Voice/AI extensions ────────────────────────────────────────────────────
+
+import { parseOrder } from "../services/doordash/doordashOrderParserService";
+import { executeDoorDashReorder } from "../services/doordash/doordashVoiceAgent";
+import { getDraftWithItems } from "../services/doordash/doordashCartDraftService";
+import { buildDeepLink } from "../services/doordash/doordashHandoffService";
+
+const parseOrderSchema = z.object({ text: z.string().min(1).max(2000) });
+
+router.post("/doordash/parse-order", requireAuth, async (req, res) => {
+  const parsed = parseOrderSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
+    return;
+  }
+  try {
+    const result = await parseOrder(parsed.data.text);
+    res.json(result);
+  } catch (err) {
+    req.log.error({ err }, "doordash parse-order failed");
+    res.status(500).json({ error: "ParseFailed", message: "Could not parse order." });
+  }
+});
+
+router.post("/doordash/reorder", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
+  const result = await executeDoorDashReorder(userId);
+  if (!result) {
+    res.status(404).json({ error: "NoPreviousOrder", message: "No previous DoorDash order to reorder." });
+    return;
+  }
+  res.json({ deepLinkUrl: result.deepLinkUrl, draftId: result.draftId });
+});
+
+router.get("/doordash/drafts/:draftId", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
+  const draftId = String(req.params.draftId ?? "");
+  const found = await getDraftWithItems(userId, draftId);
+  if (!found) {
+    res.status(404).json({ error: "NotFound", message: "Draft not found." });
+    return;
+  }
+  res.json({
+    id: found.draft.id,
+    storeId: found.draft.storeId,
+    storeName: found.draft.storeName,
+    createdAt: found.draft.createdAt,
+    deepLinkUrl: buildDeepLink(found.draft.storeId, found.draft.storeName),
+    items: found.items.map((i) => ({
+      id: i.id,
+      name: i.name,
+      quantity: i.quantity,
+      unit: i.unit,
+      groceryItemId: i.groceryItemId,
+    })),
+  });
+});
+
 export default router;
