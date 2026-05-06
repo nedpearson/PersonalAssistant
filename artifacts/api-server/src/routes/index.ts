@@ -7,6 +7,9 @@ import usersRouter from "./users";
 import calendarRouter from "./calendar";
 import emailRouter from "./email";
 import openaiRouter from "./openai/index";
+import tasksRouter from "./tasks";
+import notesRouter from "./notes";
+import remindersRouter from "./reminders";
 
 const router: IRouter = Router();
 
@@ -18,5 +21,8 @@ router.use(usersRouter);
 router.use(calendarRouter);
 router.use(emailRouter);
 router.use(openaiRouter);
+router.use(tasksRouter);
+router.use(notesRouter);
+router.use(remindersRouter);
 
 export default router;

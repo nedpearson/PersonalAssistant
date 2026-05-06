@@ -56,7 +56,7 @@ LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Ca
 - Full email/password **authentication** shared across web and mobile (register, login, logout, refresh, `/auth/me`)
 - **Full app shell** — web: `AppLayout` with 12-section sidebar (Dashboard, Calendar, Gmail, Tasks, Notes, Family, Groceries, Meals, DoorDash, Fridge Scanner, AI Inbox, Settings) + Cmd+K command palette; mobile: 5-tab bar (Today, Voice, Calendar, Groceries, More) with 8 hidden screens accessible from More
 - **Reusable UI components** — `EmptyState`, `LoadingState`, `ErrorState`, `StatusBadge`, `ConfirmDialog`, `DetailDrawer` (web); `StatusBadge` (mobile)
-- **Stub section pages** — Tasks, Groceries, DoorDash, Meals, Fridge Scanner, Family, Notes all have rich placeholder UIs with disabled buttons/tooltips and "coming soon" treatment; every element is clickable or clearly disabled
+- **Stub section pages** — Groceries, DoorDash, Meals, Fridge Scanner, Family all have rich placeholder UIs with disabled buttons/tooltips and "coming soon" treatment; every element is clickable or clearly disabled
 - **Device registration** on login (fingerprint stored in metadata, upserts on re-registration)
 - **Audit log** written on every auth event (register, login, login failure, logout)
 - **Sync-ready DB schema** (45 tables + auth_sessions, all with sync envelope) and offline-sync design doc
@@ -64,6 +64,8 @@ LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Ca
 - **Gmail sync** — POST /api/email/sync pulls inbox threads+messages from Gmail into DB (emailThreadsTable + emailMessagesTable); GET /api/email/threads lists by category; GET /api/email/threads/:id/messages reads messages with decoded body; POST /api/email/send sends via Gmail; DELETE /api/email/messages/:id trashes; web has a split-pane inbox (thread list + message reader); mobile Gmail accessible from More tab
 - **AI Chat** — OpenAI via Replit AI Integrations proxy; SSE streaming; context-aware; web at `/ai` (sidebar conversation list + streaming chat); mobile AI Inbox accessible from More tab
 - **Dashboard** — real data from calendar + email APIs; stats cards link to sections; Today's agenda + recent emails; all-sections grid
+- **Tasks & Reminders** — full CRUD: create/edit/delete/complete tasks with priority (0–4), due date, category, description; per-task reminders with dismiss; view filters (Today/Upcoming/Overdue/Completed/All); web: sidebar filters + detail drawer with inline reminder management; mobile: segmented filter tabs + modal sheet for create/edit
+- **Notes** — full CRUD: create/edit/delete notes with title, body, tags, category, pin; convert to task; web: card grid with tag/pin filters + detail drawer; mobile: card list + modal sheet; voice transcript note type supported
 
 ## Gotchas
 
@@ -76,6 +78,10 @@ LifeFlow AI is a personal life-flow assistant that will sync calendar (Google Ca
 - `SystemInfo` only has `status: string` — no `integrations` sub-object in the generated schema.
 - Web stub pages use `useToast` + disabled buttons with `<Tooltip>` for "coming soon" interactions. Mobile stubs use `Alert.alert`.
 - `/account` route redirects to `/settings` (the new consolidated settings page).
+- `CreateReminderRequest` requires `title` and `remindAt` fields (both mandatory in spec); reminder route is at `artifacts/api-server/src/routes/reminders.ts`.
+- `EmptyState.action` must be `ReactNode` (render a `<button>` directly, not `{ label, onClick }`).
+- `ConfirmDialog` uses `onOpenChange` prop (not `onCancel`).
+- `LoadingState` uses `label` prop (not `message`); `ErrorState` uses `message`.
 
 ## Pointers
 

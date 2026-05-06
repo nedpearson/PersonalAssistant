@@ -398,3 +398,508 @@ export const SendOpenaiMessageParams = zod.object({
 export const SendOpenaiMessageBody = zod.object({
   content: zod.string(),
 });
+
+/**
+ * @summary List tasks
+ */
+export const ListTasksQueryParams = zod.object({
+  view: zod
+    .enum(["today", "upcoming", "overdue", "completed", "all"])
+    .optional(),
+  category: zod.coerce.string().optional(),
+  priority: zod.coerce.number().optional(),
+});
+
+export const ListTasksResponse = zod.object({
+  tasks: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      parentTaskId: zod.string().uuid().nullish(),
+      title: zod.string(),
+      description: zod.string().nullish(),
+      notes: zod.string().nullish(),
+      category: zod.string().nullish(),
+      priority: zod.number().describe("0=none 1=low 2=medium 3=high 4=urgent"),
+      dueAt: zod.coerce.date().nullish(),
+      completedAt: zod.coerce.date().nullish(),
+      isCompleted: zod.boolean(),
+      recurringRule: zod.record(zod.string(), zod.unknown()).nullish(),
+      linkedObjectType: zod.string().nullish(),
+      linkedObjectId: zod.string().nullish(),
+      source: zod.string(),
+      status: zod.string(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a task
+ */
+
+export const createTaskBodyPriorityDefault = 0;
+
+export const CreateTaskBody = zod.object({
+  title: zod.string().min(1),
+  description: zod.string().optional(),
+  notes: zod.string().optional(),
+  category: zod.string().optional(),
+  priority: zod.number().default(createTaskBodyPriorityDefault),
+  dueAt: zod.coerce.date().optional(),
+  recurringRule: zod.record(zod.string(), zod.unknown()).optional(),
+  linkedObjectType: zod.string().optional(),
+  linkedObjectId: zod.string().optional(),
+  parentTaskId: zod.string().uuid().optional(),
+});
+
+/**
+ * @summary Get a task by ID
+ */
+export const GetTaskParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetTaskResponse = zod.object({
+  task: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    parentTaskId: zod.string().uuid().nullish(),
+    title: zod.string(),
+    description: zod.string().nullish(),
+    notes: zod.string().nullish(),
+    category: zod.string().nullish(),
+    priority: zod.number().describe("0=none 1=low 2=medium 3=high 4=urgent"),
+    dueAt: zod.coerce.date().nullish(),
+    completedAt: zod.coerce.date().nullish(),
+    isCompleted: zod.boolean(),
+    recurringRule: zod.record(zod.string(), zod.unknown()).nullish(),
+    linkedObjectType: zod.string().nullish(),
+    linkedObjectId: zod.string().nullish(),
+    source: zod.string(),
+    status: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Update a task
+ */
+export const UpdateTaskParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateTaskBody = zod.object({
+  title: zod.string().min(1).optional(),
+  description: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  category: zod.string().nullish(),
+  priority: zod.number().optional(),
+  dueAt: zod.coerce.date().nullish(),
+  isCompleted: zod.boolean().optional(),
+  recurringRule: zod.record(zod.string(), zod.unknown()).nullish(),
+  linkedObjectType: zod.string().nullish(),
+  linkedObjectId: zod.string().nullish(),
+  parentTaskId: zod.string().uuid().nullish(),
+});
+
+export const UpdateTaskResponse = zod.object({
+  task: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    parentTaskId: zod.string().uuid().nullish(),
+    title: zod.string(),
+    description: zod.string().nullish(),
+    notes: zod.string().nullish(),
+    category: zod.string().nullish(),
+    priority: zod.number().describe("0=none 1=low 2=medium 3=high 4=urgent"),
+    dueAt: zod.coerce.date().nullish(),
+    completedAt: zod.coerce.date().nullish(),
+    isCompleted: zod.boolean(),
+    recurringRule: zod.record(zod.string(), zod.unknown()).nullish(),
+    linkedObjectType: zod.string().nullish(),
+    linkedObjectId: zod.string().nullish(),
+    source: zod.string(),
+    status: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Soft-delete a task
+ */
+export const DeleteTaskParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteTaskResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Mark a task as complete
+ */
+export const CompleteTaskParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const CompleteTaskResponse = zod.object({
+  task: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    parentTaskId: zod.string().uuid().nullish(),
+    title: zod.string(),
+    description: zod.string().nullish(),
+    notes: zod.string().nullish(),
+    category: zod.string().nullish(),
+    priority: zod.number().describe("0=none 1=low 2=medium 3=high 4=urgent"),
+    dueAt: zod.coerce.date().nullish(),
+    completedAt: zod.coerce.date().nullish(),
+    isCompleted: zod.boolean(),
+    recurringRule: zod.record(zod.string(), zod.unknown()).nullish(),
+    linkedObjectType: zod.string().nullish(),
+    linkedObjectId: zod.string().nullish(),
+    source: zod.string(),
+    status: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Mark a task as incomplete
+ */
+export const UncompleteTaskParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UncompleteTaskResponse = zod.object({
+  task: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    parentTaskId: zod.string().uuid().nullish(),
+    title: zod.string(),
+    description: zod.string().nullish(),
+    notes: zod.string().nullish(),
+    category: zod.string().nullish(),
+    priority: zod.number().describe("0=none 1=low 2=medium 3=high 4=urgent"),
+    dueAt: zod.coerce.date().nullish(),
+    completedAt: zod.coerce.date().nullish(),
+    isCompleted: zod.boolean(),
+    recurringRule: zod.record(zod.string(), zod.unknown()).nullish(),
+    linkedObjectType: zod.string().nullish(),
+    linkedObjectId: zod.string().nullish(),
+    source: zod.string(),
+    status: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary List reminders
+ */
+export const ListRemindersQueryParams = zod.object({
+  taskId: zod.coerce.string().uuid().optional(),
+  linkedObjectType: zod.coerce.string().optional(),
+  linkedObjectId: zod.coerce.string().optional(),
+  status: zod.coerce.string().optional(),
+});
+
+export const ListRemindersResponse = zod.object({
+  reminders: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      taskId: zod.string().uuid().nullish(),
+      linkedObjectType: zod.string().nullish(),
+      linkedObjectId: zod.string().nullish(),
+      title: zod.string(),
+      message: zod.string().nullish(),
+      remindAt: zod.coerce.date(),
+      repeatRule: zod.string().nullish(),
+      deliveredAt: zod.coerce.date().nullish(),
+      notificationSent: zod.boolean(),
+      status: zod.string(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a reminder
+ */
+
+export const CreateReminderBody = zod.object({
+  taskId: zod.string().uuid().optional(),
+  linkedObjectType: zod.string().optional(),
+  linkedObjectId: zod.string().optional(),
+  title: zod.string().min(1),
+  message: zod.string().optional(),
+  remindAt: zod.coerce.date(),
+  repeatRule: zod.string().optional(),
+});
+
+/**
+ * @summary Get a reminder by ID
+ */
+export const GetReminderParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetReminderResponse = zod.object({
+  reminder: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    taskId: zod.string().uuid().nullish(),
+    linkedObjectType: zod.string().nullish(),
+    linkedObjectId: zod.string().nullish(),
+    title: zod.string(),
+    message: zod.string().nullish(),
+    remindAt: zod.coerce.date(),
+    repeatRule: zod.string().nullish(),
+    deliveredAt: zod.coerce.date().nullish(),
+    notificationSent: zod.boolean(),
+    status: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Update a reminder
+ */
+export const UpdateReminderParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateReminderBody = zod.object({
+  title: zod.string().min(1).optional(),
+  message: zod.string().nullish(),
+  remindAt: zod.coerce.date().optional(),
+  repeatRule: zod.string().nullish(),
+});
+
+export const UpdateReminderResponse = zod.object({
+  reminder: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    taskId: zod.string().uuid().nullish(),
+    linkedObjectType: zod.string().nullish(),
+    linkedObjectId: zod.string().nullish(),
+    title: zod.string(),
+    message: zod.string().nullish(),
+    remindAt: zod.coerce.date(),
+    repeatRule: zod.string().nullish(),
+    deliveredAt: zod.coerce.date().nullish(),
+    notificationSent: zod.boolean(),
+    status: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Delete a reminder
+ */
+export const DeleteReminderParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteReminderResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Dismiss a reminder
+ */
+export const DismissReminderParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DismissReminderResponse = zod.object({
+  reminder: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    taskId: zod.string().uuid().nullish(),
+    linkedObjectType: zod.string().nullish(),
+    linkedObjectId: zod.string().nullish(),
+    title: zod.string(),
+    message: zod.string().nullish(),
+    remindAt: zod.coerce.date(),
+    repeatRule: zod.string().nullish(),
+    deliveredAt: zod.coerce.date().nullish(),
+    notificationSent: zod.boolean(),
+    status: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary List notes
+ */
+export const ListNotesQueryParams = zod.object({
+  category: zod.coerce.string().optional(),
+  type: zod.enum(["text", "voice_transcript"]).optional(),
+  tag: zod.coerce.string().optional(),
+});
+
+export const ListNotesResponse = zod.object({
+  notes: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      title: zod.string().nullish(),
+      body: zod.string(),
+      type: zod.string().describe("text or voice_transcript"),
+      tags: zod.array(zod.string()).nullish(),
+      category: zod.string().nullish(),
+      pinned: zod.string(),
+      linkedObjectType: zod.string().nullish(),
+      linkedObjectId: zod.string().nullish(),
+      convertedToTaskId: zod.string().uuid().nullish(),
+      source: zod.string(),
+      status: zod.string(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a note
+ */
+
+export const CreateNoteBody = zod.object({
+  title: zod.string().optional(),
+  body: zod.string().min(1),
+  type: zod.enum(["text", "voice_transcript"]).optional(),
+  tags: zod.array(zod.string()).optional(),
+  category: zod.string().optional(),
+  pinned: zod.boolean().optional(),
+  linkedObjectType: zod.string().optional(),
+  linkedObjectId: zod.string().optional(),
+});
+
+/**
+ * @summary Create a voice-transcript note (placeholder for voice phase)
+ */
+
+export const CreateVoiceTranscriptNoteBody = zod.object({
+  title: zod.string().optional(),
+  body: zod.string().min(1),
+  tags: zod.array(zod.string()).optional(),
+});
+
+/**
+ * @summary Get a note by ID
+ */
+export const GetNoteParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetNoteResponse = zod.object({
+  note: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    title: zod.string().nullish(),
+    body: zod.string(),
+    type: zod.string().describe("text or voice_transcript"),
+    tags: zod.array(zod.string()).nullish(),
+    category: zod.string().nullish(),
+    pinned: zod.string(),
+    linkedObjectType: zod.string().nullish(),
+    linkedObjectId: zod.string().nullish(),
+    convertedToTaskId: zod.string().uuid().nullish(),
+    source: zod.string(),
+    status: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Update a note
+ */
+export const UpdateNoteParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateNoteBody = zod.object({
+  title: zod.string().nullish(),
+  body: zod.string().min(1).optional(),
+  tags: zod.array(zod.string()).nullish(),
+  category: zod.string().nullish(),
+  pinned: zod.boolean().optional(),
+  linkedObjectType: zod.string().nullish(),
+  linkedObjectId: zod.string().nullish(),
+});
+
+export const UpdateNoteResponse = zod.object({
+  note: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    title: zod.string().nullish(),
+    body: zod.string(),
+    type: zod.string().describe("text or voice_transcript"),
+    tags: zod.array(zod.string()).nullish(),
+    category: zod.string().nullish(),
+    pinned: zod.string(),
+    linkedObjectType: zod.string().nullish(),
+    linkedObjectId: zod.string().nullish(),
+    convertedToTaskId: zod.string().uuid().nullish(),
+    source: zod.string(),
+    status: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Soft-delete a note
+ */
+export const DeleteNoteParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteNoteResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Convert a note into a task
+ */
+export const ConvertNoteToTaskParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+/**
+ * @summary Placeholder — convert note to calendar event (future phase)
+ */
+export const ConvertNoteToEventPlaceholderParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const ConvertNoteToEventPlaceholderResponse = zod.object({
+  ok: zod.boolean(),
+  placeholder: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Placeholder — convert note to grocery item (future phase)
+ */
+export const ConvertNoteToGroceryParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const ConvertNoteToGroceryResponse = zod.object({
+  ok: zod.boolean(),
+  placeholder: zod.boolean(),
+  message: zod.string(),
+});

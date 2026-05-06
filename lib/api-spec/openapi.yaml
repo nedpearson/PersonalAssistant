@@ -22,6 +22,12 @@ tags:
     description: Gmail sync and email management
   - name: openai
     description: OpenAI AI chat, image, and audio operations
+  - name: tasks
+    description: Tasks, to-dos, and recurring items
+  - name: reminders
+    description: Reminders attached to tasks, events, groceries, or meals
+  - name: notes
+    description: Text and voice-transcript notes
 paths:
   /healthz:
     get:
@@ -632,6 +638,532 @@ paths:
           content:
             text/event-stream: {}
 
+  # ─── Tasks ──────────────────────────────────────────────────────────────────
+  /tasks:
+    get:
+      operationId: listTasks
+      tags: [tasks]
+      summary: List tasks
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: view
+          in: query
+          schema:
+            type: string
+            enum: [today, upcoming, overdue, completed, all]
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: priority
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Task list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskListResponse"
+    post:
+      operationId: createTask
+      tags: [tasks]
+      summary: Create a task
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskRequest"
+      responses:
+        "201":
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /tasks/{id}:
+    get:
+      operationId: getTask
+      tags: [tasks]
+      summary: Get a task by ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Task detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateTask
+      tags: [tasks]
+      summary: Update a task
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTaskRequest"
+      responses:
+        "200":
+          description: Updated task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteTask
+      tags: [tasks]
+      summary: Soft-delete a task
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /tasks/{id}/complete:
+    post:
+      operationId: completeTask
+      tags: [tasks]
+      summary: Mark a task as complete
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Completed task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+
+  /tasks/{id}/uncomplete:
+    post:
+      operationId: uncompleteTask
+      tags: [tasks]
+      summary: Mark a task as incomplete
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Uncompleted task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+
+  # ─── Reminders ──────────────────────────────────────────────────────────────
+  /reminders:
+    get:
+      operationId: listReminders
+      tags: [reminders]
+      summary: List reminders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: taskId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: linkedObjectType
+          in: query
+          schema:
+            type: string
+        - name: linkedObjectId
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Reminder list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderListResponse"
+    post:
+      operationId: createReminder
+      tags: [reminders]
+      summary: Create a reminder
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReminderRequest"
+      responses:
+        "201":
+          description: Reminder created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderResponse"
+
+  /reminders/{id}:
+    get:
+      operationId: getReminder
+      tags: [reminders]
+      summary: Get a reminder by ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Reminder detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderResponse"
+    patch:
+      operationId: updateReminder
+      tags: [reminders]
+      summary: Update a reminder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReminderRequest"
+      responses:
+        "200":
+          description: Updated reminder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderResponse"
+    delete:
+      operationId: deleteReminder
+      tags: [reminders]
+      summary: Delete a reminder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /reminders/{id}/dismiss:
+    post:
+      operationId: dismissReminder
+      tags: [reminders]
+      summary: Dismiss a reminder
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Dismissed reminder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderResponse"
+
+  # ─── Notes ──────────────────────────────────────────────────────────────────
+  /notes:
+    get:
+      operationId: listNotes
+      tags: [notes]
+      summary: List notes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [text, voice_transcript]
+        - name: tag
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Note list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteListResponse"
+    post:
+      operationId: createNote
+      tags: [notes]
+      summary: Create a note
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNoteRequest"
+      responses:
+        "201":
+          description: Note created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteResponse"
+
+  /notes/voice-transcript:
+    post:
+      operationId: createVoiceTranscriptNote
+      tags: [notes]
+      summary: Create a voice-transcript note (placeholder for voice phase)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceTranscriptRequest"
+      responses:
+        "201":
+          description: Voice note created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteResponse"
+
+  /notes/{id}:
+    get:
+      operationId: getNote
+      tags: [notes]
+      summary: Get a note by ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Note detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteResponse"
+    patch:
+      operationId: updateNote
+      tags: [notes]
+      summary: Update a note
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNoteRequest"
+      responses:
+        "200":
+          description: Updated note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteResponse"
+    delete:
+      operationId: deleteNote
+      tags: [notes]
+      summary: Soft-delete a note
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /notes/{id}/convert-to-task:
+    post:
+      operationId: convertNoteToTask
+      tags: [notes]
+      summary: Convert a note into a task
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "201":
+          description: Task created from note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConvertNoteToTaskResponse"
+
+  /notes/{id}/convert-to-event-placeholder:
+    post:
+      operationId: convertNoteToEventPlaceholder
+      tags: [notes]
+      summary: Placeholder — convert note to calendar event (future phase)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Placeholder response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaceholderResponse"
+
+  /notes/{id}/convert-to-grocery:
+    post:
+      operationId: convertNoteToGrocery
+      tags: [notes]
+      summary: Placeholder — convert note to grocery item (future phase)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Placeholder response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaceholderResponse"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1108,3 +1640,408 @@ components:
           type: string
           format: date-time
       required: [id, platform, createdAt]
+
+    OkResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required: [ok]
+
+    PlaceholderResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        placeholder:
+          type: boolean
+        message:
+          type: string
+      required: [ok, placeholder, message]
+
+    # ─── Task schemas ──────────────────────────────────────────────────────────
+    TaskItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        parentTaskId:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        priority:
+          type: integer
+          description: "0=none 1=low 2=medium 3=high 4=urgent"
+        dueAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        isCompleted:
+          type: boolean
+        recurringRule:
+          type: object
+          nullable: true
+          additionalProperties: true
+        linkedObjectType:
+          type: string
+          nullable: true
+        linkedObjectId:
+          type: string
+          nullable: true
+        source:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        [id, userId, title, priority, isCompleted, source, status, createdAt, updatedAt]
+
+    TaskListResponse:
+      type: object
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskItem"
+      required: [tasks]
+
+    TaskResponse:
+      type: object
+      properties:
+        task:
+          $ref: "#/components/schemas/TaskItem"
+      required: [task]
+
+    CreateTaskRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        notes:
+          type: string
+        category:
+          type: string
+        priority:
+          type: integer
+          default: 0
+        dueAt:
+          type: string
+          format: date-time
+        recurringRule:
+          type: object
+          additionalProperties: true
+        linkedObjectType:
+          type: string
+        linkedObjectId:
+          type: string
+        parentTaskId:
+          type: string
+          format: uuid
+      required: [title]
+
+    UpdateTaskRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        priority:
+          type: integer
+        dueAt:
+          type: string
+          format: date-time
+          nullable: true
+        isCompleted:
+          type: boolean
+        recurringRule:
+          type: object
+          nullable: true
+          additionalProperties: true
+        linkedObjectType:
+          type: string
+          nullable: true
+        linkedObjectId:
+          type: string
+          nullable: true
+        parentTaskId:
+          type: string
+          format: uuid
+          nullable: true
+
+    # ─── Reminder schemas ──────────────────────────────────────────────────────
+    ReminderItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        taskId:
+          type: string
+          format: uuid
+          nullable: true
+        linkedObjectType:
+          type: string
+          nullable: true
+        linkedObjectId:
+          type: string
+          nullable: true
+        title:
+          type: string
+        message:
+          type: string
+          nullable: true
+        remindAt:
+          type: string
+          format: date-time
+        repeatRule:
+          type: string
+          nullable: true
+        deliveredAt:
+          type: string
+          format: date-time
+          nullable: true
+        notificationSent:
+          type: boolean
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        [id, userId, title, remindAt, notificationSent, status, createdAt, updatedAt]
+
+    ReminderListResponse:
+      type: object
+      properties:
+        reminders:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReminderItem"
+      required: [reminders]
+
+    ReminderResponse:
+      type: object
+      properties:
+        reminder:
+          $ref: "#/components/schemas/ReminderItem"
+      required: [reminder]
+
+    CreateReminderRequest:
+      type: object
+      properties:
+        taskId:
+          type: string
+          format: uuid
+        linkedObjectType:
+          type: string
+        linkedObjectId:
+          type: string
+        title:
+          type: string
+          minLength: 1
+        message:
+          type: string
+        remindAt:
+          type: string
+          format: date-time
+        repeatRule:
+          type: string
+      required: [title, remindAt]
+
+    UpdateReminderRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        message:
+          type: string
+          nullable: true
+        remindAt:
+          type: string
+          format: date-time
+        repeatRule:
+          type: string
+          nullable: true
+
+    # ─── Note schemas ──────────────────────────────────────────────────────────
+    NoteItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          nullable: true
+        body:
+          type: string
+        type:
+          type: string
+          description: "text or voice_transcript"
+        tags:
+          type: array
+          items:
+            type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        pinned:
+          type: string
+        linkedObjectType:
+          type: string
+          nullable: true
+        linkedObjectId:
+          type: string
+          nullable: true
+        convertedToTaskId:
+          type: string
+          format: uuid
+          nullable: true
+        source:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, userId, body, type, pinned, source, status, createdAt, updatedAt]
+
+    NoteListResponse:
+      type: object
+      properties:
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/NoteItem"
+      required: [notes]
+
+    NoteResponse:
+      type: object
+      properties:
+        note:
+          $ref: "#/components/schemas/NoteItem"
+      required: [note]
+
+    CreateNoteRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        body:
+          type: string
+          minLength: 1
+        type:
+          type: string
+          enum: [text, voice_transcript]
+        tags:
+          type: array
+          items:
+            type: string
+        category:
+          type: string
+        pinned:
+          type: boolean
+        linkedObjectType:
+          type: string
+        linkedObjectId:
+          type: string
+      required: [body]
+
+    UpdateNoteRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          nullable: true
+        body:
+          type: string
+          minLength: 1
+        tags:
+          type: array
+          items:
+            type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        pinned:
+          type: boolean
+        linkedObjectType:
+          type: string
+          nullable: true
+        linkedObjectId:
+          type: string
+          nullable: true
+
+    VoiceTranscriptRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        body:
+          type: string
+          minLength: 1
+        tags:
+          type: array
+          items:
+            type: string
+      required: [body]
+
+    ConvertNoteToTaskResponse:
+      type: object
+      properties:
+        task:
+          $ref: "#/components/schemas/TaskItem"
+        note:
+          $ref: "#/components/schemas/NoteItem"
+      required: [task, note]

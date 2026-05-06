@@ -1,4 +1,4 @@
-import { index, pgTable, text, uuid, varchar } from "drizzle-orm/pg-core";
+import { index, jsonb, pgTable, text, uuid, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { softDeleteCol, syncCols } from "./_common";
 import { usersTable } from "./users";
@@ -12,8 +12,13 @@ export const notesTable = pgTable(
       .references(() => usersTable.id, { onDelete: "cascade" }),
     title: text("title"),
     body: text("body").notNull(),
+    type: varchar("type", { length: 32 }).notNull().default("text"),
+    tags: jsonb("tags").$type<string[]>(),
     category: varchar("category", { length: 64 }),
     pinned: varchar("pinned", { length: 8 }).notNull().default("false"),
+    linkedObjectType: varchar("linked_object_type", { length: 50 }),
+    linkedObjectId: varchar("linked_object_id", { length: 255 }),
+    convertedToTaskId: uuid("converted_to_task_id"),
     ...syncCols,
     ...softDeleteCol,
   },
@@ -25,6 +30,9 @@ export const notesTable = pgTable(
     index("notes_deleted_idx").on(t.deletedAt),
     index("notes_status_idx").on(t.status),
     index("notes_source_idx").on(t.source),
+    index("notes_type_idx").on(t.type),
+    index("notes_pinned_idx").on(t.pinned),
+    index("notes_linked_idx").on(t.linkedObjectType, t.linkedObjectId),
   ],
 );
 

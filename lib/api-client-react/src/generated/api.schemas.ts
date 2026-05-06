@@ -231,6 +231,195 @@ export interface DeviceResponse {
   createdAt: string;
 }
 
+export interface OkResponse {
+  ok: boolean;
+}
+
+export interface PlaceholderResponse {
+  ok: boolean;
+  placeholder: boolean;
+  message: string;
+}
+
+export type TaskItemRecurringRule = { [key: string]: unknown } | null;
+
+export interface TaskItem {
+  id: string;
+  userId: string;
+  parentTaskId?: string | null;
+  title: string;
+  description?: string | null;
+  notes?: string | null;
+  category?: string | null;
+  /** 0=none 1=low 2=medium 3=high 4=urgent */
+  priority: number;
+  dueAt?: string | null;
+  completedAt?: string | null;
+  isCompleted: boolean;
+  recurringRule?: TaskItemRecurringRule;
+  linkedObjectType?: string | null;
+  linkedObjectId?: string | null;
+  source: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskListResponse {
+  tasks: TaskItem[];
+}
+
+export interface TaskResponse {
+  task: TaskItem;
+}
+
+export type CreateTaskRequestRecurringRule = { [key: string]: unknown };
+
+export interface CreateTaskRequest {
+  /** @minLength 1 */
+  title: string;
+  description?: string;
+  notes?: string;
+  category?: string;
+  priority?: number;
+  dueAt?: string;
+  recurringRule?: CreateTaskRequestRecurringRule;
+  linkedObjectType?: string;
+  linkedObjectId?: string;
+  parentTaskId?: string;
+}
+
+export type UpdateTaskRequestRecurringRule = { [key: string]: unknown } | null;
+
+export interface UpdateTaskRequest {
+  /** @minLength 1 */
+  title?: string;
+  description?: string | null;
+  notes?: string | null;
+  category?: string | null;
+  priority?: number;
+  dueAt?: string | null;
+  isCompleted?: boolean;
+  recurringRule?: UpdateTaskRequestRecurringRule;
+  linkedObjectType?: string | null;
+  linkedObjectId?: string | null;
+  parentTaskId?: string | null;
+}
+
+export interface ReminderItem {
+  id: string;
+  userId: string;
+  taskId?: string | null;
+  linkedObjectType?: string | null;
+  linkedObjectId?: string | null;
+  title: string;
+  message?: string | null;
+  remindAt: string;
+  repeatRule?: string | null;
+  deliveredAt?: string | null;
+  notificationSent: boolean;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReminderListResponse {
+  reminders: ReminderItem[];
+}
+
+export interface ReminderResponse {
+  reminder: ReminderItem;
+}
+
+export interface CreateReminderRequest {
+  taskId?: string;
+  linkedObjectType?: string;
+  linkedObjectId?: string;
+  /** @minLength 1 */
+  title: string;
+  message?: string;
+  remindAt: string;
+  repeatRule?: string;
+}
+
+export interface UpdateReminderRequest {
+  /** @minLength 1 */
+  title?: string;
+  message?: string | null;
+  remindAt?: string;
+  repeatRule?: string | null;
+}
+
+export interface NoteItem {
+  id: string;
+  userId: string;
+  title?: string | null;
+  body: string;
+  /** text or voice_transcript */
+  type: string;
+  tags?: string[] | null;
+  category?: string | null;
+  pinned: string;
+  linkedObjectType?: string | null;
+  linkedObjectId?: string | null;
+  convertedToTaskId?: string | null;
+  source: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NoteListResponse {
+  notes: NoteItem[];
+}
+
+export interface NoteResponse {
+  note: NoteItem;
+}
+
+export type CreateNoteRequestType =
+  (typeof CreateNoteRequestType)[keyof typeof CreateNoteRequestType];
+
+export const CreateNoteRequestType = {
+  text: "text",
+  voice_transcript: "voice_transcript",
+} as const;
+
+export interface CreateNoteRequest {
+  title?: string;
+  /** @minLength 1 */
+  body: string;
+  type?: CreateNoteRequestType;
+  tags?: string[];
+  category?: string;
+  pinned?: boolean;
+  linkedObjectType?: string;
+  linkedObjectId?: string;
+}
+
+export interface UpdateNoteRequest {
+  title?: string | null;
+  /** @minLength 1 */
+  body?: string;
+  tags?: string[] | null;
+  category?: string | null;
+  pinned?: boolean;
+  linkedObjectType?: string | null;
+  linkedObjectId?: string | null;
+}
+
+export interface VoiceTranscriptRequest {
+  title?: string;
+  /** @minLength 1 */
+  body: string;
+  tags?: string[];
+}
+
+export interface ConvertNoteToTaskResponse {
+  task: TaskItem;
+  note: NoteItem;
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;
@@ -245,3 +434,39 @@ export type ListEmailThreadsParams = {
 export type MarkEmailThreadRead200 = {
   ok: boolean;
 };
+
+export type ListTasksParams = {
+  view?: ListTasksView;
+  category?: string;
+  priority?: number;
+};
+
+export type ListTasksView = (typeof ListTasksView)[keyof typeof ListTasksView];
+
+export const ListTasksView = {
+  today: "today",
+  upcoming: "upcoming",
+  overdue: "overdue",
+  completed: "completed",
+  all: "all",
+} as const;
+
+export type ListRemindersParams = {
+  taskId?: string;
+  linkedObjectType?: string;
+  linkedObjectId?: string;
+  status?: string;
+};
+
+export type ListNotesParams = {
+  category?: string;
+  type?: ListNotesType;
+  tag?: string;
+};
+
+export type ListNotesType = (typeof ListNotesType)[keyof typeof ListNotesType];
+
+export const ListNotesType = {
+  text: "text",
+  voice_transcript: "voice_transcript",
+} as const;
