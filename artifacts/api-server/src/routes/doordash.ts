@@ -17,6 +17,7 @@ import {
   type HandoffMode,
   type SubstitutionPolicy,
 } from "../services/doordash/doordashGroceryAgent";
+import { recordStapleQuantity } from "../services/personalization/pantryStaplesService";
 
 const router: IRouter = Router();
 
@@ -369,12 +370,14 @@ router.post("/doordash/drafts/:draftId/items", requireAuth, async (req, res) => 
   }
 
   const incomingName = parsed.data.name.trim();
+  const incomingQty = parsed.data.quantity ?? 1;
+  const incomingUnit = parsed.data.unit ?? null;
   await db.insert(doordashOrderDraftItemsTable).values({
     userId: userId as UserId,
     draftId,
     name: incomingName,
-    quantity: parsed.data.quantity ?? 1,
-    unit: parsed.data.unit ?? null,
+    quantity: incomingQty,
+    unit: incomingUnit,
     groceryItemId: parsed.data.groceryItemId
       ? (parsed.data.groceryItemId as UserId)
       : undefined,
@@ -389,11 +392,17 @@ router.post("/doordash/drafts/:draftId/items", requireAuth, async (req, res) => 
     const norm = s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     return norm !== incomingNorm;
   });
-  if (filtered.length !== existingSkipped.length) {
+  const matchedSkipped = filtered.length !== existingSkipped.length;
+  if (matchedSkipped) {
     await db
       .update(doordashOrderDraftsTable)
       .set({ skippedStaples: filtered, updatedAt: new Date() })
       .where(eq(doordashOrderDraftsTable.id, draftId));
+    // Remember the qty + unit the user chose so the inline editor can pre-fill
+    // it next time they un-skip this same staple. Fire-and-forget.
+    await recordStapleQuantity(userId, incomingName, incomingQty, incomingUnit, {
+      rowSource: "web",
+    });
   }
 
   const refreshed = await getDraftWithItems(userId, draftId);

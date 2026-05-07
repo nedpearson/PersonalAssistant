@@ -1786,6 +1786,10 @@ export interface PantryStaple {
   /** Original-cased name to render in the UI. */
   label: string;
   occurrences: number;
+  /** Last quantity the user accepted when un-skipping this staple, if any. Used to pre-fill the inline editor so they don't have to retype '2 gallons' every time. */
+  lastQuantity?: number | null;
+  /** Last unit the user accepted when un-skipping this staple, if any. Used to pre-fill the inline editor. */
+  lastUnit?: string | null;
 }
 
 export interface PantryStaplesResponse {

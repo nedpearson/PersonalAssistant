@@ -3025,6 +3025,18 @@ export const ListPantryStaplesResponse = zod.object({
         ),
       label: zod.string().describe("Original-cased name to render in the UI."),
       occurrences: zod.number(),
+      lastQuantity: zod
+        .number()
+        .nullish()
+        .describe(
+          "Last quantity the user accepted when un-skipping this staple, if any. Used to pre-fill the inline editor so they don't have to retype '2 gallons' every time.",
+        ),
+      lastUnit: zod
+        .string()
+        .nullish()
+        .describe(
+          "Last unit the user accepted when un-skipping this staple, if any. Used to pre-fill the inline editor.",
+        ),
     }),
   ),
 });
@@ -3061,6 +3073,18 @@ export const RemovePantryStapleResponse = zod.object({
         ),
       label: zod.string().describe("Original-cased name to render in the UI."),
       occurrences: zod.number(),
+      lastQuantity: zod
+        .number()
+        .nullish()
+        .describe(
+          "Last quantity the user accepted when un-skipping this staple, if any. Used to pre-fill the inline editor so they don't have to retype '2 gallons' every time.",
+        ),
+      lastUnit: zod
+        .string()
+        .nullish()
+        .describe(
+          "Last unit the user accepted when un-skipping this staple, if any. Used to pre-fill the inline editor.",
+        ),
     }),
   ),
 });

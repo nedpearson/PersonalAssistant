@@ -8,6 +8,7 @@ import {
 } from "./learnedPreferenceService";
 
 export const PANTRY_STAPLE_CATEGORY = "pantry_staple";
+export const PANTRY_STAPLE_QTY_CATEGORY = "pantry_staple_qty";
 
 type Source = "web" | "mobile" | "siri" | "ai" | "google" | "doordash" | "system";
 
@@ -29,6 +30,39 @@ export interface PantryStaple {
   name: string;
   label: string;
   occurrences: number;
+  lastQuantity: number | null;
+  lastUnit: string | null;
+}
+
+interface StapleQuantityMemory {
+  quantity: number;
+  unit: string | null;
+}
+
+/**
+ * Fetch all remembered (quantity, unit) values for the user's pantry staples,
+ * keyed by normalized staple name. We persist these in the learned-preferences
+ * store under a dedicated category so they show up on the Memory page and can
+ * be cleared independently from the staple itself.
+ */
+async function listStapleQuantityMemoryMap(
+  userId: string,
+): Promise<Map<string, StapleQuantityMemory>> {
+  const rows = await listLearned(userId, { category: PANTRY_STAPLE_QTY_CATEGORY });
+  const map = new Map<string, StapleQuantityMemory>();
+  for (const r of rows) {
+    if (r.category !== PANTRY_STAPLE_QTY_CATEGORY) continue;
+    const value = r.value.value;
+    if (!value || typeof value !== "object") continue;
+    const v = value as { quantity?: unknown; unit?: unknown };
+    const qty = typeof v.quantity === "number" && Number.isFinite(v.quantity) && v.quantity > 0
+      ? v.quantity
+      : null;
+    if (qty == null) continue;
+    const unit = typeof v.unit === "string" && v.unit.trim().length > 0 ? v.unit : null;
+    map.set(r.key, { quantity: qty, unit });
+  }
+  return map;
 }
 
 /**
@@ -39,7 +73,10 @@ export interface PantryStaple {
  * usually have this" hints in the UI).
  */
 export async function listPantryStaples(userId: string): Promise<PantryStaple[]> {
-  const rows = await listLearned(userId, { category: PANTRY_STAPLE_CATEGORY });
+  const [rows, qtyMap] = await Promise.all([
+    listLearned(userId, { category: PANTRY_STAPLE_CATEGORY }),
+    listStapleQuantityMemoryMap(userId),
+  ]);
   return rows
     .filter((r) => r.category === PANTRY_STAPLE_CATEGORY)
     .map((r) => {
@@ -47,12 +84,65 @@ export async function listPantryStaples(userId: string): Promise<PantryStaple[]>
       const label =
         r.value.label ??
         (typeof value === "string" && value.length > 0 ? value : r.key);
+      const remembered = qtyMap.get(r.key) ?? null;
       return {
         name: r.key,
         label,
         occurrences: r.value.occurrences,
+        lastQuantity: remembered?.quantity ?? null,
+        lastUnit: remembered?.unit ?? null,
       };
     });
+}
+
+/**
+ * Remember the quantity + unit a user accepted when un-skipping a staple, so
+ * the inline editor can pre-fill them next time. Fire-and-forget — never
+ * block or fail the user's "add to draft" request just because learning hit
+ * a snag.
+ */
+export async function recordStapleQuantity(
+  userId: string,
+  name: string,
+  quantity: number,
+  unit: string | null | undefined,
+  opts: { rowSource?: Source } = {},
+): Promise<void> {
+  const norm = normalizeStapleName(name);
+  if (!norm) return;
+  if (!Number.isFinite(quantity) || quantity <= 0) return;
+  const trimmedUnit = typeof unit === "string" ? unit.trim().slice(0, 32) : "";
+  const value = { quantity, unit: trimmedUnit.length > 0 ? trimmedUnit : null };
+  try {
+    await upsertLearned(userId, {
+      category: PANTRY_STAPLE_QTY_CATEGORY,
+      key: norm,
+      value,
+      label: name.trim(),
+      source: "explicit",
+      confidence: 0.9,
+      rowSource: opts.rowSource ?? "system",
+    });
+  } catch {
+    // Learning must never break the user's request.
+  }
+}
+
+/**
+ * Forget any remembered (quantity, unit) for a staple. Called when the user
+ * clears the staple itself so the two pieces of memory stay consistent.
+ */
+export async function forgetStapleQuantity(
+  userId: string,
+  name: string,
+): Promise<void> {
+  const norm = normalizeStapleName(name);
+  if (!norm) return;
+  try {
+    await deleteLearnedByKey(userId, PANTRY_STAPLE_QTY_CATEGORY, norm);
+  } catch {
+    // best-effort cleanup
+  }
 }
 
 /**

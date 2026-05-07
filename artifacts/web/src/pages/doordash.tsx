@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Truck, ExternalLink, ShoppingCart, Store, Clock, Check, Pencil, Sparkles } from "lucide-react";
 import { Link } from "wouter";
-import { useGetDoorDashGroceryItems, useGetDoorDashPreferredStore, useSetDoorDashPreferredStore, useCreateDoorDashHandoff, useListDoorDashDrafts, useAddItemToDoorDashDraft, useRemovePantryStaple } from "@workspace/api-client-react";
+import { useGetDoorDashGroceryItems, useGetDoorDashPreferredStore, useSetDoorDashPreferredStore, useCreateDoorDashHandoff, useListDoorDashDrafts, useAddItemToDoorDashDraft, useRemovePantryStaple, useListPantryStaples } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 
@@ -25,14 +25,32 @@ export default function DoorDashPage() {
   const { data: draftsData, refetch: refetchDrafts } = useListDoorDashDrafts();
   const addItemToDraft = useAddItemToDoorDashDraft();
   const removeStaple = useRemovePantryStaple();
+  const { data: staplesData, refetch: refetchStaples } = useListPantryStaples();
   const [openStaple, setOpenStaple] = useState<{ draftId: string; name: string } | null>(null);
   const [stapleQty, setStapleQty] = useState("1");
   const [stapleUnit, setStapleUnit] = useState("");
 
+  function normalizeStapleName(s: string): string {
+    return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 64);
+  }
+
+  function lookupRemembered(name: string): { qty: string; unit: string } {
+    const norm = normalizeStapleName(name);
+    const match = staplesData?.staples?.find((s) => s.name === norm);
+    return {
+      qty:
+        match?.lastQuantity != null && match.lastQuantity > 0
+          ? String(match.lastQuantity)
+          : "1",
+      unit: match?.lastUnit ?? "",
+    };
+  }
+
   function openStapleEditor(draftId: string, name: string) {
+    const remembered = lookupRemembered(name);
     setOpenStaple({ draftId, name });
-    setStapleQty("1");
-    setStapleUnit("");
+    setStapleQty(remembered.qty);
+    setStapleUnit(remembered.unit);
   }
 
   function closeStapleEditor() {
@@ -57,7 +75,7 @@ export default function DoorDashPage() {
           unit: unitTrimmed === "" ? null : unitTrimmed,
         },
       });
-      await refetchDrafts();
+      await Promise.all([refetchDrafts(), refetchStaples()]);
       closeStapleEditor();
       toast({ title: `Added ${name} to draft` });
     } catch {
@@ -68,7 +86,7 @@ export default function DoorDashPage() {
   async function handleStopTreatingAsStaple(name: string) {
     try {
       await removeStaple.mutateAsync({ name: encodeURIComponent(name) });
-      await refetchDrafts();
+      await Promise.all([refetchDrafts(), refetchStaples()]);
       closeStapleEditor();
       toast({ title: `Won't skip ${name} anymore` });
     } catch {

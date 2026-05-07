@@ -6735,6 +6735,14 @@ components:
         name: { type: string, description: "Normalized name (lowercase, alnum + spaces). Use to match against missing-ingredient names." }
         label: { type: string, description: "Original-cased name to render in the UI." }
         occurrences: { type: integer }
+        lastQuantity:
+          type: number
+          nullable: true
+          description: "Last quantity the user accepted when un-skipping this staple, if any. Used to pre-fill the inline editor so they don't have to retype '2 gallons' every time."
+        lastUnit:
+          type: string
+          nullable: true
+          description: "Last unit the user accepted when un-skipping this staple, if any. Used to pre-fill the inline editor."
       required: [name, label, occurrences]
     PantryStaplesResponse:
       type: object

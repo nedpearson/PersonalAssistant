@@ -37,6 +37,7 @@ import {
   listPantryStaples,
   recordPantryStaples,
   forgetPantryStaple,
+  forgetStapleQuantity,
   clearSkippedStapleFromActiveDrafts,
 } from "../services/personalization/pantryStaplesService";
 
@@ -181,6 +182,7 @@ router.delete("/meals/pantry-staples/:name", requireAuth, async (req: AuthReques
     return;
   }
   await forgetPantryStaple(req.userId, raw);
+  await forgetStapleQuantity(req.userId, raw);
   await clearSkippedStapleFromActiveDrafts(req.userId, raw);
   const staples = await listPantryStaples(req.userId);
   res.json({ staples });

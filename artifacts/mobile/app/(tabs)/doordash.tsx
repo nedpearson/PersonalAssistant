@@ -22,6 +22,7 @@ import {
   useListDoorDashDrafts,
   useAddItemToDoorDashDraft,
   useRemovePantryStaple,
+  useListPantryStaples,
 } from "@workspace/api-client-react";
 
 function timeAgo(dateStr: string): string {
@@ -54,16 +55,40 @@ export default function DoorDashScreen() {
   const { data: draftsData, refetch: refetchDrafts } = useListDoorDashDrafts();
   const addItemToDraft = useAddItemToDoorDashDraft();
   const removeStaple = useRemovePantryStaple();
+  const { data: staplesData, refetch: refetchStaples } = useListPantryStaples();
 
   const [openStaple, setOpenStaple] = useState<{ draftId: string; name: string } | null>(null);
   const [stapleQty, setStapleQty] = useState("1");
   const [stapleUnit, setStapleUnit] = useState("");
 
-  const openStapleEditor = useCallback((draftId: string, name: string) => {
-    setOpenStaple({ draftId, name });
-    setStapleQty("1");
-    setStapleUnit("");
-  }, []);
+  const lookupRemembered = useCallback(
+    (name: string): { qty: string; unit: string } => {
+      const norm = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim()
+        .slice(0, 64);
+      const match = staplesData?.staples?.find((s) => s.name === norm);
+      return {
+        qty:
+          match?.lastQuantity != null && match.lastQuantity > 0
+            ? String(match.lastQuantity)
+            : "1",
+        unit: match?.lastUnit ?? "",
+      };
+    },
+    [staplesData],
+  );
+
+  const openStapleEditor = useCallback(
+    (draftId: string, name: string) => {
+      const remembered = lookupRemembered(name);
+      setOpenStaple({ draftId, name });
+      setStapleQty(remembered.qty);
+      setStapleUnit(remembered.unit);
+    },
+    [lookupRemembered],
+  );
 
   const closeStapleEditor = useCallback(() => {
     setOpenStaple(null);
@@ -100,26 +125,26 @@ export default function DoorDashScreen() {
             unit: unitTrimmed === "" ? null : unitTrimmed,
           },
         });
-        await refetchDrafts();
+        await Promise.all([refetchDrafts(), refetchStaples()]);
         closeStapleEditor();
       } catch {
         Alert.alert("Error", "Couldn't add to draft. Please try again.");
       }
     },
-    [stapleQty, stapleUnit, addItemToDraft, refetchDrafts, closeStapleEditor],
+    [stapleQty, stapleUnit, addItemToDraft, refetchDrafts, refetchStaples, closeStapleEditor],
   );
 
   const handleStopTreatingAsStaple = useCallback(
     async (name: string) => {
       try {
         await removeStaple.mutateAsync({ name: encodeURIComponent(name) });
-        await refetchDrafts();
+        await Promise.all([refetchDrafts(), refetchStaples()]);
         closeStapleEditor();
       } catch {
         Alert.alert("Error", "Couldn't update memory. Please try again.");
       }
     },
-    [removeStaple, refetchDrafts, closeStapleEditor],
+    [removeStaple, refetchDrafts, refetchStaples, closeStapleEditor],
   );
 
   const items = groceryData?.items ?? [];
