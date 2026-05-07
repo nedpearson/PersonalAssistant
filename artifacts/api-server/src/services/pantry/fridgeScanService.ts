@@ -21,8 +21,13 @@ import {
   type FridgeScan,
   type FridgeDetectedItem,
 } from "@workspace/db";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql, isNotNull } from "drizzle-orm";
 import { invalidateMissingCountsCache } from "../meals/missingCountsCache";
+import { ObjectStorageService } from "../../lib/objectStorage";
+import { logger } from "../../lib/logger";
+
+export const FRIDGE_SCAN_OBJECT_SUBDIR = "fridge-scans";
+const ORPHAN_GRACE_MS = 24 * 60 * 60 * 1000;
 
 export const AUTO_ADD_CONFIDENCE_THRESHOLD = 0.7;
 
@@ -225,4 +230,120 @@ export async function getScanWithDetections(
       ),
     );
   return { scan, detectedItems };
+}
+
+/**
+ * Soft-deletes a scan and its detected items, then best-effort removes the
+ * associated photo from object storage. Returns null if the scan was not
+ * found (or already deleted) so callers can 404 cleanly.
+ *
+ * Storage cleanup is best-effort: if the bucket call fails the DB row is
+ * still soft-deleted and the periodic `sweepOrphanedFridgeScanObjects` will
+ * pick the file up later.
+ */
+export async function deleteScan(
+  userId: string,
+  scanId: string,
+): Promise<{ id: string; imageUrl: string } | null> {
+  const now = new Date();
+  const [row] = await db
+    .update(fridgeScansTable)
+    .set({ deletedAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(fridgeScansTable.id, scanId),
+        eq(fridgeScansTable.userId, userId),
+        isNull(fridgeScansTable.deletedAt),
+      ),
+    )
+    .returning({ id: fridgeScansTable.id, imageUrl: fridgeScansTable.imageUrl });
+  if (!row) return null;
+
+  // Cascade soft-delete to detected items so listScans/detail queries stay
+  // consistent (the FK is ON DELETE CASCADE for hard deletes only).
+  await db
+    .update(fridgeDetectedItemsTable)
+    .set({ deletedAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(fridgeDetectedItemsTable.scanId, scanId),
+        eq(fridgeDetectedItemsTable.userId, userId),
+        isNull(fridgeDetectedItemsTable.deletedAt),
+      ),
+    );
+
+  if (row.imageUrl) {
+    try {
+      const storage = new ObjectStorageService();
+      await storage.deleteObjectByPath(row.imageUrl);
+    } catch (err) {
+      logger.warn(
+        { err, scanId, imageUrl: row.imageUrl },
+        "fridge scan object delete failed; orphan sweeper will retry",
+      );
+    }
+  }
+
+  return row;
+}
+
+/**
+ * Periodic sweep that removes `/objects/fridge-scans/*` files that are not
+ * referenced by any non-deleted `fridge_scans.imageUrl`. Catches:
+ *   - storage deletes that failed during `deleteScan`
+ *   - upload-then-crash gaps where the row never got inserted
+ *   - rows that got soft-deleted without successful storage cleanup
+ *
+ * A 24h grace period prevents racing with in-flight uploads (between
+ * `uploadBuffer` and the `recordScan` insert).
+ */
+export async function sweepOrphanedFridgeScanObjects(): Promise<{
+  scanned: number;
+  deleted: number;
+}> {
+  const storage = new ObjectStorageService();
+  let files: Awaited<ReturnType<ObjectStorageService["listPrivateObjectsInSubdir"]>>;
+  try {
+    files = await storage.listPrivateObjectsInSubdir(FRIDGE_SCAN_OBJECT_SUBDIR);
+  } catch (err) {
+    logger.warn({ err }, "fridge scan orphan sweep: list failed");
+    return { scanned: 0, deleted: 0 };
+  }
+  if (files.length === 0) return { scanned: 0, deleted: 0 };
+
+  const rows = await db
+    .select({ imageUrl: fridgeScansTable.imageUrl })
+    .from(fridgeScansTable)
+    .where(
+      and(
+        isNull(fridgeScansTable.deletedAt),
+        isNotNull(fridgeScansTable.imageUrl),
+      ),
+    );
+
+  const referenced = new Set<string>();
+  for (const r of rows) {
+    const id = extractObjectId(r.imageUrl);
+    if (id) referenced.add(id);
+  }
+
+  const cutoff = Date.now() - ORPHAN_GRACE_MS;
+  let deleted = 0;
+  for (const f of files) {
+    if (referenced.has(f.objectId)) continue;
+    if (f.createdAt && f.createdAt.getTime() > cutoff) continue;
+    try {
+      await storage.deletePrivateObjectInSubdir(FRIDGE_SCAN_OBJECT_SUBDIR, f.objectId);
+      deleted += 1;
+    } catch (err) {
+      logger.warn({ err, objectId: f.objectId }, "fridge scan orphan sweep: delete failed");
+    }
+  }
+
+  return { scanned: files.length, deleted };
+}
+
+function extractObjectId(imageUrl: string): string | null {
+  const m = /\/objects\/fridge-scans\/([^/?#]+)/.exec(imageUrl);
+  return m ? (m[1] ?? null) : null;
 }

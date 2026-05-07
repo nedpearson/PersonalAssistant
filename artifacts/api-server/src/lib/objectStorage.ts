@@ -214,6 +214,63 @@ export class ObjectStorageService {
     return normalizedPath;
   }
 
+  /**
+   * Best-effort delete of an object by its normalized `/objects/<subdir>/<id>`
+   * path (or its API-served form `/api/storage/objects/<subdir>/<id>`).
+   * Silently treats missing files as success — callers may invoke this from
+   * cleanup paths where the file may already have been removed.
+   */
+  async deleteObjectByPath(rawPath: string): Promise<{ deleted: boolean }> {
+    const stripped = rawPath.replace(/^\/api\/storage/, "");
+    if (!stripped.startsWith("/objects/")) {
+      return { deleted: false };
+    }
+    try {
+      const file = await this.getObjectEntityFile(stripped);
+      await file.delete({ ignoreNotFound: true });
+      return { deleted: true };
+    } catch (err) {
+      if (err instanceof ObjectNotFoundError) return { deleted: false };
+      throw err;
+    }
+  }
+
+  /**
+   * List object IDs (the trailing path segment) under a given subdir of the
+   * private object dir. Used by the orphan sweeper.
+   */
+  async listPrivateObjectsInSubdir(
+    subdir: string,
+  ): Promise<Array<{ objectId: string; createdAt: Date | null }>> {
+    let entityDir = this.getPrivateObjectDir();
+    if (!entityDir.endsWith("/")) entityDir = `${entityDir}/`;
+    const fullPrefix = `${entityDir}${subdir}/`;
+    const { bucketName, objectName } = parseObjectPath(fullPrefix);
+    const bucket = objectStorageClient.bucket(bucketName);
+    const [files] = await bucket.getFiles({ prefix: objectName });
+    return files
+      .map((f) => {
+        const id = f.name.slice(objectName.length).replace(/^\/+/, "");
+        if (!id || id.includes("/")) return null;
+        const created = f.metadata?.timeCreated
+          ? new Date(f.metadata.timeCreated as string)
+          : null;
+        return { objectId: id, createdAt: created };
+      })
+      .filter((x): x is { objectId: string; createdAt: Date | null } => x !== null);
+  }
+
+  async deletePrivateObjectInSubdir(subdir: string, objectId: string): Promise<void> {
+    let entityDir = this.getPrivateObjectDir();
+    if (!entityDir.endsWith("/")) entityDir = `${entityDir}/`;
+    const fullPath = `${entityDir}${subdir}/${objectId}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    await objectStorageClient
+      .bucket(bucketName)
+      .file(objectName)
+      .delete({ ignoreNotFound: true });
+  }
+
   async canAccessObjectEntity({
     userId,
     objectFile,

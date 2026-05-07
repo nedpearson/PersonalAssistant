@@ -14838,6 +14838,84 @@ export function useGetFridgeScan<
   return { ...query, queryKey: queryOptions.queryKey };
 }
 
+export const getDeleteFridgeScanUrl = (id: string) => {
+  return `/api/pantry/scans/${id}`;
+};
+
+export const deleteFridgeScan = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteFridgeScanUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteFridgeScanMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFridgeScan>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteFridgeScan>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteFridgeScan"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteFridgeScan>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteFridgeScan(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteFridgeScanMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteFridgeScan>>
+>;
+
+export type DeleteFridgeScanMutationError = ErrorType<void>;
+
+export const useDeleteFridgeScan = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFridgeScan>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteFridgeScan>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteFridgeScanMutationOptions(options));
+};
+
 export const getConfirmScanItemUrl = (id: string, itemId: string) => {
   return `/api/pantry/scans/${id}/items/${itemId}/confirm`;
 };

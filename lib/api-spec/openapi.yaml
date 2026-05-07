@@ -3477,6 +3477,20 @@ paths:
           description: Scan with detected items
           content: { application/json: { schema: { $ref: "#/components/schemas/FridgeScanWithDetections" } } }
         "404": { description: Scan not found }
+    delete:
+      operationId: deleteFridgeScan
+      tags: [pantry]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Scan soft-deleted; associated photo removed from storage best-effort
+          content: { application/json: { schema: { $ref: "#/components/schemas/OkResponse" } } }
+        "404": { description: Scan not found }
 
   /pantry/scans/{id}/items/{itemId}/confirm:
     post:

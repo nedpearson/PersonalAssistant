@@ -3872,6 +3872,14 @@ export const GetFridgeScanResponse = zod.object({
   ),
 });
 
+export const DeleteFridgeScanParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteFridgeScanResponse = zod.object({
+  ok: zod.boolean(),
+});
+
 export const ConfirmScanItemParams = zod.object({
   id: zod.coerce.string().uuid(),
   itemId: zod.coerce.string().uuid(),

@@ -6,6 +6,7 @@ import {
   recordScan,
   listScans,
   getScanWithDetections,
+  deleteScan,
 } from "../services/pantry/fridgeScanService";
 import { analyzeFridgeImage } from "../services/pantry/fridgeVisionService";
 import { ObjectStorageService } from "../lib/objectStorage";
@@ -169,6 +170,24 @@ router.get("/pantry/scans/:id", requireAuth, async (req: AuthRequest, res) => {
     return;
   }
   res.json(result);
+});
+
+router.delete("/pantry/scans/:id", requireAuth, async (req: AuthRequest, res) => {
+  const id = parseId(req, res);
+  if (!id) return;
+  const row = await deleteScan(req.userId, id);
+  if (!row) {
+    res.status(404).json({ error: "NotFound", message: "Scan not found." });
+    return;
+  }
+  void recordSyncEventSilent({
+    userId: req.userId,
+    objectType: "fridge_scan",
+    objectId: row.id,
+    operation: "delete",
+    source: "web",
+  });
+  res.json({ ok: true });
 });
 
 const cookableBody = z.object({

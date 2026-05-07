@@ -1,10 +1,12 @@
 import { claimDueNow } from "./notificationSchedulerService";
 import { recordSyncEvent, cleanupOldSyncEvents } from "../sync/syncEventService";
 import { cleanupExpiredPredictions } from "../predictive/predictiveAssistantService";
+import { sweepOrphanedFridgeScanObjects } from "../pantry/fridgeScanService";
 import { logger } from "../../lib/logger";
 
 const TICK_MS = 60_000;
 const CLEANUP_EVERY_TICKS = 10; // every ~10 minutes
+const FRIDGE_SWEEP_EVERY_TICKS = 60 * 24; // ~once per day
 let timer: NodeJS.Timeout | null = null;
 let inFlight = false;
 let tickCount = 0;
@@ -28,6 +30,16 @@ async function tick() {
         })
         .catch((err) => {
           logger.warn({ err }, "sync_events cleanup failed");
+        });
+    }
+    if (tickCount % FRIDGE_SWEEP_EVERY_TICKS === 0) {
+      void sweepOrphanedFridgeScanObjects()
+        .then(({ scanned, deleted }) => {
+          if (deleted > 0)
+            logger.info({ scanned, deleted }, "fridge_scans.orphans.cleaned");
+        })
+        .catch((err) => {
+          logger.warn({ err }, "fridge_scans orphan sweep failed");
         });
     }
     const claimed = await claimDueNow();
@@ -60,6 +72,18 @@ export function startNotificationDeliveryWorker() {
   if (timer) return;
   // Run once shortly after boot, then every TICK_MS.
   setTimeout(() => void tick(), 5_000);
+  // Kick the orphan sweep once on boot so frequent restarts don't starve the
+  // daily cadence (which relies on in-memory tickCount).
+  setTimeout(() => {
+    void sweepOrphanedFridgeScanObjects()
+      .then(({ scanned, deleted }) => {
+        if (deleted > 0)
+          logger.info({ scanned, deleted }, "fridge_scans.orphans.cleaned");
+      })
+      .catch((err) => {
+        logger.warn({ err }, "fridge_scans orphan sweep failed (boot)");
+      });
+  }, 30_000);
   timer = setInterval(() => void tick(), TICK_MS);
   if (typeof timer.unref === "function") timer.unref();
   logger.info({ tickMs: TICK_MS }, "notification delivery worker started");
