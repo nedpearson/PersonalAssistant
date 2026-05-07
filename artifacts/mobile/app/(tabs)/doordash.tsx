@@ -55,40 +55,71 @@ export default function DoorDashScreen() {
   const addItemToDraft = useAddItemToDoorDashDraft();
   const removeStaple = useRemovePantryStaple();
 
+  const [openStaple, setOpenStaple] = useState<{ draftId: string; name: string } | null>(null);
+  const [stapleQty, setStapleQty] = useState("1");
+  const [stapleUnit, setStapleUnit] = useState("");
+
+  const openStapleEditor = useCallback((draftId: string, name: string) => {
+    setOpenStaple({ draftId, name });
+    setStapleQty("1");
+    setStapleUnit("");
+  }, []);
+
+  const closeStapleEditor = useCallback(() => {
+    setOpenStaple(null);
+    setStapleQty("1");
+    setStapleUnit("");
+  }, []);
+
   const onSkippedStaplePress = useCallback(
     (draftId: string, name: string) => {
-      Alert.alert(
-        name,
-        "You usually have this on hand, so we left it out of this draft.",
-        [
-          {
-            text: "Add to this draft",
-            onPress: async () => {
-              try {
-                await addItemToDraft.mutateAsync({ draftId, data: { name } });
-                await refetchDrafts();
-              } catch {
-                Alert.alert("Error", "Couldn't add to draft. Please try again.");
-              }
-            },
-          },
-          {
-            text: "Stop treating as a staple",
-            style: "destructive",
-            onPress: async () => {
-              try {
-                await removeStaple.mutateAsync({ name: encodeURIComponent(name) });
-                await refetchDrafts();
-              } catch {
-                Alert.alert("Error", "Couldn't update memory. Please try again.");
-              }
-            },
-          },
-          { text: "Cancel", style: "cancel" },
-        ],
-      );
+      const isOpen = openStaple?.draftId === draftId && openStaple?.name === name;
+      if (isOpen) {
+        closeStapleEditor();
+      } else {
+        openStapleEditor(draftId, name);
+      }
     },
-    [addItemToDraft, removeStaple, refetchDrafts],
+    [openStaple, openStapleEditor, closeStapleEditor],
+  );
+
+  const handleAddStapleToDraft = useCallback(
+    async (draftId: string, name: string) => {
+      const qtyNum = Number(stapleQty);
+      if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+        Alert.alert("Invalid quantity", "Quantity must be greater than 0.");
+        return;
+      }
+      const unitTrimmed = stapleUnit.trim();
+      try {
+        await addItemToDraft.mutateAsync({
+          draftId,
+          data: {
+            name,
+            quantity: qtyNum,
+            unit: unitTrimmed === "" ? null : unitTrimmed,
+          },
+        });
+        await refetchDrafts();
+        closeStapleEditor();
+      } catch {
+        Alert.alert("Error", "Couldn't add to draft. Please try again.");
+      }
+    },
+    [stapleQty, stapleUnit, addItemToDraft, refetchDrafts, closeStapleEditor],
+  );
+
+  const handleStopTreatingAsStaple = useCallback(
+    async (name: string) => {
+      try {
+        await removeStaple.mutateAsync({ name: encodeURIComponent(name) });
+        await refetchDrafts();
+        closeStapleEditor();
+      } catch {
+        Alert.alert("Error", "Couldn't update memory. Please try again.");
+      }
+    },
+    [removeStaple, refetchDrafts, closeStapleEditor],
   );
 
   const items = groceryData?.items ?? [];
@@ -381,17 +412,90 @@ export default function DoorDashScreen() {
                         </Pressable>
                       </View>
                       <View style={styles.skippedStaplesChips}>
-                        {draft.skippedStaples.map((name) => (
-                          <Pressable
-                            key={name}
-                            onPress={() => onSkippedStaplePress(draft.id, name)}
-                            testID={`skipped-staple-chip-${draft.id}-${name}`}
-                            style={styles.skippedStapleChip}
-                          >
-                            <Text style={styles.skippedStapleChipText}>{name}</Text>
-                          </Pressable>
-                        ))}
+                        {draft.skippedStaples.map((name) => {
+                          const isOpen =
+                            openStaple?.draftId === draft.id && openStaple?.name === name;
+                          return (
+                            <Pressable
+                              key={name}
+                              onPress={() => onSkippedStaplePress(draft.id, name)}
+                              testID={`skipped-staple-chip-${draft.id}-${name}`}
+                              style={[
+                                styles.skippedStapleChip,
+                                isOpen && styles.skippedStapleChipOpen,
+                              ]}
+                            >
+                              <Text style={styles.skippedStapleChipText}>{name}</Text>
+                            </Pressable>
+                          );
+                        })}
                       </View>
+                      {openStaple?.draftId === draft.id && (() => {
+                        const busy = addItemToDraft.isPending || removeStaple.isPending;
+                        return (
+                        <View
+                          style={styles.skippedStapleEditor}
+                          testID={`skipped-staple-menu-${draft.id}-${openStaple.name}`}
+                        >
+                          <Text style={styles.skippedStapleEditorTitle}>
+                            Add {openStaple.name} to draft
+                          </Text>
+                          <View style={styles.skippedStapleEditorRow}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.skippedStapleEditorLabel}>Quantity</Text>
+                              <TextInput
+                                value={stapleQty}
+                                onChangeText={setStapleQty}
+                                keyboardType="decimal-pad"
+                                testID={`skipped-staple-qty-${draft.id}-${openStaple.name}`}
+                                style={styles.skippedStapleInput}
+                              />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.skippedStapleEditorLabel}>Unit</Text>
+                              <TextInput
+                                value={stapleUnit}
+                                onChangeText={setStapleUnit}
+                                placeholder="e.g. gallon"
+                                placeholderTextColor="#a8a29e"
+                                maxLength={32}
+                                testID={`skipped-staple-unit-${draft.id}-${openStaple.name}`}
+                                style={styles.skippedStapleInput}
+                              />
+                            </View>
+                          </View>
+                          <View style={styles.skippedStapleBtnRow}>
+                            <Pressable
+                              disabled={addItemToDraft.isPending || removeStaple.isPending}
+                              onPress={() =>
+                                handleAddStapleToDraft(draft.id, openStaple.name)
+                              }
+                              testID={`skipped-staple-add-${draft.id}-${openStaple.name}`}
+                              style={[styles.skippedStapleAddBtn, busy && { opacity: 0.5 }]}
+                            >
+                              <Text style={styles.skippedStapleAddBtnText}>Add</Text>
+                            </Pressable>
+                            <Pressable
+                              disabled={addItemToDraft.isPending || removeStaple.isPending}
+                              onPress={() => closeStapleEditor()}
+                              testID={`skipped-staple-cancel-${draft.id}-${openStaple.name}`}
+                              style={[styles.skippedStapleCancelBtn, busy && { opacity: 0.5 }]}
+                            >
+                              <Text style={styles.skippedStapleCancelBtnText}>Cancel</Text>
+                            </Pressable>
+                          </View>
+                          <Pressable
+                            disabled={addItemToDraft.isPending || removeStaple.isPending}
+                            onPress={() => handleStopTreatingAsStaple(openStaple.name)}
+                            style={[styles.skippedStapleStopBtn, busy && { opacity: 0.5 }]}
+                          >
+                            <Text style={styles.skippedStapleStopBtnText}>
+                              Stop treating as a staple
+                            </Text>
+                          </Pressable>
+                        </View>
+                        );
+                      })()}
                     </View>
                   )}
                 </View>
@@ -524,10 +628,91 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
+  skippedStapleChipOpen: {
+    borderColor: "#f59e0b",
+    backgroundColor: "#fef3c7",
+  },
   skippedStapleChipText: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
     color: "#92400e",
+  },
+  skippedStapleEditor: {
+    marginTop: 4,
+    backgroundColor: "#fff",
+    borderColor: "#fde68a",
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 8,
+    gap: 8,
+  },
+  skippedStapleEditorTitle: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: "#78350f",
+  },
+  skippedStapleEditorRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  skippedStapleEditorLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_500Medium",
+    color: "#78716c",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  skippedStapleInput: {
+    borderWidth: 1,
+    borderColor: "#e7e5e4",
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: "#1c1917",
+    backgroundColor: "#fff",
+  },
+  skippedStapleBtnRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  skippedStapleAddBtn: {
+    flex: 1,
+    backgroundColor: "#d97706",
+    borderRadius: 6,
+    paddingVertical: 7,
+    alignItems: "center",
+  },
+  skippedStapleAddBtnText: {
+    color: "#fff",
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+  },
+  skippedStapleCancelBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: "#e7e5e4",
+    borderRadius: 6,
+    paddingVertical: 7,
+    alignItems: "center",
+    backgroundColor: "#fff",
+  },
+  skippedStapleCancelBtnText: {
+    color: "#44403c",
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+  },
+  skippedStapleStopBtn: {
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: "#fef3c7",
+  },
+  skippedStapleStopBtnText: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    color: "#78716c",
   },
   skippedStaplesLabel: {
     flex: 1,

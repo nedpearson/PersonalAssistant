@@ -26,12 +26,39 @@ export default function DoorDashPage() {
   const addItemToDraft = useAddItemToDoorDashDraft();
   const removeStaple = useRemovePantryStaple();
   const [openStaple, setOpenStaple] = useState<{ draftId: string; name: string } | null>(null);
+  const [stapleQty, setStapleQty] = useState("1");
+  const [stapleUnit, setStapleUnit] = useState("");
+
+  function openStapleEditor(draftId: string, name: string) {
+    setOpenStaple({ draftId, name });
+    setStapleQty("1");
+    setStapleUnit("");
+  }
+
+  function closeStapleEditor() {
+    setOpenStaple(null);
+    setStapleQty("1");
+    setStapleUnit("");
+  }
 
   async function handleAddStapleToDraft(draftId: string, name: string) {
+    const qtyNum = Number(stapleQty);
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+      toast({ title: "Quantity must be greater than 0", variant: "destructive" });
+      return;
+    }
+    const unitTrimmed = stapleUnit.trim();
     try {
-      await addItemToDraft.mutateAsync({ draftId, data: { name } });
+      await addItemToDraft.mutateAsync({
+        draftId,
+        data: {
+          name,
+          quantity: qtyNum,
+          unit: unitTrimmed === "" ? null : unitTrimmed,
+        },
+      });
       await refetchDrafts();
-      setOpenStaple(null);
+      closeStapleEditor();
       toast({ title: `Added ${name} to draft` });
     } catch {
       toast({ title: "Couldn't add to draft", variant: "destructive" });
@@ -42,7 +69,7 @@ export default function DoorDashPage() {
     try {
       await removeStaple.mutateAsync({ name: encodeURIComponent(name) });
       await refetchDrafts();
-      setOpenStaple(null);
+      closeStapleEditor();
       toast({ title: `Won't skip ${name} anymore` });
     } catch {
       toast({ title: "Couldn't update memory", variant: "destructive" });
@@ -302,7 +329,7 @@ export default function DoorDashPage() {
                             <button
                               type="button"
                               onClick={() =>
-                                setOpenStaple(isOpen ? null : { draftId: draft.id, name })
+                                isOpen ? closeStapleEditor() : openStapleEditor(draft.id, name)
                               }
                               data-testid={`skipped-staple-chip-${draft.id}-${name}`}
                               className={`rounded-full bg-white px-2 py-0.5 text-[11px] text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100 hover:ring-amber-300 transition-colors ${
@@ -315,25 +342,70 @@ export default function DoorDashPage() {
                               <>
                                 <div
                                   className="fixed inset-0 z-10"
-                                  onClick={() => setOpenStaple(null)}
+                                  onClick={() => closeStapleEditor()}
                                 />
                                 <div
-                                  className="absolute left-0 top-full z-20 mt-1 w-56 rounded-md border border-zinc-200 bg-white py-1 shadow-lg"
+                                  className="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-zinc-200 bg-white p-3 shadow-lg"
                                   data-testid={`skipped-staple-menu-${draft.id}-${name}`}
                                 >
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => handleAddStapleToDraft(draft.id, name)}
-                                    className="flex w-full items-center px-3 py-1.5 text-left text-xs text-zinc-800 hover:bg-zinc-50 disabled:opacity-50"
-                                  >
-                                    Add to this draft
-                                  </button>
+                                  <p className="mb-2 text-[11px] font-medium text-zinc-700">
+                                    Add {name} to draft
+                                  </p>
+                                  <div className="mb-2 flex gap-2">
+                                    <div className="flex-1">
+                                      <label className="mb-0.5 block text-[10px] uppercase tracking-wide text-zinc-500">
+                                        Quantity
+                                      </label>
+                                      <input
+                                        type="number"
+                                        min="0.0001"
+                                        step="any"
+                                        value={stapleQty}
+                                        onChange={(e) => setStapleQty(e.target.value)}
+                                        data-testid={`skipped-staple-qty-${draft.id}-${name}`}
+                                        className="w-full rounded-md border border-zinc-200 px-2 py-1 text-xs focus:border-amber-400 focus:outline-none"
+                                      />
+                                    </div>
+                                    <div className="flex-1">
+                                      <label className="mb-0.5 block text-[10px] uppercase tracking-wide text-zinc-500">
+                                        Unit
+                                      </label>
+                                      <input
+                                        type="text"
+                                        placeholder="e.g. gallon"
+                                        maxLength={32}
+                                        value={stapleUnit}
+                                        onChange={(e) => setStapleUnit(e.target.value)}
+                                        data-testid={`skipped-staple-unit-${draft.id}-${name}`}
+                                        className="w-full rounded-md border border-zinc-200 px-2 py-1 text-xs focus:border-amber-400 focus:outline-none"
+                                      />
+                                    </div>
+                                  </div>
+                                  <div className="mb-2 flex gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => handleAddStapleToDraft(draft.id, name)}
+                                      data-testid={`skipped-staple-add-${draft.id}-${name}`}
+                                      className="flex-1 rounded-md bg-amber-600 px-2 py-1 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+                                    >
+                                      Add
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => closeStapleEditor()}
+                                      data-testid={`skipped-staple-cancel-${draft.id}-${name}`}
+                                      className="flex-1 rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
                                   <button
                                     type="button"
                                     disabled={busy}
                                     onClick={() => handleStopTreatingAsStaple(name)}
-                                    className="flex w-full items-center px-3 py-1.5 text-left text-xs text-zinc-800 hover:bg-zinc-50 disabled:opacity-50"
+                                    className="block w-full border-t border-zinc-100 pt-2 text-left text-[11px] text-zinc-500 hover:text-zinc-800 disabled:opacity-50"
                                   >
                                     Stop treating as a staple
                                   </button>
