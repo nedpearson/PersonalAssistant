@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Camera, Upload, Package, Plus, Trash2, Pencil, Check, X, Sparkles } from "lucide-react";
+import { Camera, Upload, Package, Plus, Trash2, Pencil, Check, X, Sparkles, CheckCircle2, AlertCircle, ChevronRight } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useListFridgeScans,
@@ -12,11 +12,17 @@ import {
   useRemovePantryStaple,
   useListLearnedPreferences,
   useCreateLearnedPreference,
+  useGetFridgeScan,
+  useConfirmScanItem,
+  useRejectScanItem,
   getListPantryItemsQueryKey,
   getListPantryStaplesQueryKey,
   getListLearnedPreferencesQueryKey,
+  getListFridgeScansQueryKey,
+  getGetFridgeScanQueryKey,
 } from "@workspace/api-client-react";
-import type { PantryItemDetail, PantryStaple } from "@workspace/api-client-react";
+import type { PantryItemDetail, PantryStaple, FridgeDetectedItem } from "@workspace/api-client-react";
+import { DetailDrawer } from "@/components/DetailDrawer";
 
 const STAPLES_DISMISS_CATEGORY = "ui";
 const STAPLES_DISMISS_KEY = "staples_suggestions_dismissed";
@@ -444,9 +450,210 @@ function StaplesSection() {
   );
 }
 
+function isAutoAdded(d: FridgeDetectedItem): boolean {
+  return !!d.pantryItemId;
+}
+
+function confidenceLabel(c: number | null | undefined): string {
+  if (c === null || c === undefined) return "—";
+  return `${Math.round(c * 100)}%`;
+}
+
+function DetectedItemRow({ scanId, item }: { scanId: string; item: FridgeDetectedItem }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const confirmMutation = useConfirmScanItem();
+  const rejectMutation = useRejectScanItem();
+  const autoAdded = isAutoAdded(item);
+
+  function invalidateAfterChange() {
+    void qc.invalidateQueries({ queryKey: getGetFridgeScanQueryKey(scanId) });
+    void qc.invalidateQueries({ queryKey: getListPantryItemsQueryKey() });
+    void qc.invalidateQueries({ queryKey: getListFridgeScansQueryKey() });
+  }
+
+  async function handleAccept() {
+    try {
+      await confirmMutation.mutateAsync({
+        id: scanId,
+        itemId: item.id,
+        data: {
+          quantity: item.estimatedQuantity ?? 1,
+          unit: item.unit ?? null,
+        },
+      });
+      invalidateAfterChange();
+      toast({ title: `"${item.name}" added to pantry` });
+    } catch {
+      toast({ title: "Couldn't add item", variant: "destructive" });
+    }
+  }
+
+  async function handleReject() {
+    try {
+      await rejectMutation.mutateAsync({ id: scanId, itemId: item.id });
+      invalidateAfterChange();
+      toast({ title: `Dismissed "${item.name}"` });
+    } catch {
+      toast({ title: "Couldn't dismiss item", variant: "destructive" });
+    }
+  }
+
+  const busy = confirmMutation.isPending || rejectMutation.isPending;
+
+  const meta = [
+    item.category,
+    item.estimatedQuantity != null
+      ? `${item.estimatedQuantity}${item.unit ? ` ${item.unit}` : ""}`
+      : item.unit,
+    `Confidence ${confidenceLabel(item.confidence)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <div className="space-y-2 border-t border-zinc-100 px-5 py-3 first:border-t-0">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-zinc-900">{item.name}</p>
+          <p className="mt-0.5 text-xs text-zinc-500">{meta}</p>
+        </div>
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+            autoAdded
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              : "border-amber-200 bg-amber-50 text-amber-700",
+          )}
+        >
+          {autoAdded ? (
+            <CheckCircle2 className="h-3 w-3" />
+          ) : (
+            <AlertCircle className="h-3 w-3" />
+          )}
+          {autoAdded ? "Added to pantry" : "Needs review"}
+        </div>
+      </div>
+      {!autoAdded ? (
+        <div className="flex gap-2">
+          <button
+            onClick={handleAccept}
+            disabled={busy}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-50 transition-colors"
+          >
+            <Plus className="h-3 w-3" />
+            {confirmMutation.isPending ? "Adding…" : "Add to pantry"}
+          </button>
+          <button
+            onClick={handleReject}
+            disabled={busy}
+            className="flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 transition-colors"
+          >
+            <X className="h-3 w-3" />
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ScanDetailDrawer({
+  scanId,
+  open,
+  onClose,
+}: {
+  scanId: string | null;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const detailQuery = useGetFridgeScan(
+    scanId ?? "",
+    {
+      query: {
+        queryKey: getGetFridgeScanQueryKey(scanId ?? ""),
+        enabled: !!scanId && open,
+      },
+    },
+  );
+
+  const data = detailQuery.data;
+  const detected = data?.detectedItems ?? [];
+  const autoAddedCount = detected.filter(isAutoAdded).length;
+  const reviewCount = detected.length - autoAddedCount;
+
+  const subtitle = data?.scan
+    ? `${format(new Date(data.scan.scannedAt), "MMM d, h:mm a")}${
+        data.scan.visionModel ? ` · ${data.scan.visionModel}` : ""
+      }`
+    : undefined;
+
+  return (
+    <DetailDrawer open={open} onClose={onClose} title="Scan details" subtitle={subtitle}>
+      <div className="space-y-4 p-5">
+        {detailQuery.isLoading ? (
+          <LoadingState label="Loading scan…" className="py-8" />
+        ) : detailQuery.isError || !data ? (
+          <ErrorState
+            message="Couldn't load this scan."
+            onRetry={() => void detailQuery.refetch()}
+          />
+        ) : (
+          <>
+            {data.scan.summary ? (
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
+                {data.scan.summary}
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-center">
+                <p className="text-lg font-semibold text-emerald-700">{autoAddedCount}</p>
+                <p className="text-[11px] text-emerald-700">Auto-added</p>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-center">
+                <p className="text-lg font-semibold text-amber-700">{reviewCount}</p>
+                <p className="text-[11px] text-amber-700">Need review</p>
+              </div>
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-center">
+                <p className="text-lg font-semibold text-zinc-800">{detected.length}</p>
+                <p className="text-[11px] text-zinc-500">Detected</p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-zinc-200 bg-white">
+              <div className="border-b border-zinc-100 px-5 py-3">
+                <p className="text-sm font-semibold text-zinc-800">Detected items</p>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  High-confidence detections were added to your pantry automatically. Review the rest and accept the ones you have.
+                </p>
+              </div>
+              {detected.length === 0 ? (
+                <EmptyState
+                  icon={<Camera className="h-5 w-5 text-zinc-400" />}
+                  title="Nothing detected"
+                  description="This scan didn't surface any items."
+                  className="py-8"
+                />
+              ) : (
+                <div>
+                  {detected.map((item) => (
+                    <DetectedItemRow key={item.id} scanId={data.scan.id} item={item} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </DetailDrawer>
+  );
+}
+
 export default function FridgeScannerPage() {
   const [activeTab, setActiveTab] = useState<Location>("fridge");
   const [showAdd, setShowAdd] = useState(false);
+  const [openScanId, setOpenScanId] = useState<string | null>(null);
 
   const { data: pantryData, isLoading: pantryLoading, error: pantryError, refetch: refetchPantry } = useListPantryItems({ location: activeTab });
   const { data: scansData, isLoading: scansLoading } = useListFridgeScans();
@@ -577,22 +784,35 @@ export default function FridgeScannerPage() {
             ) : (
               <div>
                 {scans.slice(0, 5).map((scan) => (
-                  <div key={scan.id} className="flex items-center gap-3 px-5 py-3.5 border-b border-zinc-50 last:border-0">
+                  <button
+                    key={scan.id}
+                    onClick={() => setOpenScanId(scan.id)}
+                    className="flex w-full items-center gap-3 px-5 py-3.5 border-b border-zinc-50 last:border-0 text-left hover:bg-zinc-50 transition-colors"
+                  >
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50">
                       <Camera className="h-4 w-4 text-teal-500" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-zinc-800">Fridge scan</p>
-                      <p className="text-xs text-zinc-500">{scan.summary ?? "No summary"}</p>
+                      <p className="truncate text-sm font-medium text-zinc-800">
+                        {scan.summary || `Fridge scan · ${scan.detectedCount} item${scan.detectedCount === 1 ? "" : "s"}`}
+                      </p>
+                      <p className="text-xs text-zinc-500">
+                        {format(new Date(scan.scannedAt), "MMM d, h:mm a")} · {scan.detectedCount} detected
+                      </p>
                     </div>
-                    <p className="text-xs text-zinc-400">{format(new Date(scan.scannedAt), "MMM d, h:mm a")}</p>
-                  </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400" />
+                  </button>
                 ))}
               </div>
             )}
           </div>
         </div>
       </div>
+      <ScanDetailDrawer
+        scanId={openScanId}
+        open={openScanId !== null}
+        onClose={() => setOpenScanId(null)}
+      />
     </div>
   );
 }
