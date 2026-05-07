@@ -2301,6 +2301,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /doordash/drafts/{draftId}/items:
+    post:
+      operationId: addItemToDoorDashDraft
+      tags: [doordash]
+      summary: "Add an item to an existing DoorDash draft. Used to un-skip a learned pantry staple straight from the draft detail UI; if the item name matches one of the draft's `skippedStaples` (case-insensitive), the matching name is also removed from `skippedStaples`."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: draftId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddDraftItemRequest"
+      responses:
+        "200":
+          description: Updated draft (with the new item appended and any matching skipped staple removed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashDraftDetail"
+        "404":
+          description: Draft not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+        "422":
+          description: Validation error
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
   # ─── DoorDash Phase 11 (Ordering Center) ─────────────────────────────────────
 
   /doordash/addresses:
@@ -5151,6 +5182,26 @@ components:
           items:
             $ref: "#/components/schemas/DoorDashDraftItemDetail"
       required: [id, createdAt, items, skippedStaples]
+
+    AddDraftItemRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 512
+        quantity:
+          type: number
+          minimum: 0.0001
+        unit:
+          type: string
+          maxLength: 32
+          nullable: true
+        groceryItemId:
+          type: string
+          format: uuid
+          nullable: true
+      required: [name]
 
     DoorDashDraftListResponse:
       type: object

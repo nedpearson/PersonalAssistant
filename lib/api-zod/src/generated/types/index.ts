@@ -7,6 +7,7 @@
  */
 
 export * from "./addCalendarAttendeeRequest";
+export * from "./addDraftItemRequest";
 export * from "./addPantryStapleRequest";
 export * from "./addPantryStapleRequestSource";
 export * from "./applyGroceryTemplateRequest";

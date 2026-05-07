@@ -1,3 +1,5 @@
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { db, doordashOrderDraftsTable } from "@workspace/db";
 import {
   listLearned,
   upsertLearned,
@@ -89,4 +91,39 @@ export async function forgetPantryStaple(userId: string, name: string): Promise<
   const norm = normalizeStapleName(name);
   if (!norm) return false;
   return deleteLearnedByKey(userId, PANTRY_STAPLE_CATEGORY, norm);
+}
+
+/**
+ * After a user un-marks a pantry staple, scrub the matching name from any
+ * still-active (non-deleted) DoorDash drafts' `skippedStaples` so the
+ * "you usually have this — skipped" chip disappears immediately for the
+ * user instead of lingering until a future draft is generated.
+ */
+export async function clearSkippedStapleFromActiveDrafts(
+  userId: string,
+  name: string,
+): Promise<void> {
+  const norm = normalizeStapleName(name);
+  if (!norm) return;
+  try {
+    await db
+      .update(doordashOrderDraftsTable)
+      .set({
+        skippedStaples: sql`(
+          select coalesce(jsonb_agg(elem), '[]'::jsonb)
+          from jsonb_array_elements(${doordashOrderDraftsTable.skippedStaples}::jsonb) elem
+          where lower(regexp_replace(trim(elem #>> '{}'), '[^a-z0-9]+', ' ', 'g')) <> ${norm}
+        )`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(doordashOrderDraftsTable.userId, userId),
+          isNull(doordashOrderDraftsTable.deletedAt),
+          sql`${doordashOrderDraftsTable.skippedStaples} is not null`,
+        ),
+      );
+  } catch {
+    // best-effort cleanup — never block the un-mark request
+  }
 }

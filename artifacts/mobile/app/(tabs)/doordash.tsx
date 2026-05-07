@@ -20,6 +20,8 @@ import {
   useSetDoorDashPreferredStore,
   useCreateDoorDashHandoff,
   useListDoorDashDrafts,
+  useAddItemToDoorDashDraft,
+  useRemovePantryStaple,
 } from "@workspace/api-client-react";
 
 function timeAgo(dateStr: string): string {
@@ -50,6 +52,44 @@ export default function DoorDashScreen() {
   const setStore = useSetDoorDashPreferredStore();
   const createHandoff = useCreateDoorDashHandoff();
   const { data: draftsData, refetch: refetchDrafts } = useListDoorDashDrafts();
+  const addItemToDraft = useAddItemToDoorDashDraft();
+  const removeStaple = useRemovePantryStaple();
+
+  const onSkippedStaplePress = useCallback(
+    (draftId: string, name: string) => {
+      Alert.alert(
+        name,
+        "You usually have this on hand, so we left it out of this draft.",
+        [
+          {
+            text: "Add to this draft",
+            onPress: async () => {
+              try {
+                await addItemToDraft.mutateAsync({ draftId, data: { name } });
+                await refetchDrafts();
+              } catch {
+                Alert.alert("Error", "Couldn't add to draft. Please try again.");
+              }
+            },
+          },
+          {
+            text: "Stop treating as a staple",
+            style: "destructive",
+            onPress: async () => {
+              try {
+                await removeStaple.mutateAsync({ name: encodeURIComponent(name) });
+                await refetchDrafts();
+              } catch {
+                Alert.alert("Error", "Couldn't update memory. Please try again.");
+              }
+            },
+          },
+          { text: "Cancel", style: "cancel" },
+        ],
+      );
+    },
+    [addItemToDraft, removeStaple, refetchDrafts],
+  );
 
   const items = groceryData?.items ?? [];
   const drafts = draftsData?.drafts ?? [];
@@ -331,13 +371,27 @@ export default function DoorDashScreen() {
                       style={styles.skippedStaplesBox}
                       testID={`draft-skipped-staples-${draft.id}`}
                     >
-                      <Feather name="star" size={12} color="#b45309" />
-                      <Text style={styles.skippedStaplesLabel}>
-                        You usually have this — skipped: {draft.skippedStaples.join(", ")}
-                      </Text>
-                      <Pressable onPress={() => openMemoryPage()} hitSlop={8}>
-                        <Text style={styles.skippedStaplesLink}>Manage</Text>
-                      </Pressable>
+                      <View style={styles.skippedStaplesHeader}>
+                        <Feather name="star" size={12} color="#b45309" />
+                        <Text style={styles.skippedStaplesLabel}>
+                          You usually have this — skipped:
+                        </Text>
+                        <Pressable onPress={() => openMemoryPage()} hitSlop={8}>
+                          <Text style={styles.skippedStaplesLink}>Manage</Text>
+                        </Pressable>
+                      </View>
+                      <View style={styles.skippedStaplesChips}>
+                        {draft.skippedStaples.map((name) => (
+                          <Pressable
+                            key={name}
+                            onPress={() => onSkippedStaplePress(draft.id, name)}
+                            testID={`skipped-staple-chip-${draft.id}-${name}`}
+                            style={styles.skippedStapleChip}
+                          >
+                            <Text style={styles.skippedStapleChipText}>{name}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
                     </View>
                   )}
                 </View>
@@ -444,16 +498,36 @@ const styles = StyleSheet.create({
   draftTime: { fontSize: 11, fontFamily: "Inter_400Regular" },
   skippedStaplesBox: {
     marginTop: 6,
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 6,
     backgroundColor: "#fffbeb",
     borderColor: "#fde68a",
     borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 6,
+    gap: 6,
+  },
+  skippedStaplesHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  skippedStaplesChips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  skippedStapleChip: {
+    backgroundColor: "#fff",
+    borderColor: "#fde68a",
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  skippedStapleChipText: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    color: "#92400e",
   },
   skippedStaplesLabel: {
     flex: 1,

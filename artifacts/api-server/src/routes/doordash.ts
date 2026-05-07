@@ -342,6 +342,81 @@ router.get("/doordash/drafts/:draftId", requireAuth, async (req, res) => {
   });
 });
 
+const addDraftItemSchema = z.object({
+  name: z.string().min(1).max(512),
+  quantity: z.number().positive().optional(),
+  unit: z.string().max(32).nullable().optional(),
+  groceryItemId: z.string().uuid().nullable().optional(),
+});
+
+router.post("/doordash/drafts/:draftId/items", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
+  const draftId = String(req.params.draftId ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(draftId)) {
+    res.status(422).json({ error: "ValidationError", message: "Invalid draftId (must be UUID)." });
+    return;
+  }
+  const parsed = addDraftItemSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
+    return;
+  }
+
+  const found = await getDraftWithItems(userId, draftId);
+  if (!found) {
+    res.status(404).json({ error: "NotFound", message: "Draft not found." });
+    return;
+  }
+
+  const incomingName = parsed.data.name.trim();
+  await db.insert(doordashOrderDraftItemsTable).values({
+    userId: userId as UserId,
+    draftId,
+    name: incomingName,
+    quantity: parsed.data.quantity ?? 1,
+    unit: parsed.data.unit ?? null,
+    groceryItemId: parsed.data.groceryItemId
+      ? (parsed.data.groceryItemId as UserId)
+      : undefined,
+    source: "web" as const,
+  });
+
+  // If the new item matches one of the draft's skipped staples, drop it from
+  // the list so the UI chip disappears immediately.
+  const existingSkipped = found.draft.skippedStaples ?? [];
+  const incomingNorm = incomingName.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const filtered = existingSkipped.filter((s) => {
+    const norm = s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    return norm !== incomingNorm;
+  });
+  if (filtered.length !== existingSkipped.length) {
+    await db
+      .update(doordashOrderDraftsTable)
+      .set({ skippedStaples: filtered, updatedAt: new Date() })
+      .where(eq(doordashOrderDraftsTable.id, draftId));
+  }
+
+  const refreshed = await getDraftWithItems(userId, draftId);
+  if (!refreshed) {
+    res.status(404).json({ error: "NotFound", message: "Draft not found." });
+    return;
+  }
+  res.json({
+    id: refreshed.draft.id,
+    storeId: refreshed.draft.storeId,
+    storeName: refreshed.draft.storeName,
+    createdAt: refreshed.draft.createdAt,
+    skippedStaples: refreshed.draft.skippedStaples ?? [],
+    items: refreshed.items.map((i) => ({
+      id: i.id,
+      name: i.name,
+      quantity: i.quantity,
+      unit: i.unit,
+      groceryItemId: i.groceryItemId,
+    })),
+  });
+});
+
 // ─── Phase 11: Address book ─────────────────────────────────────────────────
 
 import * as addressService from "../services/doordash/doordashAddressService";

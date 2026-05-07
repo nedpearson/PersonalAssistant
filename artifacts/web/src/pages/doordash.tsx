@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Truck, ExternalLink, ShoppingCart, Store, Clock, Check, Pencil, Sparkles } from "lucide-react";
 import { Link } from "wouter";
-import { useGetDoorDashGroceryItems, useGetDoorDashPreferredStore, useSetDoorDashPreferredStore, useCreateDoorDashHandoff, useListDoorDashDrafts } from "@workspace/api-client-react";
+import { useGetDoorDashGroceryItems, useGetDoorDashPreferredStore, useSetDoorDashPreferredStore, useCreateDoorDashHandoff, useListDoorDashDrafts, useAddItemToDoorDashDraft, useRemovePantryStaple } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 
@@ -23,6 +23,31 @@ export default function DoorDashPage() {
   const setStore = useSetDoorDashPreferredStore();
   const createHandoff = useCreateDoorDashHandoff();
   const { data: draftsData, refetch: refetchDrafts } = useListDoorDashDrafts();
+  const addItemToDraft = useAddItemToDoorDashDraft();
+  const removeStaple = useRemovePantryStaple();
+  const [openStaple, setOpenStaple] = useState<{ draftId: string; name: string } | null>(null);
+
+  async function handleAddStapleToDraft(draftId: string, name: string) {
+    try {
+      await addItemToDraft.mutateAsync({ draftId, data: { name } });
+      await refetchDrafts();
+      setOpenStaple(null);
+      toast({ title: `Added ${name} to draft` });
+    } catch {
+      toast({ title: "Couldn't add to draft", variant: "destructive" });
+    }
+  }
+
+  async function handleStopTreatingAsStaple(name: string) {
+    try {
+      await removeStaple.mutateAsync({ name: encodeURIComponent(name) });
+      await refetchDrafts();
+      setOpenStaple(null);
+      toast({ title: `Won't skip ${name} anymore` });
+    } catch {
+      toast({ title: "Couldn't update memory", variant: "destructive" });
+    }
+  }
 
   const items = groceryData?.items ?? [];
   const preferredStore = storeData;
@@ -268,14 +293,56 @@ export default function DoorDashPage() {
                       <span className="text-[11px] font-medium text-amber-800">
                         You usually have this — skipped:
                       </span>
-                      {draft.skippedStaples.map((name) => (
-                        <span
-                          key={name}
-                          className="rounded-full bg-white px-2 py-0.5 text-[11px] text-amber-800 ring-1 ring-amber-200"
-                        >
-                          {name}
-                        </span>
-                      ))}
+                      {draft.skippedStaples.map((name) => {
+                        const isOpen =
+                          openStaple?.draftId === draft.id && openStaple?.name === name;
+                        const busy = addItemToDraft.isPending || removeStaple.isPending;
+                        return (
+                          <div key={name} className="relative">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenStaple(isOpen ? null : { draftId: draft.id, name })
+                              }
+                              data-testid={`skipped-staple-chip-${draft.id}-${name}`}
+                              className={`rounded-full bg-white px-2 py-0.5 text-[11px] text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100 hover:ring-amber-300 transition-colors ${
+                                isOpen ? "ring-amber-400" : ""
+                              }`}
+                            >
+                              {name}
+                            </button>
+                            {isOpen && (
+                              <>
+                                <div
+                                  className="fixed inset-0 z-10"
+                                  onClick={() => setOpenStaple(null)}
+                                />
+                                <div
+                                  className="absolute left-0 top-full z-20 mt-1 w-56 rounded-md border border-zinc-200 bg-white py-1 shadow-lg"
+                                  data-testid={`skipped-staple-menu-${draft.id}-${name}`}
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => handleAddStapleToDraft(draft.id, name)}
+                                    className="flex w-full items-center px-3 py-1.5 text-left text-xs text-zinc-800 hover:bg-zinc-50 disabled:opacity-50"
+                                  >
+                                    Add to this draft
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => handleStopTreatingAsStaple(name)}
+                                    className="flex w-full items-center px-3 py-1.5 text-left text-xs text-zinc-800 hover:bg-zinc-50 disabled:opacity-50"
+                                  >
+                                    Stop treating as a staple
+                                  </button>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
                       <Link
                         href="/settings/memory"
                         className="ml-auto text-[11px] font-medium text-amber-700 underline hover:text-amber-900"

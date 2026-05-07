@@ -2168,6 +2168,47 @@ export const GetDoorDashDraftResponse = zod.object({
 });
 
 /**
+ * @summary Add an item to an existing DoorDash draft. Used to un-skip a learned pantry staple straight from the draft detail UI; if the item name matches one of the draft's `skippedStaples` (case-insensitive), the matching name is also removed from `skippedStaples`.
+ */
+export const AddItemToDoorDashDraftParams = zod.object({
+  draftId: zod.coerce.string().uuid(),
+});
+
+export const addItemToDoorDashDraftBodyNameMax = 512;
+
+export const addItemToDoorDashDraftBodyQuantityMin = 0.0001;
+
+export const addItemToDoorDashDraftBodyUnitMax = 32;
+
+export const AddItemToDoorDashDraftBody = zod.object({
+  name: zod.string().min(1).max(addItemToDoorDashDraftBodyNameMax),
+  quantity: zod.number().min(addItemToDoorDashDraftBodyQuantityMin).optional(),
+  unit: zod.string().max(addItemToDoorDashDraftBodyUnitMax).nullish(),
+  groceryItemId: zod.string().uuid().nullish(),
+});
+
+export const AddItemToDoorDashDraftResponse = zod.object({
+  id: zod.string().uuid(),
+  storeId: zod.string().nullish(),
+  storeName: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  skippedStaples: zod
+    .array(zod.string())
+    .describe(
+      "Names of learned 'pantry staples' that were silently filtered out when this draft was built from a meal-plan recipe. Empty for non-meal-plan drafts. Surfaces in the draft detail UI as a 'you usually have this — skipped: …' hint that links to the Memory page.",
+    ),
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      name: zod.string(),
+      quantity: zod.number(),
+      unit: zod.string().nullish(),
+      groceryItemId: zod.string().uuid().nullish(),
+    }),
+  ),
+});
+
+/**
  * @summary List saved DoorDash delivery addresses
  */
 export const ListDoorDashAddressesResponse = zod.object({

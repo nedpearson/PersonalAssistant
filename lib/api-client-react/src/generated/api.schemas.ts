@@ -673,6 +673,19 @@ export interface DoorDashDraftDetail {
   items: DoorDashDraftItemDetail[];
 }
 
+export interface AddDraftItemRequest {
+  /**
+   * @minLength 1
+   * @maxLength 512
+   */
+  name: string;
+  /** @minimum 0.0001 */
+  quantity?: number;
+  /** @maxLength 32 */
+  unit?: string | null;
+  groceryItemId?: string | null;
+}
+
 export interface DoorDashDraftListResponse {
   drafts: DoorDashDraftDetail[];
 }

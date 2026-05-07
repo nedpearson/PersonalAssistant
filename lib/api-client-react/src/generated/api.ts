@@ -18,6 +18,7 @@ import type {
 
 import type {
   AddCalendarAttendeeRequest,
+  AddDraftItemRequest,
   AddPantryStapleRequest,
   ApplyGroceryTemplateRequest,
   ApplyTemplateResult,
@@ -66,6 +67,7 @@ import type {
   DoorDashAddressInput,
   DoorDashAddressListResponse,
   DoorDashAddressResponse,
+  DoorDashDraftDetail,
   DoorDashDraftListResponse,
   DoorDashDraftWithLink,
   DoorDashFavoriteInput,
@@ -8535,6 +8537,96 @@ export function useGetDoorDashDraft<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Add an item to an existing DoorDash draft. Used to un-skip a learned pantry staple straight from the draft detail UI; if the item name matches one of the draft's `skippedStaples` (case-insensitive), the matching name is also removed from `skippedStaples`.
+ */
+export const getAddItemToDoorDashDraftUrl = (draftId: string) => {
+  return `/api/doordash/drafts/${draftId}/items`;
+};
+
+export const addItemToDoorDashDraft = async (
+  draftId: string,
+  addDraftItemRequest: AddDraftItemRequest,
+  options?: RequestInit,
+): Promise<DoorDashDraftDetail> => {
+  return customFetch<DoorDashDraftDetail>(
+    getAddItemToDoorDashDraftUrl(draftId),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(addDraftItemRequest),
+    },
+  );
+};
+
+export const getAddItemToDoorDashDraftMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addItemToDoorDashDraft>>,
+    TError,
+    { draftId: string; data: BodyType<AddDraftItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addItemToDoorDashDraft>>,
+  TError,
+  { draftId: string; data: BodyType<AddDraftItemRequest> },
+  TContext
+> => {
+  const mutationKey = ["addItemToDoorDashDraft"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addItemToDoorDashDraft>>,
+    { draftId: string; data: BodyType<AddDraftItemRequest> }
+  > = (props) => {
+    const { draftId, data } = props ?? {};
+
+    return addItemToDoorDashDraft(draftId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddItemToDoorDashDraftMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addItemToDoorDashDraft>>
+>;
+export type AddItemToDoorDashDraftMutationBody = BodyType<AddDraftItemRequest>;
+export type AddItemToDoorDashDraftMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Add an item to an existing DoorDash draft. Used to un-skip a learned pantry staple straight from the draft detail UI; if the item name matches one of the draft's `skippedStaples` (case-insensitive), the matching name is also removed from `skippedStaples`.
+ */
+export const useAddItemToDoorDashDraft = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addItemToDoorDashDraft>>,
+    TError,
+    { draftId: string; data: BodyType<AddDraftItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addItemToDoorDashDraft>>,
+  TError,
+  { draftId: string; data: BodyType<AddDraftItemRequest> },
+  TContext
+> => {
+  return useMutation(getAddItemToDoorDashDraftMutationOptions(options));
+};
 
 /**
  * @summary List saved DoorDash delivery addresses
