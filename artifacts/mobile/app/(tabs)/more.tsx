@@ -30,6 +30,16 @@ const SECTIONS = [
     comingSoon: false,
   },
   {
+    id: "pantry",
+    label: "Pantry",
+    desc: "Items & staples",
+    icon: "package" as FeatherIconName,
+    sfSymbol: "shippingbox",
+    route: "/pantry",
+    color: "#0ea5e9",
+    comingSoon: false,
+  },
+  {
     id: "doordash",
     label: "DoorDash",
     desc: "Food delivery",

@@ -1773,6 +1773,27 @@ export interface PantryStaplesResponse {
   staples: PantryStaple[];
 }
 
+/**
+ * Originating client/channel for the staple row (telemetry only).
+ */
+export type AddPantryStapleRequestSource =
+  (typeof AddPantryStapleRequestSource)[keyof typeof AddPantryStapleRequestSource];
+
+export const AddPantryStapleRequestSource = {
+  web: "web",
+  mobile: "mobile",
+  siri: "siri",
+  ai: "ai",
+  system: "system",
+} as const;
+
+export interface AddPantryStapleRequest {
+  /** Ingredient name to mark as a pantry staple. Server normalizes to lowercase + alnum + single spaces. */
+  name: string;
+  /** Originating client/channel for the staple row (telemetry only). */
+  source?: AddPantryStapleRequestSource;
+}
+
 export type PushMissingToGroceriesResponseStatus =
   (typeof PushMissingToGroceriesResponseStatus)[keyof typeof PushMissingToGroceriesResponseStatus];
 

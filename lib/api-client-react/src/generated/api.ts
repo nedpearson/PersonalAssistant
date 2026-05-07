@@ -18,6 +18,7 @@ import type {
 
 import type {
   AddCalendarAttendeeRequest,
+  AddPantryStapleRequest,
   ApplyGroceryTemplateRequest,
   ApplyTemplateResult,
   AuthResponse,
@@ -11846,6 +11847,164 @@ export function useListPantryStaples<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+export const getAddPantryStapleUrl = () => {
+  return `/api/meals/pantry-staples`;
+};
+
+export const addPantryStaple = async (
+  addPantryStapleRequest: AddPantryStapleRequest,
+  options?: RequestInit,
+): Promise<PantryStaplesResponse> => {
+  return customFetch<PantryStaplesResponse>(getAddPantryStapleUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(addPantryStapleRequest),
+  });
+};
+
+export const getAddPantryStapleMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addPantryStaple>>,
+    TError,
+    { data: BodyType<AddPantryStapleRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addPantryStaple>>,
+  TError,
+  { data: BodyType<AddPantryStapleRequest> },
+  TContext
+> => {
+  const mutationKey = ["addPantryStaple"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addPantryStaple>>,
+    { data: BodyType<AddPantryStapleRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return addPantryStaple(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddPantryStapleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addPantryStaple>>
+>;
+export type AddPantryStapleMutationBody = BodyType<AddPantryStapleRequest>;
+export type AddPantryStapleMutationError = ErrorType<void>;
+
+export const useAddPantryStaple = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addPantryStaple>>,
+    TError,
+    { data: BodyType<AddPantryStapleRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addPantryStaple>>,
+  TError,
+  { data: BodyType<AddPantryStapleRequest> },
+  TContext
+> => {
+  return useMutation(getAddPantryStapleMutationOptions(options));
+};
+
+export const getRemovePantryStapleUrl = (name: string) => {
+  return `/api/meals/pantry-staples/${name}`;
+};
+
+export const removePantryStaple = async (
+  name: string,
+  options?: RequestInit,
+): Promise<PantryStaplesResponse> => {
+  return customFetch<PantryStaplesResponse>(getRemovePantryStapleUrl(name), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getRemovePantryStapleMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removePantryStaple>>,
+    TError,
+    { name: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof removePantryStaple>>,
+  TError,
+  { name: string },
+  TContext
+> => {
+  const mutationKey = ["removePantryStaple"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof removePantryStaple>>,
+    { name: string }
+  > = (props) => {
+    const { name } = props ?? {};
+
+    return removePantryStaple(name, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RemovePantryStapleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof removePantryStaple>>
+>;
+
+export type RemovePantryStapleMutationError = ErrorType<unknown>;
+
+export const useRemovePantryStaple = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removePantryStaple>>,
+    TError,
+    { name: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof removePantryStaple>>,
+  TError,
+  { name: string },
+  TContext
+> => {
+  return useMutation(getRemovePantryStapleMutationOptions(options));
+};
 
 export const getPushMissingToGroceriesUrl = () => {
   return `/api/meals/missing-to-groceries`;

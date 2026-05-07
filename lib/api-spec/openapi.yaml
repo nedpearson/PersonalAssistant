@@ -2918,6 +2918,34 @@ paths:
         "200":
           description: Learned pantry staples (ingredients the user usually has on hand)
           content: { application/json: { schema: { $ref: "#/components/schemas/PantryStaplesResponse" } } }
+    post:
+      operationId: addPantryStaple
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AddPantryStapleRequest" } } }
+      responses:
+        "201":
+          description: Staple recorded (or already present)
+          content: { application/json: { schema: { $ref: "#/components/schemas/PantryStaplesResponse" } } }
+        "422": { description: Invalid name }
+
+  /meals/pantry-staples/{name}:
+    delete:
+      operationId: removePantryStaple
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+          description: "Staple name (server normalizes: lowercase, alnum + single spaces)."
+      responses:
+        "200":
+          description: Staple removed (or not found)
+          content: { application/json: { schema: { $ref: "#/components/schemas/PantryStaplesResponse" } } }
 
   /meals/missing-to-groceries:
     post:
@@ -6637,6 +6665,17 @@ components:
           type: array
           items: { $ref: "#/components/schemas/PantryStaple" }
       required: [staples]
+    AddPantryStapleRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: "Ingredient name to mark as a pantry staple. Server normalizes to lowercase + alnum + single spaces."
+        source:
+          type: string
+          enum: [web, mobile, siri, ai, system]
+          description: "Originating client/channel for the staple row (telemetry only)."
+      required: [name]
     PushMissingToGroceriesResponse:
       type: object
       properties:

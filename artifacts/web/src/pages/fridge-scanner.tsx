@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Camera, Upload, Package, Plus, Trash2, Pencil, Check, X } from "lucide-react";
+import { Camera, Upload, Package, Plus, Trash2, Pencil, Check, X, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useListFridgeScans,
@@ -7,9 +7,13 @@ import {
   useCreatePantryItem,
   useUpdatePantryItem,
   useDeletePantryItem,
+  useListPantryStaples,
+  useAddPantryStaple,
+  useRemovePantryStaple,
   getListPantryItemsQueryKey,
+  getListPantryStaplesQueryKey,
 } from "@workspace/api-client-react";
-import type { PantryItemDetail } from "@workspace/api-client-react";
+import type { PantryItemDetail, PantryStaple } from "@workspace/api-client-react";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
 import { ErrorState } from "@/components/ErrorState";
@@ -212,6 +216,122 @@ function PantryItemRow({ item }: { item: PantryItemDetail }) {
   );
 }
 
+function StaplesSection() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { data, isLoading, error, refetch } = useListPantryStaples();
+  const { mutateAsync: addStaple, isPending: adding } = useAddPantryStaple();
+  const { mutateAsync: removeStaple } = useRemovePantryStaple();
+  const [name, setName] = useState("");
+  const [pendingRemove, setPendingRemove] = useState<PantryStaple | null>(null);
+
+  const staples = data?.staples ?? [];
+
+  async function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    try {
+      await addStaple({ data: { name: trimmed } });
+      await qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
+      setName("");
+      toast({ title: `"${trimmed}" marked as a staple` });
+    } catch {
+      toast({ title: "Failed to add staple", variant: "destructive" });
+    }
+  }
+
+  async function handleRemove(staple: PantryStaple) {
+    try {
+      await removeStaple({ name: staple.name });
+      await qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
+      toast({ title: `"${staple.label}" is no longer a staple` });
+    } catch {
+      toast({ title: "Failed to remove staple", variant: "destructive" });
+    } finally {
+      setPendingRemove(null);
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-zinc-200 bg-white">
+      <div className="border-b border-zinc-100 px-5 py-3">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-amber-500" />
+          <p className="text-sm font-semibold text-zinc-800">Pantry staples</p>
+        </div>
+        <p className="mt-0.5 text-xs text-zinc-400">
+          Items you usually have on hand. Meal previews skip these by default — add salt, oil, pepper, sugar, etc.
+        </p>
+      </div>
+      <form onSubmit={handleAdd} className="flex items-center gap-2 border-b border-zinc-100 px-5 py-3">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Add a staple (e.g. olive oil)"
+          className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
+        />
+        <button
+          type="submit"
+          disabled={adding || !name.trim()}
+          className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-2 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-50 transition-colors"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          {adding ? "Adding…" : "Add staple"}
+        </button>
+      </form>
+      {isLoading ? (
+        <LoadingState label="Loading staples…" className="py-6" />
+      ) : error ? (
+        <ErrorState message="Failed to load staples." onRetry={() => void refetch()} />
+      ) : staples.length === 0 ? (
+        <EmptyState
+          icon={<Sparkles className="h-5 w-5 text-zinc-400" />}
+          title="No staples yet"
+          description="Add ingredients you always have so meal previews don't bother asking about them."
+          className="py-8"
+        />
+      ) : (
+        <ul className="divide-y divide-zinc-50">
+          {staples.map((s) => (
+            <li key={s.name} className="flex items-center gap-3 px-5 py-2.5">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                <Sparkles className="h-3.5 w-3.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-zinc-900">{s.label}</p>
+                {s.occurrences > 1 ? (
+                  <p className="text-[11px] text-zinc-400">Skipped {s.occurrences}×</p>
+                ) : null}
+              </div>
+              <button
+                onClick={() => setPendingRemove(s)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-500 transition-colors"
+                aria-label={`Remove ${s.label} from staples`}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ConfirmDialog
+        open={!!pendingRemove}
+        onOpenChange={(open) => !open && setPendingRemove(null)}
+        title="Remove staple?"
+        description={
+          pendingRemove
+            ? `Meal previews will start asking about "${pendingRemove.label}" again.`
+            : ""
+        }
+        confirmLabel="Remove"
+        onConfirm={() => pendingRemove && handleRemove(pendingRemove)}
+        destructive
+      />
+    </div>
+  );
+}
+
 export default function FridgeScannerPage() {
   const [activeTab, setActiveTab] = useState<Location>("fridge");
   const [showAdd, setShowAdd] = useState(false);
@@ -263,6 +383,9 @@ export default function FridgeScannerPage() {
       <div className="flex-1 overflow-auto px-6 py-5">
         <div className="mx-auto max-w-2xl space-y-5">
           {showAdd && <AddItemForm onClose={() => setShowAdd(false)} />}
+
+          {/* Staples */}
+          <StaplesSection />
 
           {/* Items list */}
           <div className="rounded-xl border border-zinc-200 bg-white">

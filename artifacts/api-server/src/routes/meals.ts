@@ -33,7 +33,11 @@ import {
   createMealPreference,
   deleteMealPreference,
 } from "../services/meals/mealPreferencesService";
-import { listPantryStaples } from "../services/personalization/pantryStaplesService";
+import {
+  listPantryStaples,
+  recordPantryStaples,
+  forgetPantryStaple,
+} from "../services/personalization/pantryStaplesService";
 
 const router: IRouter = Router();
 
@@ -146,6 +150,36 @@ const pushBody = z.object({
 });
 
 router.get("/meals/pantry-staples", requireAuth, async (req: AuthRequest, res) => {
+  const staples = await listPantryStaples(req.userId);
+  res.json({ staples });
+});
+
+const addStapleBody = z.object({
+  name: z.string().min(1).max(64),
+  source: z.enum(["web", "mobile", "siri", "ai", "system"]).optional(),
+});
+
+router.post("/meals/pantry-staples", requireAuth, async (req: AuthRequest, res) => {
+  const parsed = addStapleBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: parsed.error.message });
+    return;
+  }
+  await recordPantryStaples(req.userId, [parsed.data.name], {
+    source: "explicit",
+    rowSource: parsed.data.source ?? "web",
+  });
+  const staples = await listPantryStaples(req.userId);
+  res.status(201).json({ staples });
+});
+
+router.delete("/meals/pantry-staples/:name", requireAuth, async (req: AuthRequest, res) => {
+  const raw = typeof req.params.name === "string" ? req.params.name : "";
+  if (!raw) {
+    res.status(422).json({ error: "ValidationError", message: "Missing name." });
+    return;
+  }
+  await forgetPantryStaple(req.userId, raw);
   const staples = await listPantryStaples(req.userId);
   res.json({ staples });
 });

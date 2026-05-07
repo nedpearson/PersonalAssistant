@@ -2973,6 +2973,42 @@ export const ListPantryStaplesResponse = zod.object({
   ),
 });
 
+export const AddPantryStapleBody = zod.object({
+  name: zod
+    .string()
+    .describe(
+      "Ingredient name to mark as a pantry staple. Server normalizes to lowercase + alnum + single spaces.",
+    ),
+  source: zod
+    .enum(["web", "mobile", "siri", "ai", "system"])
+    .optional()
+    .describe(
+      "Originating client\/channel for the staple row (telemetry only).",
+    ),
+});
+
+export const RemovePantryStapleParams = zod.object({
+  name: zod.coerce
+    .string()
+    .describe(
+      "Staple name (server normalizes: lowercase, alnum + single spaces).",
+    ),
+});
+
+export const RemovePantryStapleResponse = zod.object({
+  staples: zod.array(
+    zod.object({
+      name: zod
+        .string()
+        .describe(
+          "Normalized name (lowercase, alnum + spaces). Use to match against missing-ingredient names.",
+        ),
+      label: zod.string().describe("Original-cased name to render in the UI."),
+      occurrences: zod.number(),
+    }),
+  ),
+});
+
 export const PushMissingToGroceriesBody = zod.object({
   recipeId: zod.string().uuid(),
   deliveryAddress: zod.string().nullish(),
