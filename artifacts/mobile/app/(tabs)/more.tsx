@@ -1,4 +1,4 @@
-import { View, Text, Pressable, ScrollView, StyleSheet } from "react-native";
+import { View, Text, Pressable, ScrollView, StyleSheet, Linking, Alert } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import { Platform } from "react-native";
@@ -52,10 +52,12 @@ const SECTIONS = [
   {
     id: "doordash",
     label: "DoorDash",
-    desc: "Food delivery",
+    desc: "Open DoorDash app",
     icon: "truck" as FeatherIconName,
     sfSymbol: "car.2",
     route: "/(tabs)/doordash",
+    externalUrl: "https://www.doordash.com/",
+    externalAppScheme: "doordash://",
     color: "#ef4444",
     comingSoon: false,
   },
@@ -190,7 +192,36 @@ export default function MoreScreen() {
         {SECTIONS.filter((s) => s.id !== "account").map((section) => (
           <Pressable
             key={section.id}
-            onPress={() => router.navigate(section.route as Parameters<typeof router.navigate>[0])}
+            onPress={async () => {
+              const externalAppScheme = (section as { externalAppScheme?: string }).externalAppScheme;
+              const externalUrl = (section as { externalUrl?: string }).externalUrl;
+              if (externalUrl) {
+                if (Platform.OS === "web") {
+                  if (typeof window !== "undefined") {
+                    window.open(externalUrl, "_blank", "noopener,noreferrer");
+                  }
+                  return;
+                }
+                if (externalAppScheme) {
+                  try {
+                    const supported = await Linking.canOpenURL(externalAppScheme);
+                    if (supported) {
+                      await Linking.openURL(externalAppScheme);
+                      return;
+                    }
+                  } catch {
+                    /* fall through to web URL */
+                  }
+                }
+                try {
+                  await Linking.openURL(externalUrl);
+                } catch {
+                  Alert.alert("Couldn't open DoorDash", "Please install the DoorDash app or try again.");
+                }
+                return;
+              }
+              router.navigate(section.route as Parameters<typeof router.navigate>[0]);
+            }}
             style={[styles.gridItem, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
             <View style={[styles.iconBox, { backgroundColor: section.color + "18" }]}>
