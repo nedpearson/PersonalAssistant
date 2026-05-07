@@ -19,9 +19,23 @@ import * as reminders from "../reminderService";
 import * as notes from "../noteService";
 import * as alarms from "../alarmService";
 import * as timers from "../timerService";
-import { executeDoorDashVoiceOrder, executeDoorDashReorder } from "../doordash/doordashVoiceAgent";
+import { executeDoorDashReorder } from "../doordash/doordashVoiceAgent";
 import { getLatestDraft } from "../doordash/doordashCartDraftService";
 import { buildDeepLink } from "../doordash/doordashHandoffService";
+import {
+  createRestaurantOrderDraft,
+  createOrderFromTemplate,
+} from "../doordash/doordashRestaurantOrderService";
+import {
+  createAddress as createDoorDashAddress,
+} from "../doordash/doordashAddressService";
+import {
+  createFavorite as createDoorDashFavorite,
+} from "../doordash/doordashFavoriteMerchantService";
+import {
+  createTemplateFromLatestDraft as createReorderTemplateFromLatestDraft,
+} from "../doordash/doordashReorderTemplateService";
+import type { DoorDashVertical } from "../doordash/doordashOrderParserService";
 import { buildWazeLink, findNextEventWithLocation } from "./wazeService";
 import {
   createEventFromSlots,
@@ -340,31 +354,98 @@ export async function executeIntent(
       case "doordash_grocery_order":
       case "doordash_convenience_order":
       case "doordash_retail_order":
+      case "doordash_pharmacy_order":
+      case "doordash_household_order":
       case "doordash_cart_handoff": {
-        const result = await executeDoorDashVoiceOrder(userId, rawText, {
-          merchantName: asString(slots.merchantName) ?? null,
-          merchantCategory: (asString(slots.merchantCategory) as "restaurant") ?? null,
-          items: Array.isArray(slots.items) ? (slots.items as never) : [],
+        const verticalMap: Record<string, DoorDashVertical> = {
+          doordash_restaurant_order: "restaurant",
+          doordash_grocery_order: "grocery",
+          doordash_convenience_order: "convenience",
+          doordash_retail_order: "retail",
+          doordash_pharmacy_order: "pharmacy",
+          doordash_household_order: "household",
+          doordash_cart_handoff: "restaurant",
+        };
+        const slotItems = Array.isArray(slots.items)
+          ? (slots.items as Array<{
+              name?: string;
+              quantity?: number;
+              modifiers?: Array<string | { name: string; quantity?: number }>;
+              specialInstructions?: string;
+            }>).filter((it) => typeof it?.name === "string" && it.name.length > 0)
+          : [];
+        const result = await createRestaurantOrderDraft({
+          userId,
+          text: rawText,
+          source: "siri",
+          vertical: verticalMap[intent],
           deliveryAddress: asString(slots.deliveryAddress) ?? null,
-          deliveryTime: asString(slots.deliveryTime) ?? null,
-          substitutionPolicy: asString(slots.substitutionPolicy) ?? null,
-          budgetCents: asNumber(slots.budgetCents) ?? null,
-          notes: asString(slots.notes) ?? null,
-          confidence: classified.confidence,
+          preParsed:
+            slotItems.length > 0
+              ? {
+                  merchantName: asString(slots.merchantName) ?? null,
+                  merchantCategory: verticalMap[intent],
+                  items: slotItems.map((it) => ({
+                    name: String(it.name),
+                    quantity: typeof it.quantity === "number" ? it.quantity : 1,
+                    modifiers: Array.isArray(it.modifiers)
+                      ? it.modifiers.map((m) =>
+                          typeof m === "string"
+                            ? { name: m, quantity: 1 }
+                            : { name: m.name, quantity: m.quantity ?? 1 },
+                        )
+                      : [],
+                    specialInstructions: it.specialInstructions ?? null,
+                  })),
+                  deliveryAddress: asString(slots.deliveryAddress) ?? null,
+                  notes: asString(slots.notes) ?? null,
+                  substitutionPolicy: asString(slots.substitutionPolicy) ?? null,
+                  budgetCents: asNumber(slots.budgetCents) ?? null,
+                }
+              : undefined,
         });
         return {
           status: "draft",
-          spokenReply:
-            classified.reply ??
-            `Draft ready${result.storeName ? ` for ${result.storeName}` : ""} with ${result.itemCount} item${result.itemCount === 1 ? "" : "s"}. Open DoorDash to confirm.`,
+          spokenReply: classified.reply ?? result.spokenReply,
           objectType: "doordash_draft",
           objectId: result.draftId,
           deepLink: result.deepLinkUrl,
-          data: { itemCount: result.itemCount, storeName: result.storeName },
+          data: {
+            vertical: result.vertical,
+            itemCount: result.itemCount,
+            matchedCount: result.matchedCount,
+            unmatchedCount: result.unmatchedCount,
+            storeName: result.storeName,
+            deliveryAddress: result.deliveryAddress,
+            deliveryAddressId: result.deliveryAddressId,
+          },
         };
       }
 
       case "doordash_reorder": {
+        const templateId = asString(slots.templateId);
+        if (templateId) {
+          const tpl = await createOrderFromTemplate(userId, templateId, "siri");
+          if (!tpl) {
+            return {
+              status: "needs_confirmation",
+              spokenReply: "I couldn't find that reorder template.",
+            };
+          }
+          return {
+            status: "draft",
+            spokenReply: classified.reply ?? tpl.spokenReply,
+            objectType: "doordash_draft",
+            objectId: tpl.draftId,
+            deepLink: tpl.deepLinkUrl,
+            data: {
+              vertical: tpl.vertical,
+              itemCount: tpl.itemCount,
+              storeName: tpl.storeName,
+              templateId,
+            },
+          };
+        }
         const result = await executeDoorDashReorder(userId);
         if (!result) {
           return {
@@ -380,6 +461,79 @@ export async function executeIntent(
           objectType: "doordash_draft",
           objectId: result.draftId,
           deepLink: result.deepLinkUrl,
+        };
+      }
+
+      case "save_doordash_address": {
+        const line1 = asString(slots.line1) ?? asString(slots.address);
+        if (!line1) {
+          return { status: "needs_confirmation", spokenReply: "What address should I save?" };
+        }
+        const addr = await createDoorDashAddress(
+          userId,
+          {
+            label: asString(slots.label) ?? null,
+            line1,
+            line2: asString(slots.line2) ?? null,
+            city: asString(slots.city) ?? null,
+            region: asString(slots.region) ?? null,
+            postalCode: asString(slots.postalCode) ?? null,
+            country: asString(slots.country) ?? "US",
+            isDefault: Boolean(slots.isDefault),
+            instructions: asString(slots.instructions) ?? null,
+          },
+          "siri",
+        );
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Saved ${addr.label ?? "address"}.`,
+          objectType: "doordash_address",
+          objectId: addr.id,
+          deepLink: lifeflowLink("doordash"),
+          data: { isDefault: addr.isDefault === 1 },
+        };
+      }
+
+      case "save_doordash_favorite": {
+        const name = asString(slots.name) ?? asString(slots.merchantName);
+        if (!name) {
+          return { status: "needs_confirmation", spokenReply: "Which restaurant should I favorite?" };
+        }
+        const fav = await createDoorDashFavorite(
+          userId,
+          {
+            name,
+            vertical: asString(slots.vertical) ?? "restaurant",
+            deepLinkUrl: asString(slots.deepLinkUrl) ?? null,
+            rank: asNumber(slots.rank) ?? 0,
+          },
+          "siri",
+        );
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Saved ${name} as a favorite.`,
+          objectType: "doordash_favorite",
+          objectId: fav.id,
+          deepLink: lifeflowLink("doordash"),
+        };
+      }
+
+      case "save_doordash_template": {
+        const name = asString(slots.name) ?? "My DoorDash order";
+        const tpl = await createReorderTemplateFromLatestDraft(userId, name, "siri");
+        if (!tpl) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: "I couldn't find a recent DoorDash draft to save.",
+          };
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Saved "${name}" as a reorder template.`,
+          objectType: "doordash_template",
+          objectId: tpl.id,
+          deepLink: lifeflowLink("doordash"),
+          data: { templateId: tpl.id, name },
         };
       }
 

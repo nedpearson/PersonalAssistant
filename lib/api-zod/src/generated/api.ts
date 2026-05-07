@@ -2057,3 +2057,352 @@ export const GetDoorDashDraftResponse = zod.object({
     }),
   ),
 });
+
+/**
+ * @summary List saved DoorDash delivery addresses
+ */
+export const ListDoorDashAddressesResponse = zod.object({
+  addresses: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      label: zod.string().nullish(),
+      recipientName: zod.string().nullish(),
+      line1: zod.string(),
+      line2: zod.string().nullish(),
+      city: zod.string().nullish(),
+      region: zod.string().nullish(),
+      postalCode: zod.string().nullish(),
+      country: zod.string().nullish(),
+      instructions: zod.string().nullish(),
+      isDefault: zod.number(),
+      latitude: zod.number().nullish(),
+      longitude: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Save a new DoorDash delivery address
+ */
+export const CreateDoorDashAddressBody = zod.object({
+  label: zod.string().nullish(),
+  recipientName: zod.string().nullish(),
+  line1: zod.string(),
+  line2: zod.string().nullish(),
+  city: zod.string().nullish(),
+  region: zod.string().nullish(),
+  postalCode: zod.string().nullish(),
+  country: zod.string().nullish(),
+  instructions: zod.string().nullish(),
+  isDefault: zod.boolean().optional(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
+});
+
+/**
+ * @summary Update a saved DoorDash delivery address
+ */
+export const UpdateDoorDashAddressParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateDoorDashAddressBody = zod.object({
+  label: zod.string().nullish(),
+  recipientName: zod.string().nullish(),
+  line1: zod.string(),
+  line2: zod.string().nullish(),
+  city: zod.string().nullish(),
+  region: zod.string().nullish(),
+  postalCode: zod.string().nullish(),
+  country: zod.string().nullish(),
+  instructions: zod.string().nullish(),
+  isDefault: zod.boolean().optional(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
+});
+
+export const UpdateDoorDashAddressResponse = zod.object({
+  address: zod.object({
+    id: zod.string().uuid(),
+    label: zod.string().nullish(),
+    recipientName: zod.string().nullish(),
+    line1: zod.string(),
+    line2: zod.string().nullish(),
+    city: zod.string().nullish(),
+    region: zod.string().nullish(),
+    postalCode: zod.string().nullish(),
+    country: zod.string().nullish(),
+    instructions: zod.string().nullish(),
+    isDefault: zod.number(),
+    latitude: zod.number().nullish(),
+    longitude: zod.number().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Delete a saved DoorDash delivery address
+ */
+export const DeleteDoorDashAddressParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteDoorDashAddressResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary List the user's favorite DoorDash merchants
+ */
+export const ListDoorDashFavoriteMerchantsResponse = zod.object({
+  favorites: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      name: zod.string(),
+      vertical: zod.string(),
+      merchantId: zod.string().uuid().nullish(),
+      deepLinkUrl: zod.string().nullish(),
+      rank: zod.number(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Save a favorite DoorDash merchant
+ */
+export const CreateDoorDashFavoriteMerchantBody = zod.object({
+  name: zod.string(),
+  vertical: zod.string().optional(),
+  merchantId: zod.string().uuid().nullish(),
+  deepLinkUrl: zod.string().nullish(),
+  rank: zod.number().optional(),
+});
+
+/**
+ * @summary Update a favorite DoorDash merchant
+ */
+export const UpdateDoorDashFavoriteMerchantParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateDoorDashFavoriteMerchantBody = zod.object({
+  name: zod.string(),
+  vertical: zod.string().optional(),
+  merchantId: zod.string().uuid().nullish(),
+  deepLinkUrl: zod.string().nullish(),
+  rank: zod.number().optional(),
+});
+
+export const UpdateDoorDashFavoriteMerchantResponse = zod.object({
+  favorite: zod.object({
+    id: zod.string().uuid(),
+    name: zod.string(),
+    vertical: zod.string(),
+    merchantId: zod.string().uuid().nullish(),
+    deepLinkUrl: zod.string().nullish(),
+    rank: zod.number(),
+    createdAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Delete a favorite DoorDash merchant
+ */
+export const DeleteDoorDashFavoriteMerchantParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteDoorDashFavoriteMerchantResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary List saved DoorDash reorder templates
+ */
+export const ListDoorDashReorderTemplatesResponse = zod.object({
+  templates: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      name: zod.string(),
+      vertical: zod.string(),
+      merchantId: zod.string().uuid().nullish(),
+      merchantName: zod.string().nullish(),
+      deliveryAddressId: zod.string().uuid().nullish(),
+      snapshot: zod.record(zod.string(), zod.unknown()),
+      lastUsedAt: zod.coerce.date().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Save a reorder template (snapshot of latest draft, or explicit)
+ */
+export const CreateDoorDashReorderTemplateBody = zod.object({
+  name: zod.string(),
+  fromLatestDraft: zod.boolean().optional(),
+  vertical: zod.string().optional(),
+  merchantId: zod.string().uuid().nullish(),
+  merchantName: zod.string().nullish(),
+  deliveryAddressId: zod.string().uuid().nullish(),
+  snapshot: zod
+    .object({
+      items: zod.array(
+        zod.object({
+          name: zod.string(),
+          quantity: zod.number().optional(),
+          unit: zod.string().nullish(),
+          modifiers: zod
+            .array(
+              zod.object({
+                name: zod.string(),
+                quantity: zod.number(),
+              }),
+            )
+            .optional(),
+          specialInstructions: zod.string().nullish(),
+        }),
+      ),
+      notes: zod.string().nullish(),
+      specialInstructions: zod.string().nullish(),
+      substitutionPolicy: zod.string().nullish(),
+      handoffMode: zod.string().nullish(),
+    })
+    .optional(),
+});
+
+/**
+ * @summary Delete a reorder template
+ */
+export const DeleteDoorDashReorderTemplateParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteDoorDashReorderTemplateResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Build a new draft from a saved reorder template
+ */
+export const UseDoorDashReorderTemplateParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UseDoorDashReorderTemplateResponse = zod.object({
+  status: zod.string(),
+  draftId: zod.string().uuid(),
+  storeName: zod.string().nullish(),
+  storeId: zod.string().nullish(),
+  vertical: zod.string(),
+  itemCount: zod.number(),
+  matchedCount: zod.number(),
+  unmatchedCount: zod.number(),
+  deliveryAddress: zod.string().nullish(),
+  deliveryAddressId: zod.string().uuid().nullish(),
+  deepLinkUrl: zod.string(),
+  spokenReply: zod.string(),
+});
+
+/**
+ * @summary List historical DoorDash orders / handoffs for the user
+ */
+export const listDoorDashOrderHistoryQueryLimitMax = 200;
+
+export const ListDoorDashOrderHistoryQueryParams = zod.object({
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listDoorDashOrderHistoryQueryLimitMax)
+    .optional(),
+});
+
+export const ListDoorDashOrderHistoryResponse = zod.object({
+  orders: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      draftId: zod.string().uuid().nullish(),
+      merchantName: zod.string().nullish(),
+      vertical: zod.string().nullish(),
+      totalCents: zod.number().nullish(),
+      externalOrderId: zod.string().nullish(),
+      orderStatus: zod.string(),
+      placedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Build a DoorDash draft (restaurant or other vertical) from text or pre-parsed slots
+ */
+export const BuildDoorDashRestaurantDraftBody = zod.object({
+  text: zod.string().optional(),
+  vertical: zod
+    .enum([
+      "restaurant",
+      "grocery",
+      "convenience",
+      "retail",
+      "pharmacy",
+      "household",
+      "unknown",
+    ])
+    .optional(),
+  deliveryAddress: zod.string().nullish(),
+  deliveryAddressId: zod.string().uuid().nullish(),
+  preParsed: zod
+    .object({
+      merchantName: zod.string().nullish(),
+      merchantCategory: zod
+        .enum([
+          "restaurant",
+          "grocery",
+          "convenience",
+          "retail",
+          "pharmacy",
+          "household",
+          "unknown",
+        ])
+        .nullish(),
+      items: zod.array(
+        zod.object({
+          name: zod.string(),
+          quantity: zod.number().optional(),
+          modifiers: zod
+            .array(
+              zod.object({
+                name: zod.string(),
+                quantity: zod.number().optional(),
+              }),
+            )
+            .optional(),
+          specialInstructions: zod.string().nullish(),
+        }),
+      ),
+      notes: zod.string().nullish(),
+      substitutionPolicy: zod.string().nullish(),
+      budgetCents: zod.number().nullish(),
+    })
+    .optional(),
+});
+
+/**
+ * @summary Best-effort menu match for an item name (cache lookup, never calls DoorDash)
+ */
+export const MatchDoorDashMenuItemBody = zod.object({
+  itemName: zod.string(),
+  merchantId: zod.string().uuid().nullish(),
+  storeId: zod.string().nullish(),
+});
+
+export const MatchDoorDashMenuItemResponse = zod.object({
+  matched: zod.boolean(),
+  matchedSku: zod.string().nullish(),
+  matchedName: zod.string().nullish(),
+  confidence: zod.number(),
+  source: zod.enum(["menu_cache", "match_cache", "none"]),
+});

@@ -1,0 +1,87 @@
+Build full DoorDash Ordering Center, not limited to groceries.
+
+Supported DoorDash verticals:
+- restaurants
+- groceries
+- convenience
+- retail
+- household
+- pharmacy/OTC where available
+- reorders
+
+Core command:
+“Siri, order Canes for me. I need a 3 piece chicken pack with 2 toasts and deliver to 8792 West Fairway Dr Baton Rouge LA 70809.”
+
+System must:
+1. Parse merchant: Raising Cane’s / Canes
+2. Parse item: 3 piece chicken pack / 3 Finger Combo if mapped
+3. Parse modifiers: 2 toasts / extra toast
+4. Parse delivery address
+5. Resolve merchant options
+6. Create DoorDashOrderDraft
+7. Match menu items where supported
+8. Mark unmatched/uncertain items clearly
+9. Open DoorDash merchant/cart/order screen ready for user confirmation where supported
+10. Never auto-purchase
+
+Database models:
+- DoorDashConnection
+- DoorDashPreference
+- DoorDashMerchant
+- DoorDashMenuItem
+- DoorDashOrderDraft
+- DoorDashOrderDraftItem
+- DoorDashItemModifier
+- DoorDashDeliveryAddress
+- DoorDashItemMatch
+- DoorDashHandoffLog
+- DoorDashReorderTemplate
+- DoorDashFavoriteMerchant
+- DoorDashOrderHistory
+
+Services:
+- doordashIntegrationService
+- doordashMerchantResolverService
+- doordashMenuMatchService
+- doordashOrderDraftService
+- doordashRestaurantOrderService
+- doordashGroceryOrderService
+- doordashRetailOrderService
+- doordashReorderService
+- doordashHandoffService
+- doordashAddressService
+
+Mobile DoorDash screen:
+- Order Drafts
+- Restaurants
+- Groceries
+- Convenience
+- Retail
+- Reorders
+- Favorites
+- Delivery Addresses
+- Substitutions
+- Handoff Logs
+
+Desktop DoorDash screen:
+- full order center
+- order draft detail
+- matched/unmatched items
+- merchant resolution
+- source command
+- audit trail
+
+Safety:
+- never store card numbers
+- never auto-checkout
+- never scrape DoorDash
+- never bypass DoorDash confirmation
+- destructive/cost actions require approval
+
+Test commands:
+“Siri, order Canes 3 Finger Combo with 2 extra toasts”
+“Siri, order Chick-fil-A nuggets and fries”
+“Siri, reorder my usual Canes”
+“Siri, build a DoorDash grocery order”
+“Siri, add Tylenol and paper towels to DoorDash”
+“Siri, deliver it to 8792 West Fairway Dr Baton Rouge LA 70809”

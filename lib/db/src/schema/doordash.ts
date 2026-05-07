@@ -2,6 +2,7 @@ import {
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -98,7 +99,11 @@ export const doordashOrderDraftsTable = pgTable(
     subtotalCents: integer("subtotal_cents").notNull().default(0),
     currency: varchar("currency", { length: 8 }).notNull().default("USD"),
     notes: text("notes"),
+    specialInstructions: text("special_instructions"),
     deliveryAddress: text("delivery_address"),
+    deliveryAddressId: uuid("delivery_address_id"),
+    merchantId: uuid("merchant_id"),
+    vertical: varchar("vertical", { length: 32 }).notNull().default("grocery"),
     substitutionPolicy: varchar("substitution_policy", { length: 32 })
       .notNull()
       .default("best_match"),
@@ -113,6 +118,8 @@ export const doordashOrderDraftsTable = pgTable(
   (t) => [
     index("doordash_order_drafts_user_idx").on(t.userId),
     index("doordash_order_drafts_store_idx").on(t.storeId),
+    index("doordash_order_drafts_vertical_idx").on(t.vertical),
+    index("doordash_order_drafts_merchant_idx").on(t.merchantId),
     index("doordash_order_drafts_updated_idx").on(t.updatedAt),
     index("doordash_order_drafts_sync_idx").on(t.syncVersion),
     index("doordash_order_drafts_deleted_idx").on(t.deletedAt),
@@ -137,6 +144,11 @@ export const doordashOrderDraftItemsTable = pgTable(
     unit: varchar("unit", { length: 32 }),
     unitPriceCents: integer("unit_price_cents"),
     matchedSku: varchar("matched_sku", { length: 128 }),
+    matchedName: text("matched_name"),
+    matchConfidence: doublePrecision("match_confidence"),
+    unmatched: integer("unmatched").notNull().default(0),
+    specialInstructions: text("special_instructions"),
+    notes: text("notes"),
     ...syncCols,
     ...softDeleteCol,
   },
@@ -211,6 +223,254 @@ export const doordashHandoffLogsTable = pgTable(
     index("doordash_handoff_logs_source_idx").on(t.source),
   ],
 );
+
+// ─── Phase 11: Full DoorDash Ordering Center ───────────────────────────────
+
+export const doordashMerchantsTable = pgTable(
+  "doordash_merchants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    externalStoreId: varchar("external_store_id", { length: 128 }),
+    name: text("name").notNull(),
+    normalizedName: varchar("normalized_name", { length: 255 }).notNull(),
+    vertical: varchar("vertical", { length: 32 }).notNull().default("restaurant"),
+    websiteUrl: text("website_url"),
+    deepLinkUrl: text("deep_link_url"),
+    address: text("address"),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_merchants_user_idx").on(t.userId),
+    index("doordash_merchants_normalized_idx").on(t.normalizedName),
+    index("doordash_merchants_vertical_idx").on(t.vertical),
+    index("doordash_merchants_external_idx").on(t.externalStoreId),
+    index("doordash_merchants_updated_idx").on(t.updatedAt),
+    index("doordash_merchants_sync_idx").on(t.syncVersion),
+    index("doordash_merchants_deleted_idx").on(t.deletedAt),
+    index("doordash_merchants_status_idx").on(t.status),
+    index("doordash_merchants_source_idx").on(t.source),
+  ],
+);
+
+export const doordashMenuItemsTable = pgTable(
+  "doordash_menu_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    merchantId: uuid("merchant_id")
+      .notNull()
+      .references(() => doordashMerchantsTable.id, { onDelete: "cascade" }),
+    sku: varchar("sku", { length: 128 }),
+    name: text("name").notNull(),
+    normalizedName: varchar("normalized_name", { length: 255 }).notNull(),
+    description: text("description"),
+    priceCents: integer("price_cents"),
+    available: integer("available").notNull().default(1),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_menu_items_user_idx").on(t.userId),
+    index("doordash_menu_items_merchant_idx").on(t.merchantId),
+    index("doordash_menu_items_normalized_idx").on(t.normalizedName),
+    index("doordash_menu_items_sku_idx").on(t.sku),
+    index("doordash_menu_items_updated_idx").on(t.updatedAt),
+    index("doordash_menu_items_sync_idx").on(t.syncVersion),
+    index("doordash_menu_items_deleted_idx").on(t.deletedAt),
+    index("doordash_menu_items_status_idx").on(t.status),
+    index("doordash_menu_items_source_idx").on(t.source),
+  ],
+);
+
+export const doordashItemModifiersTable = pgTable(
+  "doordash_item_modifiers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    draftItemId: uuid("draft_item_id")
+      .notNull()
+      .references(() => doordashOrderDraftItemsTable.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    optionName: text("option_name"),
+    quantity: doublePrecision("quantity").notNull().default(1),
+    priceCents: integer("price_cents"),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_item_modifiers_user_idx").on(t.userId),
+    index("doordash_item_modifiers_draft_item_idx").on(t.draftItemId),
+    index("doordash_item_modifiers_updated_idx").on(t.updatedAt),
+    index("doordash_item_modifiers_sync_idx").on(t.syncVersion),
+    index("doordash_item_modifiers_deleted_idx").on(t.deletedAt),
+    index("doordash_item_modifiers_status_idx").on(t.status),
+    index("doordash_item_modifiers_source_idx").on(t.source),
+  ],
+);
+
+export const doordashDeliveryAddressesTable = pgTable(
+  "doordash_delivery_addresses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    label: varchar("label", { length: 64 }),
+    recipientName: text("recipient_name"),
+    line1: text("line1").notNull(),
+    line2: text("line2"),
+    city: text("city"),
+    region: varchar("region", { length: 64 }),
+    postalCode: varchar("postal_code", { length: 32 }),
+    country: varchar("country", { length: 8 }).notNull().default("US"),
+    instructions: text("instructions"),
+    isDefault: integer("is_default").notNull().default(0),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_delivery_addresses_user_idx").on(t.userId),
+    index("doordash_delivery_addresses_default_idx").on(t.isDefault),
+    index("doordash_delivery_addresses_updated_idx").on(t.updatedAt),
+    index("doordash_delivery_addresses_sync_idx").on(t.syncVersion),
+    index("doordash_delivery_addresses_deleted_idx").on(t.deletedAt),
+    index("doordash_delivery_addresses_status_idx").on(t.status),
+    index("doordash_delivery_addresses_source_idx").on(t.source),
+  ],
+);
+
+export const doordashReorderTemplatesTable = pgTable(
+  "doordash_reorder_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    vertical: varchar("vertical", { length: 32 }).notNull().default("restaurant"),
+    merchantId: uuid("merchant_id"),
+    merchantName: text("merchant_name"),
+    deliveryAddressId: uuid("delivery_address_id"),
+    snapshot: jsonb("snapshot").$type<Record<string, unknown>>(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_reorder_templates_user_idx").on(t.userId),
+    index("doordash_reorder_templates_vertical_idx").on(t.vertical),
+    index("doordash_reorder_templates_merchant_idx").on(t.merchantId),
+    index("doordash_reorder_templates_updated_idx").on(t.updatedAt),
+    index("doordash_reorder_templates_sync_idx").on(t.syncVersion),
+    index("doordash_reorder_templates_deleted_idx").on(t.deletedAt),
+    index("doordash_reorder_templates_status_idx").on(t.status),
+    index("doordash_reorder_templates_source_idx").on(t.source),
+  ],
+);
+
+export const doordashFavoriteMerchantsTable = pgTable(
+  "doordash_favorite_merchants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    merchantId: uuid("merchant_id"),
+    name: text("name").notNull(),
+    vertical: varchar("vertical", { length: 32 }).notNull().default("restaurant"),
+    deepLinkUrl: text("deep_link_url"),
+    rank: integer("rank").notNull().default(0),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_favorite_merchants_user_idx").on(t.userId),
+    index("doordash_favorite_merchants_vertical_idx").on(t.vertical),
+    index("doordash_favorite_merchants_merchant_idx").on(t.merchantId),
+    index("doordash_favorite_merchants_updated_idx").on(t.updatedAt),
+    index("doordash_favorite_merchants_sync_idx").on(t.syncVersion),
+    index("doordash_favorite_merchants_deleted_idx").on(t.deletedAt),
+    index("doordash_favorite_merchants_status_idx").on(t.status),
+    index("doordash_favorite_merchants_source_idx").on(t.source),
+  ],
+);
+
+export const doordashOrderHistoryTable = pgTable(
+  "doordash_order_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    draftId: uuid("draft_id"),
+    merchantName: text("merchant_name"),
+    vertical: varchar("vertical", { length: 32 }),
+    totalCents: integer("total_cents"),
+    externalOrderId: varchar("external_order_id", { length: 128 }),
+    orderStatus: varchar("order_status", { length: 32 }).notNull().default("handed_off"),
+    placedAt: timestamp("placed_at", { withTimezone: true }).notNull().defaultNow(),
+    ...syncCols,
+    ...softDeleteCol,
+  },
+  (t) => [
+    index("doordash_order_history_user_idx").on(t.userId),
+    index("doordash_order_history_draft_idx").on(t.draftId),
+    index("doordash_order_history_placed_idx").on(t.placedAt),
+    index("doordash_order_history_vertical_idx").on(t.vertical),
+    index("doordash_order_history_updated_idx").on(t.updatedAt),
+    index("doordash_order_history_sync_idx").on(t.syncVersion),
+    index("doordash_order_history_deleted_idx").on(t.deletedAt),
+    index("doordash_order_history_status_idx").on(t.status),
+    index("doordash_order_history_source_idx").on(t.source),
+  ],
+);
+
+export const insertDoorDashMerchantSchema = createInsertSchema(doordashMerchantsTable);
+export const selectDoorDashMerchantSchema = createSelectSchema(doordashMerchantsTable);
+export type DoorDashMerchant = typeof doordashMerchantsTable.$inferSelect;
+export type InsertDoorDashMerchant = typeof doordashMerchantsTable.$inferInsert;
+
+export const insertDoorDashMenuItemSchema = createInsertSchema(doordashMenuItemsTable);
+export const selectDoorDashMenuItemSchema = createSelectSchema(doordashMenuItemsTable);
+export type DoorDashMenuItem = typeof doordashMenuItemsTable.$inferSelect;
+export type InsertDoorDashMenuItem = typeof doordashMenuItemsTable.$inferInsert;
+
+export const insertDoorDashItemModifierSchema = createInsertSchema(doordashItemModifiersTable);
+export const selectDoorDashItemModifierSchema = createSelectSchema(doordashItemModifiersTable);
+export type DoorDashItemModifier = typeof doordashItemModifiersTable.$inferSelect;
+export type InsertDoorDashItemModifier = typeof doordashItemModifiersTable.$inferInsert;
+
+export const insertDoorDashDeliveryAddressSchema = createInsertSchema(doordashDeliveryAddressesTable);
+export const selectDoorDashDeliveryAddressSchema = createSelectSchema(doordashDeliveryAddressesTable);
+export type DoorDashDeliveryAddress = typeof doordashDeliveryAddressesTable.$inferSelect;
+export type InsertDoorDashDeliveryAddress = typeof doordashDeliveryAddressesTable.$inferInsert;
+
+export const insertDoorDashReorderTemplateSchema = createInsertSchema(doordashReorderTemplatesTable);
+export const selectDoorDashReorderTemplateSchema = createSelectSchema(doordashReorderTemplatesTable);
+export type DoorDashReorderTemplate = typeof doordashReorderTemplatesTable.$inferSelect;
+export type InsertDoorDashReorderTemplate = typeof doordashReorderTemplatesTable.$inferInsert;
+
+export const insertDoorDashFavoriteMerchantSchema = createInsertSchema(doordashFavoriteMerchantsTable);
+export const selectDoorDashFavoriteMerchantSchema = createSelectSchema(doordashFavoriteMerchantsTable);
+export type DoorDashFavoriteMerchant = typeof doordashFavoriteMerchantsTable.$inferSelect;
+export type InsertDoorDashFavoriteMerchant = typeof doordashFavoriteMerchantsTable.$inferInsert;
+
+export const insertDoorDashOrderHistorySchema = createInsertSchema(doordashOrderHistoryTable);
+export const selectDoorDashOrderHistorySchema = createSelectSchema(doordashOrderHistoryTable);
+export type DoorDashOrderHistory = typeof doordashOrderHistoryTable.$inferSelect;
+export type InsertDoorDashOrderHistory = typeof doordashOrderHistoryTable.$inferInsert;
 
 export const insertDoorDashConnectionSchema = createInsertSchema(doordashConnectionsTable);
 export const selectDoorDashConnectionSchema = createSelectSchema(doordashConnectionsTable);

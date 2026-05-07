@@ -970,6 +970,235 @@ export interface DoorDashDraftWithLink {
   items: DoorDashDraftItemDetail[];
 }
 
+export interface DoorDashAddressInput {
+  label?: string | null;
+  recipientName?: string | null;
+  line1: string;
+  line2?: string | null;
+  city?: string | null;
+  region?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
+  instructions?: string | null;
+  isDefault?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface DoorDashAddress {
+  id: string;
+  label?: string | null;
+  recipientName?: string | null;
+  line1: string;
+  line2?: string | null;
+  city?: string | null;
+  region?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
+  instructions?: string | null;
+  isDefault: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DoorDashAddressResponse {
+  address: DoorDashAddress;
+}
+
+export interface DoorDashAddressListResponse {
+  addresses: DoorDashAddress[];
+}
+
+export interface DoorDashFavoriteInput {
+  name: string;
+  vertical?: string;
+  merchantId?: string | null;
+  deepLinkUrl?: string | null;
+  rank?: number;
+}
+
+export interface DoorDashFavorite {
+  id: string;
+  name: string;
+  vertical: string;
+  merchantId?: string | null;
+  deepLinkUrl?: string | null;
+  rank: number;
+  createdAt: string;
+}
+
+export interface DoorDashFavoriteResponse {
+  favorite: DoorDashFavorite;
+}
+
+export interface DoorDashFavoriteListResponse {
+  favorites: DoorDashFavorite[];
+}
+
+export interface DoorDashTemplateModifierInput {
+  name: string;
+  quantity: number;
+}
+
+export interface DoorDashTemplateItemInput {
+  name: string;
+  quantity?: number;
+  unit?: string | null;
+  modifiers?: DoorDashTemplateModifierInput[];
+  specialInstructions?: string | null;
+}
+
+export interface DoorDashTemplateSnapshot {
+  items: DoorDashTemplateItemInput[];
+  notes?: string | null;
+  specialInstructions?: string | null;
+  substitutionPolicy?: string | null;
+  handoffMode?: string | null;
+}
+
+export interface DoorDashTemplateInput {
+  name: string;
+  fromLatestDraft?: boolean;
+  vertical?: string;
+  merchantId?: string | null;
+  merchantName?: string | null;
+  deliveryAddressId?: string | null;
+  snapshot?: DoorDashTemplateSnapshot;
+}
+
+export type DoorDashTemplateSnapshotProperty = { [key: string]: unknown };
+
+export interface DoorDashTemplate {
+  id: string;
+  name: string;
+  vertical: string;
+  merchantId?: string | null;
+  merchantName?: string | null;
+  deliveryAddressId?: string | null;
+  snapshot: DoorDashTemplateSnapshotProperty;
+  lastUsedAt?: string | null;
+  createdAt: string;
+}
+
+export interface DoorDashTemplateResponse {
+  template: DoorDashTemplate;
+}
+
+export interface DoorDashTemplateListResponse {
+  templates: DoorDashTemplate[];
+}
+
+export interface DoorDashOrderHistoryEntry {
+  id: string;
+  draftId?: string | null;
+  merchantName?: string | null;
+  vertical?: string | null;
+  totalCents?: number | null;
+  externalOrderId?: string | null;
+  orderStatus: string;
+  placedAt: string;
+}
+
+export interface DoorDashOrderHistoryResponse {
+  orders: DoorDashOrderHistoryEntry[];
+}
+
+export type RestaurantDraftItemInputModifiersItem = {
+  name: string;
+  quantity?: number;
+};
+
+export interface RestaurantDraftItemInput {
+  name: string;
+  quantity?: number;
+  modifiers?: RestaurantDraftItemInputModifiersItem[];
+  specialInstructions?: string | null;
+}
+
+export type RestaurantDraftPreParsedMerchantCategory =
+  | (typeof RestaurantDraftPreParsedMerchantCategory)[keyof typeof RestaurantDraftPreParsedMerchantCategory]
+  | null;
+
+export const RestaurantDraftPreParsedMerchantCategory = {
+  restaurant: "restaurant",
+  grocery: "grocery",
+  convenience: "convenience",
+  retail: "retail",
+  pharmacy: "pharmacy",
+  household: "household",
+  unknown: "unknown",
+} as const;
+
+export interface RestaurantDraftPreParsed {
+  merchantName?: string | null;
+  merchantCategory?: RestaurantDraftPreParsedMerchantCategory;
+  items: RestaurantDraftItemInput[];
+  notes?: string | null;
+  substitutionPolicy?: string | null;
+  budgetCents?: number | null;
+}
+
+export type RestaurantDraftRequestVertical =
+  (typeof RestaurantDraftRequestVertical)[keyof typeof RestaurantDraftRequestVertical];
+
+export const RestaurantDraftRequestVertical = {
+  restaurant: "restaurant",
+  grocery: "grocery",
+  convenience: "convenience",
+  retail: "retail",
+  pharmacy: "pharmacy",
+  household: "household",
+  unknown: "unknown",
+} as const;
+
+export interface RestaurantDraftRequest {
+  text?: string;
+  vertical?: RestaurantDraftRequestVertical;
+  deliveryAddress?: string | null;
+  deliveryAddressId?: string | null;
+  preParsed?: RestaurantDraftPreParsed;
+}
+
+export interface RestaurantDraftResponse {
+  status: string;
+  draftId: string;
+  storeName?: string | null;
+  storeId?: string | null;
+  vertical: string;
+  itemCount: number;
+  matchedCount: number;
+  unmatchedCount: number;
+  deliveryAddress?: string | null;
+  deliveryAddressId?: string | null;
+  deepLinkUrl: string;
+  spokenReply: string;
+}
+
+export interface MenuMatchRequest {
+  itemName: string;
+  merchantId?: string | null;
+  storeId?: string | null;
+}
+
+export type MenuMatchResponseSource =
+  (typeof MenuMatchResponseSource)[keyof typeof MenuMatchResponseSource];
+
+export const MenuMatchResponseSource = {
+  menu_cache: "menu_cache",
+  match_cache: "match_cache",
+  none: "none",
+} as const;
+
+export interface MenuMatchResponse {
+  matched: boolean;
+  matchedSku?: string | null;
+  matchedName?: string | null;
+  confidence: number;
+  source: MenuMatchResponseSource;
+}
+
 export interface ParseGroceryPhraseRequest {
   text: string;
   apply?: boolean;
@@ -1184,5 +1413,13 @@ export type ListFrequentGroceryItemsParams = {
 };
 
 export type ListVoiceCapturesParams = {
+  limit?: number;
+};
+
+export type ListDoorDashOrderHistoryParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
   limit?: number;
 };

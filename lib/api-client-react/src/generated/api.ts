@@ -44,11 +44,21 @@ import type {
   CreateReminderRequest,
   CreateTaskRequest,
   DeviceResponse,
+  DoorDashAddressInput,
+  DoorDashAddressListResponse,
+  DoorDashAddressResponse,
   DoorDashDraftListResponse,
   DoorDashDraftWithLink,
+  DoorDashFavoriteInput,
+  DoorDashFavoriteListResponse,
+  DoorDashFavoriteResponse,
   DoorDashGroceryItemsResponse,
   DoorDashHandoffResponse,
+  DoorDashOrderHistoryResponse,
   DoorDashPreferredStoreResponse,
+  DoorDashTemplateInput,
+  DoorDashTemplateListResponse,
+  DoorDashTemplateResponse,
   EmailSyncRequest,
   EmailSyncResult,
   EmailThreadListResponse,
@@ -73,6 +83,7 @@ import type {
   GroceryTemplateResponse,
   HealthStatus,
   ListCalendarEventsParams,
+  ListDoorDashOrderHistoryParams,
   ListEmailThreadsParams,
   ListFrequentGroceryItemsParams,
   ListGroceryItemsParams,
@@ -83,6 +94,8 @@ import type {
   LoginRequest,
   LogoutRequest,
   MarkEmailThreadRead200,
+  MenuMatchRequest,
+  MenuMatchResponse,
   NoteListResponse,
   NoteResponse,
   OkResponse,
@@ -103,6 +116,8 @@ import type {
   ReminderListResponse,
   ReminderResponse,
   RepeatLastWeekResponse,
+  RestaurantDraftRequest,
+  RestaurantDraftResponse,
   SendEmailRequest,
   SendEmailResponse,
   SetDoorDashPreferredStoreRequest,
@@ -8403,3 +8418,1303 @@ export function useGetDoorDashDraft<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List saved DoorDash delivery addresses
+ */
+export const getListDoorDashAddressesUrl = () => {
+  return `/api/doordash/addresses`;
+};
+
+export const listDoorDashAddresses = async (
+  options?: RequestInit,
+): Promise<DoorDashAddressListResponse> => {
+  return customFetch<DoorDashAddressListResponse>(
+    getListDoorDashAddressesUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListDoorDashAddressesQueryKey = () => {
+  return [`/api/doordash/addresses`] as const;
+};
+
+export const getListDoorDashAddressesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listDoorDashAddresses>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashAddresses>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListDoorDashAddressesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listDoorDashAddresses>>
+  > = ({ signal }) => listDoorDashAddresses({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashAddresses>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListDoorDashAddressesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listDoorDashAddresses>>
+>;
+export type ListDoorDashAddressesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List saved DoorDash delivery addresses
+ */
+
+export function useListDoorDashAddresses<
+  TData = Awaited<ReturnType<typeof listDoorDashAddresses>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashAddresses>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListDoorDashAddressesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Save a new DoorDash delivery address
+ */
+export const getCreateDoorDashAddressUrl = () => {
+  return `/api/doordash/addresses`;
+};
+
+export const createDoorDashAddress = async (
+  doorDashAddressInput: DoorDashAddressInput,
+  options?: RequestInit,
+): Promise<DoorDashAddressResponse> => {
+  return customFetch<DoorDashAddressResponse>(getCreateDoorDashAddressUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(doorDashAddressInput),
+  });
+};
+
+export const getCreateDoorDashAddressMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createDoorDashAddress>>,
+    TError,
+    { data: BodyType<DoorDashAddressInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createDoorDashAddress>>,
+  TError,
+  { data: BodyType<DoorDashAddressInput> },
+  TContext
+> => {
+  const mutationKey = ["createDoorDashAddress"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createDoorDashAddress>>,
+    { data: BodyType<DoorDashAddressInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createDoorDashAddress(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateDoorDashAddressMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createDoorDashAddress>>
+>;
+export type CreateDoorDashAddressMutationBody = BodyType<DoorDashAddressInput>;
+export type CreateDoorDashAddressMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Save a new DoorDash delivery address
+ */
+export const useCreateDoorDashAddress = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createDoorDashAddress>>,
+    TError,
+    { data: BodyType<DoorDashAddressInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createDoorDashAddress>>,
+  TError,
+  { data: BodyType<DoorDashAddressInput> },
+  TContext
+> => {
+  return useMutation(getCreateDoorDashAddressMutationOptions(options));
+};
+
+/**
+ * @summary Update a saved DoorDash delivery address
+ */
+export const getUpdateDoorDashAddressUrl = (id: string) => {
+  return `/api/doordash/addresses/${id}`;
+};
+
+export const updateDoorDashAddress = async (
+  id: string,
+  doorDashAddressInput: DoorDashAddressInput,
+  options?: RequestInit,
+): Promise<DoorDashAddressResponse> => {
+  return customFetch<DoorDashAddressResponse>(getUpdateDoorDashAddressUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(doorDashAddressInput),
+  });
+};
+
+export const getUpdateDoorDashAddressMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateDoorDashAddress>>,
+    TError,
+    { id: string; data: BodyType<DoorDashAddressInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateDoorDashAddress>>,
+  TError,
+  { id: string; data: BodyType<DoorDashAddressInput> },
+  TContext
+> => {
+  const mutationKey = ["updateDoorDashAddress"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateDoorDashAddress>>,
+    { id: string; data: BodyType<DoorDashAddressInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateDoorDashAddress(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateDoorDashAddressMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateDoorDashAddress>>
+>;
+export type UpdateDoorDashAddressMutationBody = BodyType<DoorDashAddressInput>;
+export type UpdateDoorDashAddressMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a saved DoorDash delivery address
+ */
+export const useUpdateDoorDashAddress = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateDoorDashAddress>>,
+    TError,
+    { id: string; data: BodyType<DoorDashAddressInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateDoorDashAddress>>,
+  TError,
+  { id: string; data: BodyType<DoorDashAddressInput> },
+  TContext
+> => {
+  return useMutation(getUpdateDoorDashAddressMutationOptions(options));
+};
+
+/**
+ * @summary Delete a saved DoorDash delivery address
+ */
+export const getDeleteDoorDashAddressUrl = (id: string) => {
+  return `/api/doordash/addresses/${id}`;
+};
+
+export const deleteDoorDashAddress = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteDoorDashAddressUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteDoorDashAddressMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteDoorDashAddress>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteDoorDashAddress>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteDoorDashAddress"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteDoorDashAddress>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteDoorDashAddress(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteDoorDashAddressMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteDoorDashAddress>>
+>;
+
+export type DeleteDoorDashAddressMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a saved DoorDash delivery address
+ */
+export const useDeleteDoorDashAddress = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteDoorDashAddress>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteDoorDashAddress>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteDoorDashAddressMutationOptions(options));
+};
+
+/**
+ * @summary List the user's favorite DoorDash merchants
+ */
+export const getListDoorDashFavoriteMerchantsUrl = () => {
+  return `/api/doordash/favorite-merchants`;
+};
+
+export const listDoorDashFavoriteMerchants = async (
+  options?: RequestInit,
+): Promise<DoorDashFavoriteListResponse> => {
+  return customFetch<DoorDashFavoriteListResponse>(
+    getListDoorDashFavoriteMerchantsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListDoorDashFavoriteMerchantsQueryKey = () => {
+  return [`/api/doordash/favorite-merchants`] as const;
+};
+
+export const getListDoorDashFavoriteMerchantsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listDoorDashFavoriteMerchants>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashFavoriteMerchants>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListDoorDashFavoriteMerchantsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listDoorDashFavoriteMerchants>>
+  > = ({ signal }) =>
+    listDoorDashFavoriteMerchants({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashFavoriteMerchants>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListDoorDashFavoriteMerchantsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listDoorDashFavoriteMerchants>>
+>;
+export type ListDoorDashFavoriteMerchantsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List the user's favorite DoorDash merchants
+ */
+
+export function useListDoorDashFavoriteMerchants<
+  TData = Awaited<ReturnType<typeof listDoorDashFavoriteMerchants>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashFavoriteMerchants>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListDoorDashFavoriteMerchantsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Save a favorite DoorDash merchant
+ */
+export const getCreateDoorDashFavoriteMerchantUrl = () => {
+  return `/api/doordash/favorite-merchants`;
+};
+
+export const createDoorDashFavoriteMerchant = async (
+  doorDashFavoriteInput: DoorDashFavoriteInput,
+  options?: RequestInit,
+): Promise<DoorDashFavoriteResponse> => {
+  return customFetch<DoorDashFavoriteResponse>(
+    getCreateDoorDashFavoriteMerchantUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(doorDashFavoriteInput),
+    },
+  );
+};
+
+export const getCreateDoorDashFavoriteMerchantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createDoorDashFavoriteMerchant>>,
+    TError,
+    { data: BodyType<DoorDashFavoriteInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createDoorDashFavoriteMerchant>>,
+  TError,
+  { data: BodyType<DoorDashFavoriteInput> },
+  TContext
+> => {
+  const mutationKey = ["createDoorDashFavoriteMerchant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createDoorDashFavoriteMerchant>>,
+    { data: BodyType<DoorDashFavoriteInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createDoorDashFavoriteMerchant(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateDoorDashFavoriteMerchantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createDoorDashFavoriteMerchant>>
+>;
+export type CreateDoorDashFavoriteMerchantMutationBody =
+  BodyType<DoorDashFavoriteInput>;
+export type CreateDoorDashFavoriteMerchantMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Save a favorite DoorDash merchant
+ */
+export const useCreateDoorDashFavoriteMerchant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createDoorDashFavoriteMerchant>>,
+    TError,
+    { data: BodyType<DoorDashFavoriteInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createDoorDashFavoriteMerchant>>,
+  TError,
+  { data: BodyType<DoorDashFavoriteInput> },
+  TContext
+> => {
+  return useMutation(getCreateDoorDashFavoriteMerchantMutationOptions(options));
+};
+
+/**
+ * @summary Update a favorite DoorDash merchant
+ */
+export const getUpdateDoorDashFavoriteMerchantUrl = (id: string) => {
+  return `/api/doordash/favorite-merchants/${id}`;
+};
+
+export const updateDoorDashFavoriteMerchant = async (
+  id: string,
+  doorDashFavoriteInput: DoorDashFavoriteInput,
+  options?: RequestInit,
+): Promise<DoorDashFavoriteResponse> => {
+  return customFetch<DoorDashFavoriteResponse>(
+    getUpdateDoorDashFavoriteMerchantUrl(id),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(doorDashFavoriteInput),
+    },
+  );
+};
+
+export const getUpdateDoorDashFavoriteMerchantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateDoorDashFavoriteMerchant>>,
+    TError,
+    { id: string; data: BodyType<DoorDashFavoriteInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateDoorDashFavoriteMerchant>>,
+  TError,
+  { id: string; data: BodyType<DoorDashFavoriteInput> },
+  TContext
+> => {
+  const mutationKey = ["updateDoorDashFavoriteMerchant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateDoorDashFavoriteMerchant>>,
+    { id: string; data: BodyType<DoorDashFavoriteInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateDoorDashFavoriteMerchant(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateDoorDashFavoriteMerchantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateDoorDashFavoriteMerchant>>
+>;
+export type UpdateDoorDashFavoriteMerchantMutationBody =
+  BodyType<DoorDashFavoriteInput>;
+export type UpdateDoorDashFavoriteMerchantMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a favorite DoorDash merchant
+ */
+export const useUpdateDoorDashFavoriteMerchant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateDoorDashFavoriteMerchant>>,
+    TError,
+    { id: string; data: BodyType<DoorDashFavoriteInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateDoorDashFavoriteMerchant>>,
+  TError,
+  { id: string; data: BodyType<DoorDashFavoriteInput> },
+  TContext
+> => {
+  return useMutation(getUpdateDoorDashFavoriteMerchantMutationOptions(options));
+};
+
+/**
+ * @summary Delete a favorite DoorDash merchant
+ */
+export const getDeleteDoorDashFavoriteMerchantUrl = (id: string) => {
+  return `/api/doordash/favorite-merchants/${id}`;
+};
+
+export const deleteDoorDashFavoriteMerchant = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteDoorDashFavoriteMerchantUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteDoorDashFavoriteMerchantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteDoorDashFavoriteMerchant>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteDoorDashFavoriteMerchant>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteDoorDashFavoriteMerchant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteDoorDashFavoriteMerchant>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteDoorDashFavoriteMerchant(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteDoorDashFavoriteMerchantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteDoorDashFavoriteMerchant>>
+>;
+
+export type DeleteDoorDashFavoriteMerchantMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a favorite DoorDash merchant
+ */
+export const useDeleteDoorDashFavoriteMerchant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteDoorDashFavoriteMerchant>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteDoorDashFavoriteMerchant>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteDoorDashFavoriteMerchantMutationOptions(options));
+};
+
+/**
+ * @summary List saved DoorDash reorder templates
+ */
+export const getListDoorDashReorderTemplatesUrl = () => {
+  return `/api/doordash/reorder-templates`;
+};
+
+export const listDoorDashReorderTemplates = async (
+  options?: RequestInit,
+): Promise<DoorDashTemplateListResponse> => {
+  return customFetch<DoorDashTemplateListResponse>(
+    getListDoorDashReorderTemplatesUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListDoorDashReorderTemplatesQueryKey = () => {
+  return [`/api/doordash/reorder-templates`] as const;
+};
+
+export const getListDoorDashReorderTemplatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listDoorDashReorderTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashReorderTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListDoorDashReorderTemplatesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listDoorDashReorderTemplates>>
+  > = ({ signal }) =>
+    listDoorDashReorderTemplates({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashReorderTemplates>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListDoorDashReorderTemplatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listDoorDashReorderTemplates>>
+>;
+export type ListDoorDashReorderTemplatesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List saved DoorDash reorder templates
+ */
+
+export function useListDoorDashReorderTemplates<
+  TData = Awaited<ReturnType<typeof listDoorDashReorderTemplates>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashReorderTemplates>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListDoorDashReorderTemplatesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Save a reorder template (snapshot of latest draft, or explicit)
+ */
+export const getCreateDoorDashReorderTemplateUrl = () => {
+  return `/api/doordash/reorder-templates`;
+};
+
+export const createDoorDashReorderTemplate = async (
+  doorDashTemplateInput: DoorDashTemplateInput,
+  options?: RequestInit,
+): Promise<DoorDashTemplateResponse> => {
+  return customFetch<DoorDashTemplateResponse>(
+    getCreateDoorDashReorderTemplateUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(doorDashTemplateInput),
+    },
+  );
+};
+
+export const getCreateDoorDashReorderTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createDoorDashReorderTemplate>>,
+    TError,
+    { data: BodyType<DoorDashTemplateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createDoorDashReorderTemplate>>,
+  TError,
+  { data: BodyType<DoorDashTemplateInput> },
+  TContext
+> => {
+  const mutationKey = ["createDoorDashReorderTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createDoorDashReorderTemplate>>,
+    { data: BodyType<DoorDashTemplateInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createDoorDashReorderTemplate(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateDoorDashReorderTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createDoorDashReorderTemplate>>
+>;
+export type CreateDoorDashReorderTemplateMutationBody =
+  BodyType<DoorDashTemplateInput>;
+export type CreateDoorDashReorderTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Save a reorder template (snapshot of latest draft, or explicit)
+ */
+export const useCreateDoorDashReorderTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createDoorDashReorderTemplate>>,
+    TError,
+    { data: BodyType<DoorDashTemplateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createDoorDashReorderTemplate>>,
+  TError,
+  { data: BodyType<DoorDashTemplateInput> },
+  TContext
+> => {
+  return useMutation(getCreateDoorDashReorderTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Delete a reorder template
+ */
+export const getDeleteDoorDashReorderTemplateUrl = (id: string) => {
+  return `/api/doordash/reorder-templates/${id}`;
+};
+
+export const deleteDoorDashReorderTemplate = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteDoorDashReorderTemplateUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteDoorDashReorderTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteDoorDashReorderTemplate>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteDoorDashReorderTemplate>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteDoorDashReorderTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteDoorDashReorderTemplate>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteDoorDashReorderTemplate(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteDoorDashReorderTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteDoorDashReorderTemplate>>
+>;
+
+export type DeleteDoorDashReorderTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a reorder template
+ */
+export const useDeleteDoorDashReorderTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteDoorDashReorderTemplate>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteDoorDashReorderTemplate>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteDoorDashReorderTemplateMutationOptions(options));
+};
+
+/**
+ * @summary Build a new draft from a saved reorder template
+ */
+export const getUseDoorDashReorderTemplateUrl = (id: string) => {
+  return `/api/doordash/reorder-templates/${id}/use`;
+};
+
+export const useDoorDashReorderTemplate = async (
+  id: string,
+  options?: RequestInit,
+): Promise<RestaurantDraftResponse> => {
+  return customFetch<RestaurantDraftResponse>(
+    getUseDoorDashReorderTemplateUrl(id),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getUseDoorDashReorderTemplateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof useDoorDashReorderTemplate>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof useDoorDashReorderTemplate>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["useDoorDashReorderTemplate"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof useDoorDashReorderTemplate>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return useDoorDashReorderTemplate(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UseDoorDashReorderTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof useDoorDashReorderTemplate>>
+>;
+
+export type UseDoorDashReorderTemplateMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Build a new draft from a saved reorder template
+ */
+export const useUseDoorDashReorderTemplate = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof useDoorDashReorderTemplate>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof useDoorDashReorderTemplate>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getUseDoorDashReorderTemplateMutationOptions(options));
+};
+
+/**
+ * @summary List historical DoorDash orders / handoffs for the user
+ */
+export const getListDoorDashOrderHistoryUrl = (
+  params?: ListDoorDashOrderHistoryParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/doordash/order-history?${stringifiedParams}`
+    : `/api/doordash/order-history`;
+};
+
+export const listDoorDashOrderHistory = async (
+  params?: ListDoorDashOrderHistoryParams,
+  options?: RequestInit,
+): Promise<DoorDashOrderHistoryResponse> => {
+  return customFetch<DoorDashOrderHistoryResponse>(
+    getListDoorDashOrderHistoryUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListDoorDashOrderHistoryQueryKey = (
+  params?: ListDoorDashOrderHistoryParams,
+) => {
+  return [`/api/doordash/order-history`, ...(params ? [params] : [])] as const;
+};
+
+export const getListDoorDashOrderHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof listDoorDashOrderHistory>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListDoorDashOrderHistoryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listDoorDashOrderHistory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListDoorDashOrderHistoryQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listDoorDashOrderHistory>>
+  > = ({ signal }) =>
+    listDoorDashOrderHistory(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listDoorDashOrderHistory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListDoorDashOrderHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listDoorDashOrderHistory>>
+>;
+export type ListDoorDashOrderHistoryQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List historical DoorDash orders / handoffs for the user
+ */
+
+export function useListDoorDashOrderHistory<
+  TData = Awaited<ReturnType<typeof listDoorDashOrderHistory>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListDoorDashOrderHistoryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listDoorDashOrderHistory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListDoorDashOrderHistoryQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Build a DoorDash draft (restaurant or other vertical) from text or pre-parsed slots
+ */
+export const getBuildDoorDashRestaurantDraftUrl = () => {
+  return `/api/doordash/restaurant-draft`;
+};
+
+export const buildDoorDashRestaurantDraft = async (
+  restaurantDraftRequest: RestaurantDraftRequest,
+  options?: RequestInit,
+): Promise<RestaurantDraftResponse> => {
+  return customFetch<RestaurantDraftResponse>(
+    getBuildDoorDashRestaurantDraftUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(restaurantDraftRequest),
+    },
+  );
+};
+
+export const getBuildDoorDashRestaurantDraftMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof buildDoorDashRestaurantDraft>>,
+    TError,
+    { data: BodyType<RestaurantDraftRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof buildDoorDashRestaurantDraft>>,
+  TError,
+  { data: BodyType<RestaurantDraftRequest> },
+  TContext
+> => {
+  const mutationKey = ["buildDoorDashRestaurantDraft"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof buildDoorDashRestaurantDraft>>,
+    { data: BodyType<RestaurantDraftRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return buildDoorDashRestaurantDraft(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type BuildDoorDashRestaurantDraftMutationResult = NonNullable<
+  Awaited<ReturnType<typeof buildDoorDashRestaurantDraft>>
+>;
+export type BuildDoorDashRestaurantDraftMutationBody =
+  BodyType<RestaurantDraftRequest>;
+export type BuildDoorDashRestaurantDraftMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Build a DoorDash draft (restaurant or other vertical) from text or pre-parsed slots
+ */
+export const useBuildDoorDashRestaurantDraft = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof buildDoorDashRestaurantDraft>>,
+    TError,
+    { data: BodyType<RestaurantDraftRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof buildDoorDashRestaurantDraft>>,
+  TError,
+  { data: BodyType<RestaurantDraftRequest> },
+  TContext
+> => {
+  return useMutation(getBuildDoorDashRestaurantDraftMutationOptions(options));
+};
+
+/**
+ * @summary Best-effort menu match for an item name (cache lookup, never calls DoorDash)
+ */
+export const getMatchDoorDashMenuItemUrl = () => {
+  return `/api/doordash/menu-match`;
+};
+
+export const matchDoorDashMenuItem = async (
+  menuMatchRequest: MenuMatchRequest,
+  options?: RequestInit,
+): Promise<MenuMatchResponse> => {
+  return customFetch<MenuMatchResponse>(getMatchDoorDashMenuItemUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(menuMatchRequest),
+  });
+};
+
+export const getMatchDoorDashMenuItemMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof matchDoorDashMenuItem>>,
+    TError,
+    { data: BodyType<MenuMatchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof matchDoorDashMenuItem>>,
+  TError,
+  { data: BodyType<MenuMatchRequest> },
+  TContext
+> => {
+  const mutationKey = ["matchDoorDashMenuItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof matchDoorDashMenuItem>>,
+    { data: BodyType<MenuMatchRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return matchDoorDashMenuItem(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MatchDoorDashMenuItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof matchDoorDashMenuItem>>
+>;
+export type MatchDoorDashMenuItemMutationBody = BodyType<MenuMatchRequest>;
+export type MatchDoorDashMenuItemMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Best-effort menu match for an item name (cache lookup, never calls DoorDash)
+ */
+export const useMatchDoorDashMenuItem = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof matchDoorDashMenuItem>>,
+    TError,
+    { data: BodyType<MenuMatchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof matchDoorDashMenuItem>>,
+  TError,
+  { data: BodyType<MenuMatchRequest> },
+  TContext
+> => {
+  return useMutation(getMatchDoorDashMenuItemMutationOptions(options));
+};

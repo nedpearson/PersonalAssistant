@@ -2270,6 +2270,285 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  # ─── DoorDash Phase 11 (Ordering Center) ─────────────────────────────────────
+
+  /doordash/addresses:
+    get:
+      operationId: listDoorDashAddresses
+      tags: [doordash]
+      summary: List saved DoorDash delivery addresses
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Address list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashAddressListResponse"
+    post:
+      operationId: createDoorDashAddress
+      tags: [doordash]
+      summary: Save a new DoorDash delivery address
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoorDashAddressInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashAddressResponse"
+
+  /doordash/addresses/{id}:
+    put:
+      operationId: updateDoorDashAddress
+      tags: [doordash]
+      summary: Update a saved DoorDash delivery address
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoorDashAddressInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashAddressResponse"
+    delete:
+      operationId: deleteDoorDashAddress
+      tags: [doordash]
+      summary: Delete a saved DoorDash delivery address
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /doordash/favorite-merchants:
+    get:
+      operationId: listDoorDashFavoriteMerchants
+      tags: [doordash]
+      summary: List the user's favorite DoorDash merchants
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Favorites list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashFavoriteListResponse"
+    post:
+      operationId: createDoorDashFavoriteMerchant
+      tags: [doordash]
+      summary: Save a favorite DoorDash merchant
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoorDashFavoriteInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashFavoriteResponse"
+
+  /doordash/favorite-merchants/{id}:
+    put:
+      operationId: updateDoorDashFavoriteMerchant
+      tags: [doordash]
+      summary: Update a favorite DoorDash merchant
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoorDashFavoriteInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashFavoriteResponse"
+    delete:
+      operationId: deleteDoorDashFavoriteMerchant
+      tags: [doordash]
+      summary: Delete a favorite DoorDash merchant
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /doordash/reorder-templates:
+    get:
+      operationId: listDoorDashReorderTemplates
+      tags: [doordash]
+      summary: List saved DoorDash reorder templates
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Templates list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashTemplateListResponse"
+    post:
+      operationId: createDoorDashReorderTemplate
+      tags: [doordash]
+      summary: Save a reorder template (snapshot of latest draft, or explicit)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoorDashTemplateInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashTemplateResponse"
+
+  /doordash/reorder-templates/{id}:
+    delete:
+      operationId: deleteDoorDashReorderTemplate
+      tags: [doordash]
+      summary: Delete a reorder template
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /doordash/reorder-templates/{id}/use:
+    post:
+      operationId: useDoorDashReorderTemplate
+      tags: [doordash]
+      summary: Build a new draft from a saved reorder template
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Draft created from template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantDraftResponse"
+
+  /doordash/order-history:
+    get:
+      operationId: listDoorDashOrderHistory
+      tags: [doordash]
+      summary: List historical DoorDash orders / handoffs for the user
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        "200":
+          description: Order history list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorDashOrderHistoryResponse"
+
+  /doordash/restaurant-draft:
+    post:
+      operationId: buildDoorDashRestaurantDraft
+      tags: [doordash]
+      summary: Build a DoorDash draft (restaurant or other vertical) from text or pre-parsed slots
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RestaurantDraftRequest"
+      responses:
+        "201":
+          description: Draft created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantDraftResponse"
+
+  /doordash/menu-match:
+    post:
+      operationId: matchDoorDashMenuItem
+      tags: [doordash]
+      summary: Best-effort menu match for an item name (cache lookup, never calls DoorDash)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MenuMatchRequest"
+      responses:
+        "200":
+          description: Match result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuMatchResponse"
+
 
 components:
   securitySchemes:
@@ -4216,6 +4495,264 @@ components:
           items:
             $ref: "#/components/schemas/DoorDashDraftItemDetail"
       required: [id, createdAt, items, deepLinkUrl]
+
+    # ─── DoorDash Phase 11 schemas ─────────────────────────────────────────────
+    DoorDashAddressInput:
+      type: object
+      properties:
+        label: { type: string, nullable: true }
+        recipientName: { type: string, nullable: true }
+        line1: { type: string }
+        line2: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        region: { type: string, nullable: true }
+        postalCode: { type: string, nullable: true }
+        country: { type: string, nullable: true }
+        instructions: { type: string, nullable: true }
+        isDefault: { type: boolean }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+      required: [line1]
+
+    DoorDashAddress:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string, nullable: true }
+        recipientName: { type: string, nullable: true }
+        line1: { type: string }
+        line2: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        region: { type: string, nullable: true }
+        postalCode: { type: string, nullable: true }
+        country: { type: string, nullable: true }
+        instructions: { type: string, nullable: true }
+        isDefault: { type: integer }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, line1, isDefault, createdAt, updatedAt]
+
+    DoorDashAddressResponse:
+      type: object
+      properties:
+        address: { $ref: "#/components/schemas/DoorDashAddress" }
+      required: [address]
+
+    DoorDashAddressListResponse:
+      type: object
+      properties:
+        addresses:
+          type: array
+          items: { $ref: "#/components/schemas/DoorDashAddress" }
+      required: [addresses]
+
+    DoorDashFavoriteInput:
+      type: object
+      properties:
+        name: { type: string }
+        vertical: { type: string }
+        merchantId: { type: string, format: uuid, nullable: true }
+        deepLinkUrl: { type: string, nullable: true }
+        rank: { type: integer }
+      required: [name]
+
+    DoorDashFavorite:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        vertical: { type: string }
+        merchantId: { type: string, format: uuid, nullable: true }
+        deepLinkUrl: { type: string, nullable: true }
+        rank: { type: integer }
+        createdAt: { type: string, format: date-time }
+      required: [id, name, vertical, rank, createdAt]
+
+    DoorDashFavoriteResponse:
+      type: object
+      properties:
+        favorite: { $ref: "#/components/schemas/DoorDashFavorite" }
+      required: [favorite]
+
+    DoorDashFavoriteListResponse:
+      type: object
+      properties:
+        favorites:
+          type: array
+          items: { $ref: "#/components/schemas/DoorDashFavorite" }
+      required: [favorites]
+
+    DoorDashTemplateModifierInput:
+      type: object
+      properties:
+        name: { type: string }
+        quantity: { type: integer }
+      required: [name, quantity]
+
+    DoorDashTemplateItemInput:
+      type: object
+      properties:
+        name: { type: string }
+        quantity: { type: integer }
+        unit: { type: string, nullable: true }
+        modifiers:
+          type: array
+          items: { $ref: "#/components/schemas/DoorDashTemplateModifierInput" }
+        specialInstructions: { type: string, nullable: true }
+      required: [name]
+
+    DoorDashTemplateSnapshot:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DoorDashTemplateItemInput" }
+        notes: { type: string, nullable: true }
+        specialInstructions: { type: string, nullable: true }
+        substitutionPolicy: { type: string, nullable: true }
+        handoffMode: { type: string, nullable: true }
+      required: [items]
+
+    DoorDashTemplateInput:
+      type: object
+      properties:
+        name: { type: string }
+        fromLatestDraft: { type: boolean }
+        vertical: { type: string }
+        merchantId: { type: string, format: uuid, nullable: true }
+        merchantName: { type: string, nullable: true }
+        deliveryAddressId: { type: string, format: uuid, nullable: true }
+        snapshot: { $ref: "#/components/schemas/DoorDashTemplateSnapshot" }
+      required: [name]
+
+    DoorDashTemplate:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        vertical: { type: string }
+        merchantId: { type: string, format: uuid, nullable: true }
+        merchantName: { type: string, nullable: true }
+        deliveryAddressId: { type: string, format: uuid, nullable: true }
+        snapshot: { type: object, additionalProperties: true }
+        lastUsedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+      required: [id, name, vertical, snapshot, createdAt]
+
+    DoorDashTemplateResponse:
+      type: object
+      properties:
+        template: { $ref: "#/components/schemas/DoorDashTemplate" }
+      required: [template]
+
+    DoorDashTemplateListResponse:
+      type: object
+      properties:
+        templates:
+          type: array
+          items: { $ref: "#/components/schemas/DoorDashTemplate" }
+      required: [templates]
+
+    DoorDashOrderHistoryEntry:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        draftId: { type: string, format: uuid, nullable: true }
+        merchantName: { type: string, nullable: true }
+        vertical: { type: string, nullable: true }
+        totalCents: { type: integer, nullable: true }
+        externalOrderId: { type: string, nullable: true }
+        orderStatus: { type: string }
+        placedAt: { type: string, format: date-time }
+      required: [id, orderStatus, placedAt]
+
+    DoorDashOrderHistoryResponse:
+      type: object
+      properties:
+        orders:
+          type: array
+          items: { $ref: "#/components/schemas/DoorDashOrderHistoryEntry" }
+      required: [orders]
+
+    RestaurantDraftItemInput:
+      type: object
+      properties:
+        name: { type: string }
+        quantity: { type: integer }
+        modifiers:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              quantity: { type: integer }
+            required: [name]
+        specialInstructions: { type: string, nullable: true }
+      required: [name]
+
+    RestaurantDraftPreParsed:
+      type: object
+      properties:
+        merchantName: { type: string, nullable: true }
+        merchantCategory:
+          type: string
+          enum: [restaurant, grocery, convenience, retail, pharmacy, household, unknown]
+          nullable: true
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/RestaurantDraftItemInput" }
+        notes: { type: string, nullable: true }
+        substitutionPolicy: { type: string, nullable: true }
+        budgetCents: { type: integer, nullable: true }
+      required: [items]
+
+    RestaurantDraftRequest:
+      type: object
+      properties:
+        text: { type: string }
+        vertical:
+          type: string
+          enum: [restaurant, grocery, convenience, retail, pharmacy, household, unknown]
+        deliveryAddress: { type: string, nullable: true }
+        deliveryAddressId: { type: string, format: uuid, nullable: true }
+        preParsed: { $ref: "#/components/schemas/RestaurantDraftPreParsed" }
+
+    RestaurantDraftResponse:
+      type: object
+      properties:
+        status: { type: string }
+        draftId: { type: string, format: uuid }
+        storeName: { type: string, nullable: true }
+        storeId: { type: string, nullable: true }
+        vertical: { type: string }
+        itemCount: { type: integer }
+        matchedCount: { type: integer }
+        unmatchedCount: { type: integer }
+        deliveryAddress: { type: string, nullable: true }
+        deliveryAddressId: { type: string, format: uuid, nullable: true }
+        deepLinkUrl: { type: string }
+        spokenReply: { type: string }
+      required: [status, draftId, vertical, itemCount, matchedCount, unmatchedCount, deepLinkUrl, spokenReply]
+
+    MenuMatchRequest:
+      type: object
+      properties:
+        itemName: { type: string }
+        merchantId: { type: string, format: uuid, nullable: true }
+        storeId: { type: string, nullable: true }
+      required: [itemName]
+
+    MenuMatchResponse:
+      type: object
+      properties:
+        matched: { type: boolean }
+        matchedSku: { type: string, nullable: true }
+        matchedName: { type: string, nullable: true }
+        confidence: { type: number }
+        source: { type: string, enum: [menu_cache, match_cache, none] }
+      required: [matched, confidence, source]
 
     # ─── Grocery Voice schemas ────────────────────────────────────────────────
     ParseGroceryPhraseRequest:

@@ -18,9 +18,14 @@ export const SUPPORTED_INTENTS = [
   "doordash_grocery_order",
   "doordash_convenience_order",
   "doordash_retail_order",
+  "doordash_pharmacy_order",
+  "doordash_household_order",
   "doordash_reorder",
   "doordash_order_status",
   "doordash_cart_handoff",
+  "save_doordash_address",
+  "save_doordash_favorite",
+  "save_doordash_template",
   "waze_navigate",
   "waze_next_event",
   "waze_family_pickup",
@@ -66,13 +71,25 @@ Slot guidance:
 - create_family_calendar: { "name"?: string } (e.g. "create a family calendar", "make a kids calendar")
 - create_note: { "title"?: string, "body": string }
 - open_app_section: { "section": "calendar"|"groceries"|"tasks"|"notes"|"meals"|"doordash"|"family"|"ai"|"settings"|"dashboard" }
-- doordash_restaurant_order / _grocery_order / _convenience_order / _retail_order / _cart_handoff:
-    { "merchantName"?: string, "merchantCategory"?: "restaurant"|"grocery"|"convenience"|"retail",
-      "items": [{ "name": string, "quantity"?: number, "modifiers"?: [string], "specialInstructions"?: string }],
+- doordash_restaurant_order / _grocery_order / _convenience_order / _retail_order / _pharmacy_order / _household_order / _cart_handoff:
+    { "merchantName"?: string, "merchantCategory"?: "restaurant"|"grocery"|"convenience"|"retail"|"pharmacy"|"household",
+      "items": [{ "name": string, "quantity"?: number,
+        "modifiers"?: [{"name": string, "quantity"?: number}],
+        "specialInstructions"?: string }],
       "deliveryAddress"?: string, "deliveryTime"?: string, "substitutionPolicy"?: string,
       "budgetCents"?: integer, "notes"?: string }
-- doordash_reorder: {} (no slots needed)
+    Use _pharmacy_order for Walgreens/CVS/Rite Aid; _household_order for Target/Walmart-style multi-item household runs.
+    Modifiers are sub-items: "with 2 toasts" → [{name:"toast", quantity:2}]; "extra cheese, hold pickles" → [{name:"extra cheese",1},{name:"no pickles",1}].
+    Capture full delivery address: "deliver to 8792 West Fairway Dr Baton Rouge LA 70809" → deliveryAddress.
+- doordash_reorder: { "templateId"?: uuid } (no slots needed for "reorder my last"; pass templateId for named reorders)
 - doordash_order_status: {}
+- save_doordash_address: { "label"?: string, "line1": string, "line2"?: string, "city"?: string, "region"?: string,
+    "postalCode"?: string, "country"?: string, "instructions"?: string, "isDefault"?: boolean }
+    ("save my home address as 123 Main St", "remember 8792 West Fairway Dr as Home")
+- save_doordash_favorite: { "name": string, "vertical"?: string, "deepLinkUrl"?: string, "rank"?: integer }
+    ("favorite Canes", "save Chick-fil-A to my favorites")
+- save_doordash_template: { "name"?: string }
+    ("save this as my usual Canes order", "remember this DoorDash order as 'Friday pizza'")
 - waze_navigate: { "destination": string (address or place name) }
 - waze_next_event: { "filterTitle"?: string (e.g. a person's name to disambiguate) }
 - waze_family_pickup: { "filterTitle"?: string }
