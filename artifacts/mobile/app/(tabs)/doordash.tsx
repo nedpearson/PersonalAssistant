@@ -25,6 +25,50 @@ import {
 } from "@workspace/api-client-react";
 import { SkippedStaplesChips } from "@/components/SkippedStaplesChips";
 
+type WebPlaceholder = Window | null;
+
+function openPlaceholderForWeb(): WebPlaceholder {
+  if (Platform.OS !== "web") return null;
+  if (typeof window === "undefined") return null;
+  try {
+    return window.open("", "_blank", "noopener,noreferrer");
+  } catch {
+    return null;
+  }
+}
+
+function closePlaceholder(placeholder: WebPlaceholder): void {
+  if (placeholder && !placeholder.closed) {
+    try {
+      placeholder.close();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+async function openExternal(url: string, placeholder: WebPlaceholder): Promise<void> {
+  if (Platform.OS === "web") {
+    if (placeholder && !placeholder.closed) {
+      try {
+        placeholder.location.href = url;
+        return;
+      } catch {
+        /* fall through to Linking */
+      }
+    }
+    if (typeof window !== "undefined") {
+      window.open(url, "_blank", "noopener,noreferrer");
+      return;
+    }
+  }
+  try {
+    await Linking.openURL(url);
+  } catch {
+    /* deep link target may not be installed */
+  }
+}
+
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
@@ -58,19 +102,22 @@ export default function DoorDashScreen() {
 
   async function handleReorderDraft(draftId: string) {
     if (reorderingDraftId) return;
+    // On web, open a placeholder window synchronously inside the click
+    // handler so popup blockers (and iframe sandboxes) don't suppress
+    // the navigation once the async mutation resolves.
+    const placeholder = openPlaceholderForWeb();
     setReorderingDraftId(draftId);
     try {
       const result = await reorderMutation.mutateAsync({ data: { draftId } });
       await refetchDrafts();
       Alert.alert("New draft created", "Opening DoorDash…");
       if (result?.deepLinkUrl) {
-        try {
-          await Linking.openURL(result.deepLinkUrl);
-        } catch {
-          /* deep link may not be installed; draft still exists */
-        }
+        await openExternal(result.deepLinkUrl, placeholder);
+      } else {
+        closePlaceholder(placeholder);
       }
     } catch {
+      closePlaceholder(placeholder);
       Alert.alert("Couldn't reorder", "Please try again.");
     } finally {
       setReorderingDraftId(null);
@@ -117,6 +164,7 @@ export default function DoorDashScreen() {
       Alert.alert("Select items", "Please select at least one item to order.");
       return;
     }
+    const placeholder = openPlaceholderForWeb();
     try {
       const result = await createHandoff.mutateAsync({
         data: {
@@ -132,8 +180,9 @@ export default function DoorDashScreen() {
         },
       });
       await refetchDrafts();
-      await Linking.openURL(result.deepLinkUrl);
+      await openExternal(result.deepLinkUrl, placeholder);
     } catch {
+      closePlaceholder(placeholder);
       Alert.alert("Error", "Could not open DoorDash. Please try again.");
     }
   }

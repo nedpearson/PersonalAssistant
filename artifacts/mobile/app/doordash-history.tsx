@@ -10,6 +10,7 @@ import {
   RefreshControl,
   Alert,
   Linking,
+  Platform,
 } from "react-native";
 import { Stack, router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -111,6 +112,17 @@ export default function DoorDashHistoryScreen() {
   const performReorder = useCallback(
     async (sourceDraftId: string) => {
       if (reorderingId) return;
+      // Open a placeholder window synchronously on web so popup blockers
+      // and iframe sandboxes don't suppress the navigation after the
+      // async mutation resolves.
+      let placeholder: Window | null = null;
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        try {
+          placeholder = window.open("", "_blank", "noopener,noreferrer");
+        } catch {
+          placeholder = null;
+        }
+      }
       setReorderingId(sourceDraftId);
       try {
         const result = await reorderMutation.mutateAsync({
@@ -119,13 +131,40 @@ export default function DoorDashHistoryScreen() {
         await qc.invalidateQueries({ queryKey });
         Alert.alert("New draft created", "Opening DoorDash…");
         if (result?.deepLinkUrl) {
+          if (Platform.OS === "web") {
+            if (placeholder && !placeholder.closed) {
+              try {
+                placeholder.location.href = result.deepLinkUrl;
+              } catch {
+                if (typeof window !== "undefined") {
+                  window.open(result.deepLinkUrl, "_blank", "noopener,noreferrer");
+                }
+              }
+            } else if (typeof window !== "undefined") {
+              window.open(result.deepLinkUrl, "_blank", "noopener,noreferrer");
+            }
+          } else {
+            try {
+              await Linking.openURL(result.deepLinkUrl);
+            } catch {
+              /* deep link may not be installed; draft still exists */
+            }
+          }
+        } else if (placeholder && !placeholder.closed) {
           try {
-            await Linking.openURL(result.deepLinkUrl);
+            placeholder.close();
           } catch {
-            /* deep link may not be installed; draft still exists */
+            /* ignore */
           }
         }
       } catch {
+        if (placeholder && !placeholder.closed) {
+          try {
+            placeholder.close();
+          } catch {
+            /* ignore */
+          }
+        }
         Alert.alert("Couldn't reorder", "Please try again.");
       } finally {
         setReorderingId(null);
