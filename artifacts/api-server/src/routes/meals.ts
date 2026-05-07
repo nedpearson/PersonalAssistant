@@ -204,6 +204,7 @@ const bulkDoordashBody = z.object({
   recipeIds: z.array(z.string().uuid()).max(100),
   deliveryAddress: z.string().nullable().optional(),
   onlyNames: z.array(z.string()).optional(),
+  recordSkippedAsStaples: z.boolean().optional(),
 });
 
 router.post("/meals/missing-to-doordash/bulk", requireAuth, async (req: AuthRequest, res) => {
@@ -216,6 +217,7 @@ router.post("/meals/missing-to-doordash/bulk", requireAuth, async (req: AuthRequ
     deliveryAddress: parsed.data.deliveryAddress ?? null,
     source: "web",
     onlyNames: parsed.data.onlyNames ?? null,
+    recordSkippedAsStaples: parsed.data.recordSkippedAsStaples ?? false,
   });
   res.status(201).json(result);
 });

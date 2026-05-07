@@ -517,6 +517,7 @@ export async function pushMissingToDoordashBulk(
     deliveryAddress?: string | null;
     source?: "siri" | "web" | "mobile";
     onlyNames?: string[] | null;
+    recordSkippedAsStaples?: boolean;
   } = {},
 ): Promise<BulkPushToDoordashResult> {
   const source: "siri" | "web" | "mobile" = opts.source ?? "web";
@@ -547,10 +548,64 @@ export async function pushMissingToDoordashBulk(
   }
 
   // Empty allow-list ([] explicitly passed) means "send none" — short-circuit
-  // before doing any DB work or building a draft. Mirrors the single-recipe
-  // pushMissingToDoordash semantics.
+  // before building a draft. Mirrors the single-recipe pushMissingToDoordash
+  // semantics. We still compute missing items first when the caller opted
+  // into staple learning, so unchecked items in this all-unchecked path are
+  // recorded as "you usually have this" hints for next time.
   if (allow !== null && allow.size === 0) {
     const list = await getOrCreateDefaultList(userId);
+    if (opts.recordSkippedAsStaples) {
+      try {
+        const ownedRecipes = await db
+          .select({ id: recipesTable.id })
+          .from(recipesTable)
+          .where(
+            and(
+              eq(recipesTable.userId, userId),
+              isNull(recipesTable.deletedAt),
+              inArray(recipesTable.id, uniqueIds),
+            ),
+          );
+        const ownedIds = ownedRecipes.map((r) => r.id);
+        if (ownedIds.length > 0) {
+          const [pantryByNorm, allIngredients] = await Promise.all([
+            loadPantryIndex(userId),
+            db
+              .select()
+              .from(recipeIngredientsTable)
+              .where(
+                and(
+                  eq(recipeIngredientsTable.userId, userId),
+                  isNull(recipeIngredientsTable.deletedAt),
+                  inArray(recipeIngredientsTable.recipeId, ownedIds),
+                ),
+              ),
+          ]);
+          const ingByRecipe = new Map<string, RecipeIngredient[]>();
+          for (const id of ownedIds) ingByRecipe.set(id, []);
+          for (const ing of allIngredients) ingByRecipe.get(ing.recipeId)?.push(ing);
+          const seen = new Set<string>();
+          const skipped: string[] = [];
+          for (const id of ownedIds) {
+            const missing = diffIngredientsAgainstIndex(ingByRecipe.get(id) ?? [], pantryByNorm);
+            for (const m of missing) {
+              const norm = m.name.toLowerCase().trim();
+              if (seen.has(norm)) continue;
+              seen.add(norm);
+              skipped.push(m.name);
+            }
+          }
+          if (skipped.length > 0) {
+            void recordPantryStaples(userId, skipped, {
+              source: "explicit",
+              rowSource: source,
+            });
+          }
+        }
+      } catch {
+        // Learning must never break the user's request.
+      }
+    }
     return {
       status: "nothing_missing",
       listId: list.id,
@@ -731,6 +786,30 @@ export async function pushMissingToDoordashBulk(
   });
 
   invalidateMissingCountsCache(userId);
+
+  // When the caller opts in (preview UI), treat anything the user explicitly
+  // unchecked as a learned "pantry staple" so future previews start with it
+  // pre-unchecked. Fire-and-forget — never blocks or fails the request.
+  if (opts.recordSkippedAsStaples && allow !== null) {
+    const skipped: string[] = [];
+    const seen = new Set<string>();
+    for (const p of plans) {
+      if (p.kind !== "ok") continue;
+      for (const m of p.missing) {
+        const norm = m.name.toLowerCase().trim();
+        if (allow.has(norm)) continue;
+        if (seen.has(norm)) continue;
+        seen.add(norm);
+        skipped.push(m.name);
+      }
+    }
+    if (skipped.length > 0) {
+      void recordPantryStaples(userId, skipped, {
+        source: "explicit",
+        rowSource: source,
+      });
+    }
+  }
 
   if (totalNeeded === 0) {
     return {

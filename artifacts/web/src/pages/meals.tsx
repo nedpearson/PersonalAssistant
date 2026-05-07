@@ -622,13 +622,22 @@ export default function MealsPage() {
         }
       }
       if (onlyNames.length === 0) {
+        // Still call the API with an empty allow-list so the server can learn
+        // every unchecked item as a "you usually have this" staple, then bail.
+        try {
+          await bulkPushDoordash({ data: { recipeIds, onlyNames, recordSkippedAsStaples: true } });
+          await qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
+        } catch {
+          // Learning is best-effort — never block the UX.
+        }
         setPreview(null);
         toast({ title: "Nothing selected", description: "No items were checked." });
         return;
       }
       try {
-        const res = await bulkPushDoordash({ data: { recipeIds, onlyNames } });
+        const res = await bulkPushDoordash({ data: { recipeIds, onlyNames, recordSkippedAsStaples: true } });
         await qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+        await qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
         cookable.mutate({ data: {} });
         setPreview(null);
         if (res.status === "nothing_missing" || res.itemCount === 0) {

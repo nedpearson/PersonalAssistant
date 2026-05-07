@@ -3028,6 +3028,12 @@ export const PushMissingToDoordashBulkBody = zod.object({
     .describe(
       "Optional flat allow-list of ingredient names to send (case-insensitive, trimmed). When omitted, all missing items across all recipes are sent. When provided, items whose normalized name is not in the list are skipped before the DoorDash draft is built.",
     ),
+  recordSkippedAsStaples: zod
+    .boolean()
+    .optional()
+    .describe(
+      "When true and `onlyNames` is provided, any missing ingredients NOT in `onlyNames` are recorded as learned 'pantry staples' for this user so future DoorDash previews can pre-uncheck them.",
+    ),
 });
 
 export const SuggestMealsBody = zod.object({
