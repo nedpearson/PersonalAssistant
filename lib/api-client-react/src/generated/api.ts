@@ -20,6 +20,7 @@ import type {
   AddCalendarAttendeeRequest,
   AddDraftItemRequest,
   AddPantryStapleRequest,
+  AnalyzeFridgeScanRequest,
   ApplyGroceryTemplateRequest,
   ApplyTemplateResult,
   AuthResponse,
@@ -14491,6 +14492,86 @@ export const useRecordFridgeScan = <
   TContext
 > => {
   return useMutation(getRecordFridgeScanMutationOptions(options));
+};
+
+export const getAnalyzeFridgeScanUrl = () => {
+  return `/api/pantry/scans/analyze-image`;
+};
+
+export const analyzeFridgeScan = async (
+  analyzeFridgeScanRequest: AnalyzeFridgeScanRequest,
+  options?: RequestInit,
+): Promise<RecordFridgeScanResponse> => {
+  return customFetch<RecordFridgeScanResponse>(getAnalyzeFridgeScanUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(analyzeFridgeScanRequest),
+  });
+};
+
+export const getAnalyzeFridgeScanMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof analyzeFridgeScan>>,
+    TError,
+    { data: BodyType<AnalyzeFridgeScanRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof analyzeFridgeScan>>,
+  TError,
+  { data: BodyType<AnalyzeFridgeScanRequest> },
+  TContext
+> => {
+  const mutationKey = ["analyzeFridgeScan"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof analyzeFridgeScan>>,
+    { data: BodyType<AnalyzeFridgeScanRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return analyzeFridgeScan(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AnalyzeFridgeScanMutationResult = NonNullable<
+  Awaited<ReturnType<typeof analyzeFridgeScan>>
+>;
+export type AnalyzeFridgeScanMutationBody = BodyType<AnalyzeFridgeScanRequest>;
+export type AnalyzeFridgeScanMutationError = ErrorType<void>;
+
+export const useAnalyzeFridgeScan = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof analyzeFridgeScan>>,
+    TError,
+    { data: BodyType<AnalyzeFridgeScanRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof analyzeFridgeScan>>,
+  TError,
+  { data: BodyType<AnalyzeFridgeScanRequest> },
+  TContext
+> => {
+  return useMutation(getAnalyzeFridgeScanMutationOptions(options));
 };
 
 export const getGetFridgeScanUrl = (id: string) => {

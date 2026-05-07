@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import { Feather } from "@expo/vector-icons";
 import { router, Stack } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
+import * as ImagePicker from "expo-image-picker";
 import {
   useListPantryItems,
   useCreatePantryItem,
@@ -28,6 +29,7 @@ import {
   useGetFridgeScan,
   useConfirmScanItem,
   useRejectScanItem,
+  useAnalyzeFridgeScan,
   getListPantryItemsQueryKey,
   getListPantryStaplesQueryKey,
   getListFridgeScansQueryKey,
@@ -969,11 +971,80 @@ function ScanDetailModal({
 
 function ScansSection() {
   const colors = useColors();
+  const qc = useQueryClient();
   const scansQuery = useListFridgeScans(undefined, {
     query: { queryKey: getListFridgeScansQueryKey() },
   });
+  const analyze = useAnalyzeFridgeScan();
   const scans = scansQuery.data?.scans ?? [];
   const [openScanId, setOpenScanId] = useState<string | null>(null);
+  const isScanning = analyze.isPending;
+
+  async function runScan(asset: ImagePicker.ImagePickerAsset) {
+    if (!asset.base64) {
+      Alert.alert("Couldn't read photo", "Please try a different photo.");
+      return;
+    }
+    const mime = asset.mimeType ?? "image/jpeg";
+    const dataUrl = `data:${mime};base64,${asset.base64}`;
+    try {
+      const result = await analyze.mutateAsync({
+        data: { imageBase64: dataUrl, source: "mobile" },
+      });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: getListFridgeScansQueryKey() }),
+        qc.invalidateQueries({ queryKey: getListPantryItemsQueryKey() }),
+      ]);
+      const detected = result.detectedItems.length;
+      const added = result.pantryItemsUpserted;
+      Alert.alert(
+        "Scan complete",
+        detected === 0
+          ? "I couldn't spot any items. Try a clearer, well-lit photo."
+          : `Detected ${detected} item${detected === 1 ? "" : "s"} · ${added} auto-added to pantry.`,
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : "Couldn't analyze that photo. Please try again.";
+      Alert.alert("Scan failed", message);
+    }
+  }
+
+  async function handleCamera() {
+    if (isScanning) return;
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert("Camera access needed", "Enable camera access in Settings to scan your fridge.");
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      base64: true,
+      quality: 0.6,
+      allowsEditing: false,
+    });
+    if (result.canceled || !result.assets[0]) return;
+    await runScan(result.assets[0]);
+  }
+
+  async function handleLibrary() {
+    if (isScanning) return;
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert("Photo access needed", "Enable photo access in Settings to upload a fridge photo.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      base64: true,
+      quality: 0.6,
+      allowsEditing: false,
+    });
+    if (result.canceled || !result.assets[0]) return;
+    await runScan(result.assets[0]);
+  }
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -982,18 +1053,78 @@ function ScansSection() {
           <Feather name="camera" size={16} color="#14b8a6" />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.cardTitle, { color: colors.foreground }]}>Recent AI scans</Text>
+          <Text style={[styles.cardTitle, { color: colors.foreground }]}>Scan my fridge</Text>
           <Text style={[styles.cardDesc, { color: colors.mutedForeground }]}>
-            Tap a scan to see every detected item, its confidence, and what was auto-added.
+            Snap or upload a photo. AI detects items and auto-adds the high-confidence ones — tap a scan to review the rest.
           </Text>
         </View>
       </View>
 
+      <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
+        <TouchableOpacity
+          onPress={handleCamera}
+          disabled={isScanning}
+          style={{
+            flex: 1,
+            backgroundColor: "#14b8a6",
+            opacity: isScanning ? 0.6 : 1,
+            paddingVertical: 10,
+            borderRadius: 10,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+          }}
+        >
+          {isScanning ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <Feather name="camera" size={14} color="#fff" />
+          )}
+          <Text style={{ color: "#fff", fontSize: 12, fontFamily: "Inter_600SemiBold" }}>
+            {isScanning ? "Scanning…" : "Take photo"}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={handleLibrary}
+          disabled={isScanning}
+          style={{
+            flex: 1,
+            backgroundColor: colors.muted,
+            borderWidth: 1,
+            borderColor: colors.border,
+            opacity: isScanning ? 0.6 : 1,
+            paddingVertical: 10,
+            borderRadius: 10,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+          }}
+        >
+          <Feather name="image" size={14} color={colors.foreground} />
+          <Text style={{ color: colors.foreground, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>
+            Upload photo
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text
+        style={{
+          color: colors.mutedForeground,
+          fontSize: 11,
+          marginTop: 10,
+          fontFamily: "Inter_600SemiBold",
+        }}
+      >
+        Recent scans
+      </Text>
+
       {scansQuery.isLoading ? (
         <ActivityIndicator color={colors.primary} style={{ marginTop: 10 }} />
       ) : scans.length === 0 ? (
-        <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 10 }}>
-          No scans yet. Use voice ("scan my fridge") to start an AI scan.
+        <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 6 }}>
+          No scans yet. Take a photo above or say "scan my fridge".
         </Text>
       ) : (
         <View style={{ marginTop: 4 }}>

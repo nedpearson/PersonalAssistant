@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Response } from "express";
+import express from "express";
 import { z } from "zod/v4";
 import { requireAuth, type AuthRequest } from "../middleware/requireAuth";
 import {
@@ -6,6 +7,7 @@ import {
   listScans,
   getScanWithDetections,
 } from "../services/pantry/fridgeScanService";
+import { analyzeFridgeImage } from "../services/pantry/fridgeVisionService";
 import { findCookableRecipes } from "../services/pantry/cookableRecipesService";
 import {
   db,
@@ -53,6 +55,55 @@ router.post("/pantry/scans", requireAuth, async (req: AuthRequest, res) => {
   const result = await recordScan(req.userId, parsed.data);
   res.status(201).json(result);
 });
+
+// ─── Analyze image (vision) and record scan ──────────────────────────────────
+//
+// Accepts a base64 (or data URL) image, runs OpenAI vision to detect items,
+// then forwards to recordScan. Body limit is bumped on this route only — the
+// global express.json() limit (100kb) is far too small for photo uploads.
+
+const analyzeBody = z.object({
+  imageBase64: z.string().min(100).max(8 * 1024 * 1024),
+  source: z.enum(["web", "mobile", "siri", "ai", "system"]).optional(),
+});
+
+router.post(
+  "/pantry/scans/analyze-image",
+  express.json({ limit: "12mb" }),
+  requireAuth,
+  async (req: AuthRequest, res) => {
+    const parsed = analyzeBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(422).json({ error: "ValidationError", message: parsed.error.message });
+      return;
+    }
+
+    let vision;
+    try {
+      vision = await analyzeFridgeImage(parsed.data.imageBase64);
+    } catch (err) {
+      req.log.error({ err }, "fridge vision analyze failed");
+      res.status(502).json({
+        error: "VisionUnavailable",
+        message: "Couldn't analyze the photo right now. Please try again.",
+      });
+      return;
+    }
+
+    const dataUrl = parsed.data.imageBase64.startsWith("data:")
+      ? parsed.data.imageBase64
+      : `data:image/jpeg;base64,${parsed.data.imageBase64}`;
+
+    const result = await recordScan(req.userId, {
+      imageUrl: dataUrl,
+      visionModel: vision.visionModel,
+      summary: vision.summary,
+      detectedItems: vision.detectedItems,
+      source: parsed.data.source ?? "mobile",
+    });
+    res.status(201).json(result);
+  },
+);
 
 router.get("/pantry/scans", requireAuth, async (req: AuthRequest, res) => {
   const limit = typeof req.query.limit === "string" ? Number(req.query.limit) : undefined;

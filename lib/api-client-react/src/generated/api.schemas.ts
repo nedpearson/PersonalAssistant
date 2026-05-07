@@ -2098,6 +2098,23 @@ export interface RecordFridgeScanRequest {
   source?: RecordFridgeScanRequestSource;
 }
 
+export type AnalyzeFridgeScanRequestSource =
+  (typeof AnalyzeFridgeScanRequestSource)[keyof typeof AnalyzeFridgeScanRequestSource];
+
+export const AnalyzeFridgeScanRequestSource = {
+  web: "web",
+  mobile: "mobile",
+  siri: "siri",
+  ai: "ai",
+  system: "system",
+} as const;
+
+export interface AnalyzeFridgeScanRequest {
+  /** Data URL or raw base64 of a JPEG/PNG photo of the fridge or pantry. Max ~6MB. */
+  imageBase64: string;
+  source?: AnalyzeFridgeScanRequestSource;
+}
+
 export interface RecordFridgeScanResponse {
   scan: FridgeScanItem;
   detectedItems: FridgeDetectedItem[];

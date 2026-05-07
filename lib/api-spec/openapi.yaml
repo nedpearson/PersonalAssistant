@@ -3375,6 +3375,21 @@ paths:
           description: Scan recorded; high-confidence items auto-added to pantry
           content: { application/json: { schema: { $ref: "#/components/schemas/RecordFridgeScanResponse" } } }
 
+  /pantry/scans/analyze-image:
+    post:
+      operationId: analyzeFridgeScan
+      tags: [pantry]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AnalyzeFridgeScanRequest" } } }
+      responses:
+        "201":
+          description: Image analyzed; scan recorded and high-confidence items auto-added
+          content: { application/json: { schema: { $ref: "#/components/schemas/RecordFridgeScanResponse" } } }
+        "422": { description: Invalid image payload }
+        "502": { description: Vision provider error }
+
   /pantry/scans/{id}:
     get:
       operationId: getFridgeScan
@@ -6990,6 +7005,15 @@ components:
           items: { $ref: "#/components/schemas/FridgeDetectedItemInput" }
         source: { type: string, enum: [web, mobile, siri, ai, system] }
       required: [imageUrl]
+
+    AnalyzeFridgeScanRequest:
+      type: object
+      properties:
+        imageBase64:
+          type: string
+          description: Data URL or raw base64 of a JPEG/PNG photo of the fridge or pantry. Max ~6MB.
+        source: { type: string, enum: [web, mobile, siri, ai, system] }
+      required: [imageBase64]
 
     RecordFridgeScanResponse:
       type: object

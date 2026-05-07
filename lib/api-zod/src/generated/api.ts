@@ -3603,6 +3603,15 @@ export const RecordFridgeScanBody = zod.object({
   source: zod.enum(["web", "mobile", "siri", "ai", "system"]).optional(),
 });
 
+export const AnalyzeFridgeScanBody = zod.object({
+  imageBase64: zod
+    .string()
+    .describe(
+      "Data URL or raw base64 of a JPEG\/PNG photo of the fridge or pantry. Max ~6MB.",
+    ),
+  source: zod.enum(["web", "mobile", "siri", "ai", "system"]).optional(),
+});
+
 export const GetFridgeScanParams = zod.object({
   id: zod.coerce.string().uuid(),
 });

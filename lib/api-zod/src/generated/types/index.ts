@@ -10,6 +10,8 @@ export * from "./addCalendarAttendeeRequest";
 export * from "./addDraftItemRequest";
 export * from "./addPantryStapleRequest";
 export * from "./addPantryStapleRequestSource";
+export * from "./analyzeFridgeScanRequest";
+export * from "./analyzeFridgeScanRequestSource";
 export * from "./applyGroceryTemplateRequest";
 export * from "./applyTemplateResult";
 export * from "./authResponse";
