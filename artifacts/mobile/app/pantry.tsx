@@ -27,6 +27,7 @@ import {
   useListFridgeScans,
   useListLearnedPreferences,
   useCreateLearnedPreference,
+  useDeleteLearnedPreference,
   useGetFridgeScan,
   useConfirmScanItem,
   useRejectScanItem,
@@ -92,15 +93,17 @@ function StaplesSection() {
   const learnedQ = useListLearnedPreferences(STAPLES_DISMISS_PARAMS, {
     query: { queryKey: STAPLES_DISMISS_QUERY_KEY },
   });
-  const suggestionsDismissed = useMemo(
+  const dismissedItem = useMemo(
     () =>
-      (learnedQ.data?.items ?? []).some(
+      (learnedQ.data?.items ?? []).find(
         (p) => p.key === STAPLES_DISMISS_KEY && p.value?.value === true,
       ),
     [learnedQ.data],
   );
+  const suggestionsDismissed = !!dismissedItem;
   const dismissReady = !learnedQ.isLoading;
   const setDismissedFlag = useCreateLearnedPreference();
+  const deleteLearnedPref = useDeleteLearnedPreference();
   const [pendingSuggestion, setPendingSuggestion] = useState<string | null>(null);
   const stapleNameSet = useMemo(
     () => new Set(staples.map((s) => s.name.toLowerCase().trim())),
@@ -116,6 +119,19 @@ function StaplesSection() {
     !suggestionsDismissed &&
     staples.length === 0 &&
     visibleSuggestions.length > 0;
+
+  function restoreSuggestions() {
+    if (!dismissedItem) return;
+    deleteLearnedPref.mutate(
+      { id: dismissedItem.id },
+      {
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: STAPLES_DISMISS_QUERY_KEY });
+        },
+        onError: () => Alert.alert("Couldn't restore suggestions", "Please try again."),
+      },
+    );
+  }
 
   function dismissSuggestions() {
     setDismissedFlag.mutate(
@@ -244,6 +260,23 @@ function StaplesSection() {
           <Feather name="plus" size={16} color="#fff" />
         </TouchableOpacity>
       </View>
+
+      {dismissReady && suggestionsDismissed && visibleSuggestions.length > 0 ? (
+        <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
+            Staple suggestions are hidden.
+          </Text>
+          <Pressable
+            onPress={restoreSuggestions}
+            disabled={deleteLearnedPref.isPending}
+            hitSlop={8}
+          >
+            <Text style={{ color: "#0d9488", fontSize: 11, fontFamily: "Inter_600SemiBold", opacity: deleteLearnedPref.isPending ? 0.5 : 1 }}>
+              {deleteLearnedPref.isPending ? "Restoring…" : "Show suggestions again"}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       {showSuggestions ? (
         <View style={{ marginTop: 12 }}>

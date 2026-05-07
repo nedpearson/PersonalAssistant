@@ -12,6 +12,7 @@ import {
   useRemovePantryStaple,
   useListLearnedPreferences,
   useCreateLearnedPreference,
+  useDeleteLearnedPreference,
   useGetFridgeScan,
   useConfirmScanItem,
   useRejectScanItem,
@@ -252,15 +253,18 @@ function StaplesSection() {
   const staples = data?.staples ?? [];
 
   const learnedQ = useListLearnedPreferences(STAPLES_DISMISS_PARAMS);
-  const suggestionsDismissed = useMemo(
+  const dismissedItem = useMemo(
     () =>
-      (learnedQ.data?.items ?? []).some(
+      (learnedQ.data?.items ?? []).find(
         (p) => p.key === STAPLES_DISMISS_KEY && p.value?.value === true,
       ),
     [learnedQ.data],
   );
+  const suggestionsDismissed = !!dismissedItem;
   const dismissReady = !learnedQ.isLoading;
   const { mutate: setDismissedFlag } = useCreateLearnedPreference();
+  const { mutate: deleteLearnedPref, isPending: restoringSuggestions } =
+    useDeleteLearnedPreference();
   const [pendingSuggestion, setPendingSuggestion] = useState<string | null>(null);
   const stapleNameSet = useMemo(
     () => new Set(staples.map((s) => s.name.toLowerCase().trim())),
@@ -280,6 +284,24 @@ function StaplesSection() {
     !suggestionsDismissed &&
     staples.length === 0 &&
     visibleSuggestions.length > 0;
+
+  function restoreSuggestions() {
+    if (!dismissedItem) return;
+    deleteLearnedPref(
+      { id: dismissedItem.id },
+      {
+        onSuccess: () => {
+          void qc.invalidateQueries({
+            queryKey: getListLearnedPreferencesQueryKey(STAPLES_DISMISS_PARAMS),
+          });
+          toast({ title: "Staple suggestions back on" });
+        },
+        onError: () => {
+          toast({ title: "Couldn't restore suggestions", variant: "destructive" });
+        },
+      },
+    );
+  }
 
   function dismissSuggestions() {
     setDismissedFlag(
@@ -368,6 +390,20 @@ function StaplesSection() {
           {adding ? "Adding…" : "Add staple"}
         </button>
       </form>
+      {dismissReady && suggestionsDismissed && visibleSuggestions.length > 0 ? (
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-5 py-2.5">
+          <p className="text-[11px] text-zinc-500">
+            Staple suggestions are hidden.
+          </p>
+          <button
+            onClick={restoreSuggestions}
+            disabled={restoringSuggestions}
+            className="text-[11px] font-medium text-teal-700 hover:text-teal-800 disabled:opacity-50 transition-colors"
+          >
+            {restoringSuggestions ? "Restoring…" : "Show suggestions again"}
+          </button>
+        </div>
+      ) : null}
       {showSuggestions ? (
         <div className="border-b border-zinc-100 px-5 py-3">
           <div className="mb-2 flex items-center justify-between">
