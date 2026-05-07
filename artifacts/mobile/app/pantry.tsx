@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  Modal,
 } from "react-native";
 import { useMemo, useState } from "react";
 import { Feather } from "@expo/vector-icons";
@@ -24,16 +25,22 @@ import {
   useListFridgeScans,
   useListLearnedPreferences,
   useCreateLearnedPreference,
+  useGetFridgeScan,
+  useConfirmScanItem,
+  useRejectScanItem,
   getListPantryItemsQueryKey,
   getListPantryStaplesQueryKey,
   getListFridgeScansQueryKey,
   getListLearnedPreferencesQueryKey,
+  getGetFridgeScanQueryKey,
 } from "@workspace/api-client-react";
 import type {
   PantryItemDetail,
   PantryStaple,
   CreatePantryItemRequestLocation,
+  FridgeDetectedItem,
 } from "@workspace/api-client-react";
+
 import { useColors } from "@/hooks/useColors";
 
 const LOCATIONS = ["pantry", "fridge", "freezer"] as const;
@@ -631,12 +638,342 @@ function ItemsSection({ location }: { location: Location }) {
   );
 }
 
+function isAutoAdded(d: FridgeDetectedItem): boolean {
+  return !!d.pantryItemId;
+}
+
+function confidenceLabel(c: number | null | undefined): string {
+  if (c === null || c === undefined) return "—";
+  return `${Math.round(c * 100)}%`;
+}
+
+function DetectedItemRow({
+  scanId,
+  item,
+}: {
+  scanId: string;
+  item: FridgeDetectedItem;
+}) {
+  const colors = useColors();
+  const qc = useQueryClient();
+  const confirmMutation = useConfirmScanItem();
+  const rejectMutation = useRejectScanItem();
+  const autoAdded = isAutoAdded(item);
+
+  function invalidateAfterChange() {
+    qc.invalidateQueries({ queryKey: getGetFridgeScanQueryKey(scanId) });
+    qc.invalidateQueries({ queryKey: getListPantryItemsQueryKey() });
+    qc.invalidateQueries({ queryKey: getListFridgeScansQueryKey() });
+  }
+
+  function handleAccept() {
+    confirmMutation.mutate(
+      {
+        id: scanId,
+        itemId: item.id,
+        data: {
+          quantity: item.estimatedQuantity ?? 1,
+          unit: item.unit ?? null,
+        },
+      },
+      {
+        onSuccess: invalidateAfterChange,
+        onError: () => Alert.alert("Couldn't add item", "Please try again."),
+      },
+    );
+  }
+
+  function handleReject() {
+    rejectMutation.mutate(
+      { id: scanId, itemId: item.id },
+      {
+        onSuccess: invalidateAfterChange,
+        onError: () => Alert.alert("Couldn't dismiss item", "Please try again."),
+      },
+    );
+  }
+
+  const badgeStyle = autoAdded
+    ? { bg: "#dcfce7", border: "#86efac", fg: "#166534", icon: "check-circle" as const, label: "Added to pantry" }
+    : { bg: "#fef3c7", border: "#fcd34d", fg: "#92400e", icon: "alert-circle" as const, label: "Needs review" };
+
+  const busy = confirmMutation.isPending || rejectMutation.isPending;
+
+  return (
+    <View
+      style={{
+        paddingVertical: 10,
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
+        gap: 6,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Text
+            style={{
+              color: colors.foreground,
+              fontSize: 14,
+              fontFamily: "Inter_600SemiBold",
+            }}
+          >
+            {item.name}
+          </Text>
+          <Text style={{ color: colors.mutedForeground, fontSize: 11, marginTop: 2 }}>
+            {[
+              item.category,
+              item.estimatedQuantity != null
+                ? `~${item.estimatedQuantity}${item.unit ? ` ${item.unit}` : ""}`
+                : item.unit,
+              `Confidence ${confidenceLabel(item.confidence)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+        </View>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 4,
+            backgroundColor: badgeStyle.bg,
+            borderColor: badgeStyle.border,
+            borderWidth: 1,
+            borderRadius: 999,
+            paddingHorizontal: 8,
+            paddingVertical: 3,
+          }}
+        >
+          <Feather name={badgeStyle.icon} size={11} color={badgeStyle.fg} />
+          <Text style={{ color: badgeStyle.fg, fontSize: 11, fontFamily: "Inter_500Medium" }}>
+            {badgeStyle.label}
+          </Text>
+        </View>
+      </View>
+
+      {!autoAdded ? (
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 2 }}>
+          <TouchableOpacity
+            onPress={handleAccept}
+            disabled={busy}
+            style={{
+              flex: 1,
+              backgroundColor: "#0ea5e9",
+              opacity: busy ? 0.5 : 1,
+              paddingVertical: 8,
+              borderRadius: 8,
+              alignItems: "center",
+              flexDirection: "row",
+              justifyContent: "center",
+              gap: 6,
+            }}
+          >
+            <Feather name="plus" size={12} color="#fff" />
+            <Text style={{ color: "#fff", fontSize: 12, fontFamily: "Inter_600SemiBold" }}>
+              {confirmMutation.isPending ? "Adding…" : "Add to pantry"}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleReject}
+            disabled={busy}
+            style={{
+              backgroundColor: colors.muted,
+              opacity: busy ? 0.5 : 1,
+              paddingVertical: 8,
+              paddingHorizontal: 12,
+              borderRadius: 8,
+              alignItems: "center",
+              flexDirection: "row",
+              gap: 6,
+            }}
+          >
+            <Feather name="x" size={12} color={colors.foreground} />
+            <Text style={{ color: colors.foreground, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>
+              Dismiss
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function ScanDetailModal({
+  scanId,
+  visible,
+  onClose,
+}: {
+  scanId: string | null;
+  visible: boolean;
+  onClose: () => void;
+}) {
+  const colors = useColors();
+  const detailQuery = useGetFridgeScan(scanId ?? "", {
+    query: {
+      queryKey: getGetFridgeScanQueryKey(scanId ?? ""),
+      enabled: !!scanId && visible,
+    },
+  });
+
+  const data = detailQuery.data;
+  const detected = data?.detectedItems ?? [];
+  const autoAddedCount = detected.filter(isAutoAdded).length;
+  const reviewCount = detected.length - autoAddedCount;
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={onClose}
+    >
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+          }}
+        >
+          <View style={[styles.iconBox, { backgroundColor: "#14b8a618" }]}>
+            <Feather name="camera" size={16} color="#14b8a6" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.foreground, fontSize: 15, fontFamily: "Inter_600SemiBold" }}>
+              Scan details
+            </Text>
+            {data?.scan ? (
+              <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
+                {formatScanDate(data.scan.scannedAt)}
+                {data.scan.visionModel ? ` · ${data.scan.visionModel}` : ""}
+              </Text>
+            ) : null}
+          </View>
+          <Pressable onPress={onClose} style={{ padding: 6 }}>
+            <Feather name="x" size={20} color={colors.foreground} />
+          </Pressable>
+        </View>
+
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 12 }}>
+          {detailQuery.isLoading ? (
+            <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
+          ) : detailQuery.isError || !data ? (
+            <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>
+              Couldn't load this scan. Pull to refresh or try again later.
+            </Text>
+          ) : (
+            <>
+              {data.scan.summary ? (
+                <View
+                  style={[
+                    styles.card,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: colors.foreground,
+                      fontSize: 13,
+                      fontFamily: "Inter_500Medium",
+                    }}
+                  >
+                    {data.scan.summary}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <View
+                  style={[
+                    styles.statBox,
+                    { backgroundColor: "#dcfce7", borderColor: "#86efac" },
+                  ]}
+                >
+                  <Text style={{ color: "#166534", fontSize: 18, fontFamily: "Inter_700Bold" }}>
+                    {autoAddedCount}
+                  </Text>
+                  <Text style={{ color: "#166534", fontSize: 11 }}>Auto-added</Text>
+                </View>
+                <View
+                  style={[
+                    styles.statBox,
+                    { backgroundColor: "#fef3c7", borderColor: "#fcd34d" },
+                  ]}
+                >
+                  <Text style={{ color: "#92400e", fontSize: 18, fontFamily: "Inter_700Bold" }}>
+                    {reviewCount}
+                  </Text>
+                  <Text style={{ color: "#92400e", fontSize: 11 }}>Need review</Text>
+                </View>
+                <View
+                  style={[
+                    styles.statBox,
+                    { backgroundColor: colors.muted, borderColor: colors.border },
+                  ]}
+                >
+                  <Text
+                    style={{ color: colors.foreground, fontSize: 18, fontFamily: "Inter_700Bold" }}
+                  >
+                    {detected.length}
+                  </Text>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>Detected</Text>
+                </View>
+              </View>
+
+              <View
+                style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+              >
+                <Text
+                  style={{
+                    color: colors.foreground,
+                    fontSize: 13,
+                    fontFamily: "Inter_600SemiBold",
+                    marginBottom: 4,
+                  }}
+                >
+                  Detected items
+                </Text>
+                <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
+                  High-confidence detections were added to your pantry automatically. Review the
+                  rest and accept the ones you have.
+                </Text>
+                {detected.length === 0 ? (
+                  <Text
+                    style={{
+                      color: colors.mutedForeground,
+                      fontSize: 12,
+                      marginTop: 12,
+                    }}
+                  >
+                    Nothing was detected in this scan.
+                  </Text>
+                ) : (
+                  <View style={{ marginTop: 4 }}>
+                    {detected.map((item) => (
+                      <DetectedItemRow key={item.id} scanId={data.scan.id} item={item} />
+                    ))}
+                  </View>
+                )}
+              </View>
+            </>
+          )}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
 function ScansSection() {
   const colors = useColors();
   const scansQuery = useListFridgeScans(undefined, {
     query: { queryKey: getListFridgeScansQueryKey() },
   });
   const scans = scansQuery.data?.scans ?? [];
+  const [openScanId, setOpenScanId] = useState<string | null>(null);
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -647,7 +984,7 @@ function ScansSection() {
         <View style={{ flex: 1 }}>
           <Text style={[styles.cardTitle, { color: colors.foreground }]}>Recent AI scans</Text>
           <Text style={[styles.cardDesc, { color: colors.mutedForeground }]}>
-            Scans use computer vision to detect items and add them automatically.
+            Tap a scan to see every detected item, its confidence, and what was auto-added.
           </Text>
         </View>
       </View>
@@ -661,16 +998,18 @@ function ScansSection() {
       ) : (
         <View style={{ marginTop: 4 }}>
           {scans.slice(0, 5).map((scan) => (
-            <View
+            <Pressable
               key={scan.id}
-              style={{
+              onPress={() => setOpenScanId(scan.id)}
+              style={({ pressed }) => ({
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 10,
-                paddingVertical: 8,
+                paddingVertical: 10,
                 borderTopWidth: 1,
                 borderTopColor: colors.border,
-              }}
+                opacity: pressed ? 0.6 : 1,
+              })}
             >
               <View
                 style={{
@@ -692,13 +1031,20 @@ function ScansSection() {
                   {scan.summary || `Fridge scan · ${scan.detectedCount} item${scan.detectedCount === 1 ? "" : "s"}`}
                 </Text>
                 <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
-                  {formatScanDate(scan.scannedAt)}
+                  {formatScanDate(scan.scannedAt)} · {scan.detectedCount} detected
                 </Text>
               </View>
-            </View>
+              <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
+            </Pressable>
           ))}
         </View>
       )}
+
+      <ScanDetailModal
+        scanId={openScanId}
+        visible={openScanId !== null}
+        onClose={() => setOpenScanId(null)}
+      />
     </View>
   );
 }
@@ -800,5 +1146,13 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     alignItems: "center",
     borderRadius: 8,
+  },
+  statBox: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: "center",
+    gap: 2,
   },
 });
