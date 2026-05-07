@@ -41,6 +41,19 @@ export default function DoorDashOrderHistoryPage() {
     return orders.filter((o) => (o.merchantName ?? "").toLowerCase().includes(q));
   }, [orders, merchantFilter]);
 
+  const totalSpentCents = useMemo(
+    () =>
+      filtered.reduce(
+        (sum, o) => (typeof o.totalCents === "number" ? sum + o.totalCents : sum),
+        0,
+      ),
+    [filtered],
+  );
+  const countedOrders = useMemo(
+    () => filtered.filter((o) => typeof o.totalCents === "number").length,
+    [filtered],
+  );
+
   async function refreshOrders() {
     await queryClient.invalidateQueries({
       queryKey: getListDoorDashOrderHistoryQueryKey({ limit: 200 }),
@@ -87,6 +100,19 @@ export default function DoorDashOrderHistoryPage() {
             </p>
           </div>
         </div>
+        {countedOrders > 0 && (
+          <div className="text-right" data-testid="order-history-total-spent">
+            <p className="text-[11px] uppercase tracking-wide text-zinc-500">
+              Total spent
+            </p>
+            <p className="text-lg font-semibold text-zinc-900">
+              ${(totalSpentCents / 100).toFixed(2)}
+            </p>
+            <p className="text-[11px] text-zinc-400">
+              across {countedOrders} order{countedOrders !== 1 ? "s" : ""}
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="flex-1 overflow-auto px-6 py-6">

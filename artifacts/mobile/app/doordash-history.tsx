@@ -65,6 +65,19 @@ export default function DoorDashHistoryScreen() {
     return orders.filter((o) => (o.merchantName ?? "").toLowerCase().includes(q));
   }, [orders, filter]);
 
+  const totalSpentCents = useMemo(
+    () =>
+      filtered.reduce(
+        (sum, o) => (typeof o.totalCents === "number" ? sum + o.totalCents : sum),
+        0,
+      ),
+    [filtered],
+  );
+  const countedOrders = useMemo(
+    () => filtered.filter((o) => typeof o.totalCents === "number").length,
+    [filtered],
+  );
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await refetch();
@@ -104,6 +117,27 @@ export default function DoorDashHistoryScreen() {
   return (
     <>
       <Stack.Screen options={{ title: "All past orders" }} />
+      {countedOrders > 0 && (
+        <View
+          style={[
+            styles.totalBar,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+          testID="order-history-total-spent"
+        >
+          <Text style={[styles.totalLabel, { color: colors.mutedForeground }]}>
+            Total spent
+          </Text>
+          <View style={styles.totalRight}>
+            <Text style={[styles.totalAmount, { color: colors.foreground }]}>
+              ${(totalSpentCents / 100).toFixed(2)}
+            </Text>
+            <Text style={[styles.totalSub, { color: colors.mutedForeground }]}>
+              across {countedOrders} order{countedOrders !== 1 ? "s" : ""}
+            </Text>
+          </View>
+        </View>
+      )}
       <ScrollView
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={styles.container}
@@ -250,6 +284,23 @@ export default function DoorDashHistoryScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 10, paddingBottom: 40 },
+  totalBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  totalLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  totalRight: { alignItems: "flex-end" },
+  totalAmount: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
+  totalSub: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
   filterRow: {
     flexDirection: "row",
     alignItems: "center",
