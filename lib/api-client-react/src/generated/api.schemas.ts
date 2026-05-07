@@ -1489,6 +1489,110 @@ export interface NavigateResponse {
   spokenReply: string;
 }
 
+export interface GoogleHomeCommandInput {
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  text: string;
+  accountLinkToken?: string | null;
+  timestamp?: string | number | null;
+  signature?: string | null;
+  requestId?: string | null;
+  sourceLabel?: string | null;
+}
+
+export type IntegrationWebhookInputProvider =
+  (typeof IntegrationWebhookInputProvider)[keyof typeof IntegrationWebhookInputProvider];
+
+export const IntegrationWebhookInputProvider = {
+  ifttt: "ifttt",
+  zapier: "zapier",
+} as const;
+
+export interface IntegrationWebhookInput {
+  provider: IntegrationWebhookInputProvider;
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  text: string;
+  sourceLabel?: string | null;
+  accountLinkToken?: string | null;
+  timestamp?: string | number | null;
+  signature?: string | null;
+  requestId?: string | null;
+}
+
+export type ExternalVoiceCommandResponseStatus =
+  (typeof ExternalVoiceCommandResponseStatus)[keyof typeof ExternalVoiceCommandResponseStatus];
+
+export const ExternalVoiceCommandResponseStatus = {
+  executed: "executed",
+  draft: "draft",
+  needs_confirmation: "needs_confirmation",
+  unknown: "unknown",
+  error: "error",
+} as const;
+
+export interface ExternalVoiceCommandResponse {
+  captureId: string;
+  intent: string;
+  status: ExternalVoiceCommandResponseStatus;
+  spokenReply: string;
+  deepLink?: string | null;
+  objectType?: string | null;
+  objectId?: string | null;
+  logId: string;
+}
+
+export type ExternalVoiceErrorResponseError =
+  (typeof ExternalVoiceErrorResponseError)[keyof typeof ExternalVoiceErrorResponseError];
+
+export const ExternalVoiceErrorResponseError = {
+  unknown_account: "unknown_account",
+  provider_mismatch: "provider_mismatch",
+  missing_timestamp: "missing_timestamp",
+  missing_signature: "missing_signature",
+  skew: "skew",
+  mismatch: "mismatch",
+  ValidationError: "ValidationError",
+  Unauthorized: "Unauthorized",
+} as const;
+
+export interface ExternalVoiceErrorResponse {
+  error: ExternalVoiceErrorResponseError;
+  message: string;
+  logId?: string | null;
+}
+
+export type GoogleHomeStatusProvider =
+  (typeof GoogleHomeStatusProvider)[keyof typeof GoogleHomeStatusProvider];
+
+export const GoogleHomeStatusProvider = {
+  google_home: "google_home",
+  ifttt: "ifttt",
+  zapier: "zapier",
+} as const;
+
+export interface GoogleHomeStatus {
+  linked: boolean;
+  provider: GoogleHomeStatusProvider;
+  accountLinkToken?: string | null;
+  signingSecret?: string | null;
+  linkedAt?: string | null;
+  lastUsedAt?: string | null;
+  status?: string | null;
+}
+
+export interface GoogleHomeStatusResponse {
+  status: GoogleHomeStatus;
+}
+
+export interface GoogleHomeUnlinkResponse {
+  unlinked: boolean;
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;

@@ -16,6 +16,8 @@ import voiceRouter from "./voice";
 import commandsRouter from "./commands";
 import alarmsRouter from "./alarms";
 import navigationRouter from "./navigation";
+import googleHomeRouter from "./googleHome";
+import integrationsWebhookRouter from "./integrationsWebhook";
 
 const router: IRouter = Router();
 
@@ -36,5 +38,7 @@ router.use(voiceRouter);
 router.use(commandsRouter);
 router.use(alarmsRouter);
 router.use(navigationRouter);
+router.use(googleHomeRouter);
+router.use(integrationsWebhookRouter);
 
 export default router;

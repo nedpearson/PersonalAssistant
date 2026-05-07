@@ -1,5 +1,6 @@
 import {
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -42,3 +43,86 @@ export const insertIntegrationHealthSchema = createInsertSchema(integrationHealt
 export const selectIntegrationHealthSchema = createSelectSchema(integrationHealthTable);
 export type IntegrationHealth = typeof integrationHealthTable.$inferSelect;
 export type InsertIntegrationHealth = typeof integrationHealthTable.$inferInsert;
+
+/**
+ * External voice integrations (Phase 13).
+ *
+ * One row per (user, provider). Provider is one of:
+ *   - "google_home" — Google Assistant / Google Home / Gemini handoff
+ *   - "ifttt"       — IFTTT webhook fallback
+ *   - "zapier"      — Zapier webhook fallback
+ *
+ * Webhook callers authenticate by sending the user's `accountLinkToken` plus an
+ * HMAC-SHA256 signature (using `signingSecret`) over `${timestamp}.${accountLinkToken}.${text}`.
+ * No Bearer token is required on the webhook surface — the per-user secret IS
+ * the auth.
+ */
+export const externalVoiceIntegrationsTable = pgTable(
+  "external_voice_integrations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    provider: varchar("provider", { length: 32 }).notNull(),
+    accountLinkToken: text("account_link_token").notNull(),
+    signingSecret: text("signing_secret").notNull(),
+    linkedAt: timestamp("linked_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    ...syncCols,
+  },
+  (t) => [
+    uniqueIndex("ext_voice_int_user_provider_uq").on(t.userId, t.provider),
+    uniqueIndex("ext_voice_int_token_uq").on(t.accountLinkToken),
+    index("ext_voice_int_provider_idx").on(t.provider),
+    index("ext_voice_int_status_idx").on(t.status),
+  ],
+);
+
+export const insertExternalVoiceIntegrationSchema = createInsertSchema(externalVoiceIntegrationsTable);
+export const selectExternalVoiceIntegrationSchema = createSelectSchema(externalVoiceIntegrationsTable);
+export type ExternalVoiceIntegration = typeof externalVoiceIntegrationsTable.$inferSelect;
+export type InsertExternalVoiceIntegration = typeof externalVoiceIntegrationsTable.$inferInsert;
+
+/**
+ * Append-only audit log for every external voice command we receive,
+ * regardless of whether the signature verified or the command executed.
+ *
+ * `voiceCaptureId` is intentionally NOT a hard FK (mirrors the pattern used by
+ * calendar_events.familyMemberId) — enforce in app code.
+ */
+export const externalVoiceCommandLogsTable = pgTable(
+  "external_voice_command_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").references(() => usersTable.id, { onDelete: "set null" }),
+    integrationId: uuid("integration_id"),
+    provider: varchar("provider", { length: 32 }).notNull(),
+    sourceLabel: varchar("source_label", { length: 64 }).notNull(),
+    rawText: text("raw_text").notNull(),
+    requestId: varchar("request_id", { length: 128 }),
+    signatureValid: integer("signature_valid").notNull().default(0),
+    voiceCaptureId: uuid("voice_capture_id"),
+    executedIntent: varchar("executed_intent", { length: 64 }),
+    executionStatus: varchar("execution_status", { length: 32 }),
+    errorMessage: text("error_message"),
+    ipAddress: varchar("ip_address", { length: 64 }),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    ...syncCols,
+  },
+  (t) => [
+    index("ext_voice_log_user_idx").on(t.userId),
+    index("ext_voice_log_integration_idx").on(t.integrationId),
+    index("ext_voice_log_provider_idx").on(t.provider),
+    index("ext_voice_log_received_idx").on(t.receivedAt),
+  ],
+);
+
+export const insertExternalVoiceCommandLogSchema = createInsertSchema(externalVoiceCommandLogsTable);
+export const selectExternalVoiceCommandLogSchema = createSelectSchema(externalVoiceCommandLogsTable);
+export type ExternalVoiceCommandLog = typeof externalVoiceCommandLogsTable.$inferSelect;
+export type InsertExternalVoiceCommandLog = typeof externalVoiceCommandLogsTable.$inferInsert;

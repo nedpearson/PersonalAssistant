@@ -1,0 +1,147 @@
+/**
+ * Google Home / Assistant / Gemini integration management (Phase 13).
+ *
+ * Owns per-user (provider="google_home") rows in `external_voice_integrations`.
+ * Linking generates a fresh `accountLinkToken` and `signingSecret`; both are
+ * returned ONCE so the user can paste them into the Assistant routine / IFTTT
+ * applet that proxies "Hey Google, tell LifeFlow ..." commands to our webhook.
+ *
+ * `getStatus` is the only call that returns the secret AFTER linking — it is
+ * still needed by IFTTT/Zapier-style routines that may re-prompt the user. To
+ * rotate, call `linkAccount` again (it overwrites in place).
+ */
+import { db } from "@workspace/db";
+import { externalVoiceIntegrationsTable, type ExternalVoiceIntegration } from "@workspace/db/schema";
+import { and, eq } from "drizzle-orm";
+import {
+  generateAccountLinkToken,
+  generateSigningSecret,
+} from "./webhookAuthService";
+
+export type ExternalProvider = "google_home" | "ifttt" | "zapier";
+
+export interface IntegrationStatus {
+  linked: boolean;
+  provider: ExternalProvider;
+  accountLinkToken: string | null;
+  signingSecret: string | null;
+  linkedAt: Date | null;
+  lastUsedAt: Date | null;
+  status: string | null;
+}
+
+async function getRow(userId: string, provider: ExternalProvider): Promise<ExternalVoiceIntegration | null> {
+  const [row] = await db
+    .select()
+    .from(externalVoiceIntegrationsTable)
+    .where(
+      and(
+        eq(externalVoiceIntegrationsTable.userId, userId),
+        eq(externalVoiceIntegrationsTable.provider, provider),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+export async function getStatus(userId: string, provider: ExternalProvider = "google_home"): Promise<IntegrationStatus> {
+  const row = await getRow(userId, provider);
+  if (!row || row.status !== "active") {
+    return {
+      linked: false,
+      provider,
+      accountLinkToken: null,
+      signingSecret: null,
+      linkedAt: null,
+      lastUsedAt: null,
+      status: row?.status ?? null,
+    };
+  }
+  return {
+    linked: true,
+    provider,
+    accountLinkToken: row.accountLinkToken,
+    signingSecret: row.signingSecret,
+    linkedAt: row.linkedAt,
+    lastUsedAt: row.lastUsedAt,
+    status: row.status,
+  };
+}
+
+export async function linkAccount(
+  userId: string,
+  provider: ExternalProvider = "google_home",
+  source: "web" | "mobile" | "siri" | "ai" | "google" | "system" = "web",
+): Promise<IntegrationStatus> {
+  const accountLinkToken = generateAccountLinkToken();
+  const signingSecret = generateSigningSecret();
+  const now = new Date();
+
+  // Atomic upsert on the (user_id, provider) unique index. Avoids the race
+  // window between SELECT and INSERT/UPDATE that two simultaneous link calls
+  // would otherwise hit (would surface as 23505 duplicate key error).
+  await db
+    .insert(externalVoiceIntegrationsTable)
+    .values({
+      userId,
+      provider,
+      accountLinkToken,
+      signingSecret,
+      linkedAt: now,
+      status: "active",
+      source,
+    })
+    .onConflictDoUpdate({
+      target: [externalVoiceIntegrationsTable.userId, externalVoiceIntegrationsTable.provider],
+      set: {
+        accountLinkToken,
+        signingSecret,
+        linkedAt: now,
+        status: "active",
+        updatedAt: now,
+        source,
+      },
+    });
+
+  return {
+    linked: true,
+    provider,
+    accountLinkToken,
+    signingSecret,
+    linkedAt: now,
+    lastUsedAt: null,
+    status: "active",
+  };
+}
+
+export async function unlinkAccount(
+  userId: string,
+  provider: ExternalProvider = "google_home",
+): Promise<{ unlinked: boolean }> {
+  const existing = await getRow(userId, provider);
+  if (!existing) return { unlinked: false };
+  await db
+    .update(externalVoiceIntegrationsTable)
+    .set({ status: "disconnected", updatedAt: new Date() })
+    .where(eq(externalVoiceIntegrationsTable.id, existing.id));
+  return { unlinked: true };
+}
+
+export async function findActiveByAccountLinkToken(
+  accountLinkToken: string,
+): Promise<ExternalVoiceIntegration | null> {
+  const [row] = await db
+    .select()
+    .from(externalVoiceIntegrationsTable)
+    .where(eq(externalVoiceIntegrationsTable.accountLinkToken, accountLinkToken))
+    .limit(1);
+  if (!row || row.status !== "active") return null;
+  return row;
+}
+
+export async function touchLastUsed(integrationId: string): Promise<void> {
+  await db
+    .update(externalVoiceIntegrationsTable)
+    .set({ lastUsedAt: new Date(), updatedAt: new Date() })
+    .where(eq(externalVoiceIntegrationsTable.id, integrationId));
+}

@@ -34,6 +34,10 @@ tags:
     description: Global voice master — Siri intent classification and command routing
   - name: navigation
     description: Saved locations, aliases, preferences, and Waze/Google Maps/Apple Maps deep links
+  - name: google-home
+    description: Google Home / Assistant / Gemini handoff (signed webhook + account linking)
+  - name: integrations
+    description: Generic external integration webhooks (IFTTT, Zapier)
 paths:
   /healthz:
     get:
@@ -2703,6 +2707,94 @@ paths:
           description: Result (status may be ok | no_destination | no_link)
           content: { application/json: { schema: { $ref: "#/components/schemas/NavigateResponse" } } }
 
+  /google-home/command:
+    post:
+      operationId: googleHomeCommand
+      tags: [google-home]
+      summary: Receive a signed Google Assistant / Gemini voice command
+      description: |
+        Public webhook. Authentication is via the per-user `accountLinkToken` and
+        an HMAC-SHA256 `signature` over `${timestamp}.${accountLinkToken}.${text}`.
+        Provide them either as request headers (`x-lifeflow-account`,
+        `x-lifeflow-timestamp`, `x-lifeflow-signature`) or as body fields. No
+        Bearer token is accepted on this endpoint.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/GoogleHomeCommandInput" } } }
+      responses:
+        "200":
+          description: Command executed
+          content: { application/json: { schema: { $ref: "#/components/schemas/ExternalVoiceCommandResponse" } } }
+        "401":
+          description: Unknown account or signature mismatch
+          content: { application/json: { schema: { $ref: "#/components/schemas/ExternalVoiceErrorResponse" } } }
+        "403":
+          description: Account is linked to a different provider
+          content: { application/json: { schema: { $ref: "#/components/schemas/ExternalVoiceErrorResponse" } } }
+        "422":
+          description: Validation or timestamp-skew error
+          content: { application/json: { schema: { $ref: "#/components/schemas/ExternalVoiceErrorResponse" } } }
+  /google-home/status:
+    get:
+      operationId: googleHomeStatus
+      tags: [google-home]
+      summary: Current Google Home integration status for the authenticated user
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Status (linked or not)
+          content: { application/json: { schema: { $ref: "#/components/schemas/GoogleHomeStatusResponse" } } }
+        "401": { description: Not authenticated }
+  /google-home/link-account:
+    post:
+      operationId: googleHomeLinkAccount
+      tags: [google-home]
+      summary: Generate or rotate the Google Home account-link token + signing secret
+      description: |
+        Returns the freshly-generated credentials ONCE in the response. Calling
+        again rotates them in place; the previous credentials are invalidated.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201":
+          description: Credentials issued
+          content: { application/json: { schema: { $ref: "#/components/schemas/GoogleHomeStatusResponse" } } }
+        "401": { description: Not authenticated }
+  /google-home/unlink-account:
+    post:
+      operationId: googleHomeUnlinkAccount
+      tags: [google-home]
+      summary: Disconnect the Google Home integration
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Unlink result
+          content: { application/json: { schema: { $ref: "#/components/schemas/GoogleHomeUnlinkResponse" } } }
+        "401": { description: Not authenticated }
+  /integrations/webhook/voice-command:
+    post:
+      operationId: integrationsVoiceWebhook
+      tags: [integrations]
+      summary: Generic IFTTT/Zapier signed voice-command webhook
+      description: |
+        Same auth model as `/google-home/command` (per-user `accountLinkToken` +
+        HMAC-SHA256 signature). `provider` MUST be `ifttt` or `zapier` and MUST
+        match the provider the account-link token was issued for.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/IntegrationWebhookInput" } } }
+      responses:
+        "200":
+          description: Command executed
+          content: { application/json: { schema: { $ref: "#/components/schemas/ExternalVoiceCommandResponse" } } }
+        "401":
+          description: Unknown account or signature mismatch
+          content: { application/json: { schema: { $ref: "#/components/schemas/ExternalVoiceErrorResponse" } } }
+        "403":
+          description: Account is linked to a different provider
+          content: { application/json: { schema: { $ref: "#/components/schemas/ExternalVoiceErrorResponse" } } }
+        "422":
+          description: Validation or timestamp-skew error
+          content: { application/json: { schema: { $ref: "#/components/schemas/ExternalVoiceErrorResponse" } } }
 components:
   securitySchemes:
     bearerAuth:
@@ -5219,3 +5311,79 @@ components:
         destination: { $ref: "#/components/schemas/ResolvedDestination", nullable: true }
         spokenReply: { type: string }
       required: [status, spokenReply]
+
+    GoogleHomeCommandInput:
+      type: object
+      properties:
+        text: { type: string, minLength: 1, maxLength: 2000 }
+        accountLinkToken: { type: string, nullable: true }
+        timestamp:
+          oneOf:
+            - { type: string }
+            - { type: number }
+          nullable: true
+        signature: { type: string, nullable: true }
+        requestId: { type: string, nullable: true }
+        sourceLabel: { type: string, nullable: true }
+      required: [text]
+    IntegrationWebhookInput:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum: [ifttt, zapier]
+        text: { type: string, minLength: 1, maxLength: 2000 }
+        sourceLabel: { type: string, nullable: true }
+        accountLinkToken: { type: string, nullable: true }
+        timestamp:
+          oneOf:
+            - { type: string }
+            - { type: number }
+          nullable: true
+        signature: { type: string, nullable: true }
+        requestId: { type: string, nullable: true }
+      required: [provider, text]
+    ExternalVoiceCommandResponse:
+      type: object
+      properties:
+        captureId: { type: string, format: uuid }
+        intent: { type: string }
+        status:
+          type: string
+          enum: [executed, draft, needs_confirmation, unknown, error]
+        spokenReply: { type: string }
+        deepLink: { type: string, nullable: true }
+        objectType: { type: string, nullable: true }
+        objectId: { type: string, nullable: true }
+        logId: { type: string, format: uuid }
+      required: [captureId, intent, status, spokenReply, logId]
+    ExternalVoiceErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          enum: [unknown_account, provider_mismatch, missing_timestamp, missing_signature, skew, mismatch, ValidationError, Unauthorized]
+        message: { type: string }
+        logId: { type: string, format: uuid, nullable: true }
+      required: [error, message]
+    GoogleHomeStatus:
+      type: object
+      properties:
+        linked: { type: boolean }
+        provider: { type: string, enum: [google_home, ifttt, zapier] }
+        accountLinkToken: { type: string, nullable: true }
+        signingSecret: { type: string, nullable: true }
+        linkedAt: { type: string, format: date-time, nullable: true }
+        lastUsedAt: { type: string, format: date-time, nullable: true }
+        status: { type: string, nullable: true }
+      required: [linked, provider]
+    GoogleHomeStatusResponse:
+      type: object
+      properties:
+        status: { $ref: "#/components/schemas/GoogleHomeStatus" }
+      required: [status]
+    GoogleHomeUnlinkResponse:
+      type: object
+      properties:
+        unlinked: { type: boolean }
+      required: [unlinked]

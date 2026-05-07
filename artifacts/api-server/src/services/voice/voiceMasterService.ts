@@ -51,6 +51,7 @@ export async function executeVoiceCommand(input: ExecuteVoiceCommandInput): Prom
       objectType: execution.objectType,
       objectId: execution.objectId,
       data: { confidence: classified.confidence, contextHint: input.contextHint, ...execution.data },
+      source: input.source,
     });
 
     return {
@@ -75,6 +76,7 @@ export async function executeVoiceCommand(input: ExecuteVoiceCommandInput): Prom
         intent: "unknown",
         status: "error",
         data: { contextHint: input.contextHint, error: message },
+        source: input.source,
       });
     } catch {
       /* swallow — best-effort audit */

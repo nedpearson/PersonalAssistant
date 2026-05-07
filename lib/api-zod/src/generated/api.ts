@@ -2643,3 +2643,98 @@ export const NavigateToDestinationResponse = zod.object({
     .nullish(),
   spokenReply: zod.string(),
 });
+
+/**
+ * Public webhook. Authentication is via the per-user `accountLinkToken` and
+an HMAC-SHA256 `signature` over `${timestamp}.${accountLinkToken}.${text}`.
+Provide them either as request headers (`x-lifeflow-account`,
+`x-lifeflow-timestamp`, `x-lifeflow-signature`) or as body fields. No
+Bearer token is accepted on this endpoint.
+
+ * @summary Receive a signed Google Assistant / Gemini voice command
+ */
+export const googleHomeCommandBodyTextMax = 2000;
+
+export const GoogleHomeCommandBody = zod.object({
+  text: zod.string().min(1).max(googleHomeCommandBodyTextMax),
+  accountLinkToken: zod.string().nullish(),
+  timestamp: zod.union([zod.string(), zod.number()]).nullish(),
+  signature: zod.string().nullish(),
+  requestId: zod.string().nullish(),
+  sourceLabel: zod.string().nullish(),
+});
+
+export const GoogleHomeCommandResponse = zod.object({
+  captureId: zod.string().uuid(),
+  intent: zod.string(),
+  status: zod.enum([
+    "executed",
+    "draft",
+    "needs_confirmation",
+    "unknown",
+    "error",
+  ]),
+  spokenReply: zod.string(),
+  deepLink: zod.string().nullish(),
+  objectType: zod.string().nullish(),
+  objectId: zod.string().nullish(),
+  logId: zod.string().uuid(),
+});
+
+/**
+ * @summary Current Google Home integration status for the authenticated user
+ */
+export const GoogleHomeStatusResponse = zod.object({
+  status: zod.object({
+    linked: zod.boolean(),
+    provider: zod.enum(["google_home", "ifttt", "zapier"]),
+    accountLinkToken: zod.string().nullish(),
+    signingSecret: zod.string().nullish(),
+    linkedAt: zod.coerce.date().nullish(),
+    lastUsedAt: zod.coerce.date().nullish(),
+    status: zod.string().nullish(),
+  }),
+});
+
+/**
+ * @summary Disconnect the Google Home integration
+ */
+export const GoogleHomeUnlinkAccountResponse = zod.object({
+  unlinked: zod.boolean(),
+});
+
+/**
+ * Same auth model as `/google-home/command` (per-user `accountLinkToken` +
+HMAC-SHA256 signature). `provider` MUST be `ifttt` or `zapier` and MUST
+match the provider the account-link token was issued for.
+
+ * @summary Generic IFTTT/Zapier signed voice-command webhook
+ */
+export const integrationsVoiceWebhookBodyTextMax = 2000;
+
+export const IntegrationsVoiceWebhookBody = zod.object({
+  provider: zod.enum(["ifttt", "zapier"]),
+  text: zod.string().min(1).max(integrationsVoiceWebhookBodyTextMax),
+  sourceLabel: zod.string().nullish(),
+  accountLinkToken: zod.string().nullish(),
+  timestamp: zod.union([zod.string(), zod.number()]).nullish(),
+  signature: zod.string().nullish(),
+  requestId: zod.string().nullish(),
+});
+
+export const IntegrationsVoiceWebhookResponse = zod.object({
+  captureId: zod.string().uuid(),
+  intent: zod.string(),
+  status: zod.enum([
+    "executed",
+    "draft",
+    "needs_confirmation",
+    "unknown",
+    "error",
+  ]),
+  spokenReply: zod.string(),
+  deepLink: zod.string().nullish(),
+  objectType: zod.string().nullish(),
+  objectId: zod.string().nullish(),
+  logId: zod.string().uuid(),
+});

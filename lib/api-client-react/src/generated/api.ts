@@ -66,8 +66,13 @@ import type {
   ErrorResponse,
   ExecuteCommandRequest,
   ExecuteCommandResponse,
+  ExternalVoiceCommandResponse,
+  ExternalVoiceErrorResponse,
   FrequentItemListResponse,
   GetItemsForListParams,
+  GoogleHomeCommandInput,
+  GoogleHomeStatusResponse,
+  GoogleHomeUnlinkResponse,
   GroceryCategoryListResponse,
   GroceryCategoryResponse,
   GroceryDraftResult,
@@ -82,6 +87,7 @@ import type {
   GroceryTemplateListResponse,
   GroceryTemplateResponse,
   HealthStatus,
+  IntegrationWebhookInput,
   ListCalendarEventsParams,
   ListDoorDashOrderHistoryParams,
   ListEmailThreadsParams,
@@ -10751,4 +10757,435 @@ export const useNavigateToDestination = <
   TContext
 > => {
   return useMutation(getNavigateToDestinationMutationOptions(options));
+};
+
+/**
+ * Public webhook. Authentication is via the per-user `accountLinkToken` and
+an HMAC-SHA256 `signature` over `${timestamp}.${accountLinkToken}.${text}`.
+Provide them either as request headers (`x-lifeflow-account`,
+`x-lifeflow-timestamp`, `x-lifeflow-signature`) or as body fields. No
+Bearer token is accepted on this endpoint.
+
+ * @summary Receive a signed Google Assistant / Gemini voice command
+ */
+export const getGoogleHomeCommandUrl = () => {
+  return `/api/google-home/command`;
+};
+
+export const googleHomeCommand = async (
+  googleHomeCommandInput: GoogleHomeCommandInput,
+  options?: RequestInit,
+): Promise<ExternalVoiceCommandResponse> => {
+  return customFetch<ExternalVoiceCommandResponse>(getGoogleHomeCommandUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(googleHomeCommandInput),
+  });
+};
+
+export const getGoogleHomeCommandMutationOptions = <
+  TError = ErrorType<ExternalVoiceErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof googleHomeCommand>>,
+    TError,
+    { data: BodyType<GoogleHomeCommandInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof googleHomeCommand>>,
+  TError,
+  { data: BodyType<GoogleHomeCommandInput> },
+  TContext
+> => {
+  const mutationKey = ["googleHomeCommand"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof googleHomeCommand>>,
+    { data: BodyType<GoogleHomeCommandInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return googleHomeCommand(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GoogleHomeCommandMutationResult = NonNullable<
+  Awaited<ReturnType<typeof googleHomeCommand>>
+>;
+export type GoogleHomeCommandMutationBody = BodyType<GoogleHomeCommandInput>;
+export type GoogleHomeCommandMutationError =
+  ErrorType<ExternalVoiceErrorResponse>;
+
+/**
+ * @summary Receive a signed Google Assistant / Gemini voice command
+ */
+export const useGoogleHomeCommand = <
+  TError = ErrorType<ExternalVoiceErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof googleHomeCommand>>,
+    TError,
+    { data: BodyType<GoogleHomeCommandInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof googleHomeCommand>>,
+  TError,
+  { data: BodyType<GoogleHomeCommandInput> },
+  TContext
+> => {
+  return useMutation(getGoogleHomeCommandMutationOptions(options));
+};
+
+/**
+ * @summary Current Google Home integration status for the authenticated user
+ */
+export const getGoogleHomeStatusUrl = () => {
+  return `/api/google-home/status`;
+};
+
+export const googleHomeStatus = async (
+  options?: RequestInit,
+): Promise<GoogleHomeStatusResponse> => {
+  return customFetch<GoogleHomeStatusResponse>(getGoogleHomeStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGoogleHomeStatusQueryKey = () => {
+  return [`/api/google-home/status`] as const;
+};
+
+export const getGoogleHomeStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof googleHomeStatus>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof googleHomeStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGoogleHomeStatusQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof googleHomeStatus>>
+  > = ({ signal }) => googleHomeStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof googleHomeStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GoogleHomeStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof googleHomeStatus>>
+>;
+export type GoogleHomeStatusQueryError = ErrorType<void>;
+
+/**
+ * @summary Current Google Home integration status for the authenticated user
+ */
+
+export function useGoogleHomeStatus<
+  TData = Awaited<ReturnType<typeof googleHomeStatus>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof googleHomeStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGoogleHomeStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns the freshly-generated credentials ONCE in the response. Calling
+again rotates them in place; the previous credentials are invalidated.
+
+ * @summary Generate or rotate the Google Home account-link token + signing secret
+ */
+export const getGoogleHomeLinkAccountUrl = () => {
+  return `/api/google-home/link-account`;
+};
+
+export const googleHomeLinkAccount = async (
+  options?: RequestInit,
+): Promise<GoogleHomeStatusResponse> => {
+  return customFetch<GoogleHomeStatusResponse>(getGoogleHomeLinkAccountUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getGoogleHomeLinkAccountMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof googleHomeLinkAccount>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof googleHomeLinkAccount>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["googleHomeLinkAccount"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof googleHomeLinkAccount>>,
+    void
+  > = () => {
+    return googleHomeLinkAccount(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GoogleHomeLinkAccountMutationResult = NonNullable<
+  Awaited<ReturnType<typeof googleHomeLinkAccount>>
+>;
+
+export type GoogleHomeLinkAccountMutationError = ErrorType<void>;
+
+/**
+ * @summary Generate or rotate the Google Home account-link token + signing secret
+ */
+export const useGoogleHomeLinkAccount = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof googleHomeLinkAccount>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof googleHomeLinkAccount>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getGoogleHomeLinkAccountMutationOptions(options));
+};
+
+/**
+ * @summary Disconnect the Google Home integration
+ */
+export const getGoogleHomeUnlinkAccountUrl = () => {
+  return `/api/google-home/unlink-account`;
+};
+
+export const googleHomeUnlinkAccount = async (
+  options?: RequestInit,
+): Promise<GoogleHomeUnlinkResponse> => {
+  return customFetch<GoogleHomeUnlinkResponse>(
+    getGoogleHomeUnlinkAccountUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getGoogleHomeUnlinkAccountMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof googleHomeUnlinkAccount>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof googleHomeUnlinkAccount>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["googleHomeUnlinkAccount"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof googleHomeUnlinkAccount>>,
+    void
+  > = () => {
+    return googleHomeUnlinkAccount(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GoogleHomeUnlinkAccountMutationResult = NonNullable<
+  Awaited<ReturnType<typeof googleHomeUnlinkAccount>>
+>;
+
+export type GoogleHomeUnlinkAccountMutationError = ErrorType<void>;
+
+/**
+ * @summary Disconnect the Google Home integration
+ */
+export const useGoogleHomeUnlinkAccount = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof googleHomeUnlinkAccount>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof googleHomeUnlinkAccount>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getGoogleHomeUnlinkAccountMutationOptions(options));
+};
+
+/**
+ * Same auth model as `/google-home/command` (per-user `accountLinkToken` +
+HMAC-SHA256 signature). `provider` MUST be `ifttt` or `zapier` and MUST
+match the provider the account-link token was issued for.
+
+ * @summary Generic IFTTT/Zapier signed voice-command webhook
+ */
+export const getIntegrationsVoiceWebhookUrl = () => {
+  return `/api/integrations/webhook/voice-command`;
+};
+
+export const integrationsVoiceWebhook = async (
+  integrationWebhookInput: IntegrationWebhookInput,
+  options?: RequestInit,
+): Promise<ExternalVoiceCommandResponse> => {
+  return customFetch<ExternalVoiceCommandResponse>(
+    getIntegrationsVoiceWebhookUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(integrationWebhookInput),
+    },
+  );
+};
+
+export const getIntegrationsVoiceWebhookMutationOptions = <
+  TError = ErrorType<ExternalVoiceErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof integrationsVoiceWebhook>>,
+    TError,
+    { data: BodyType<IntegrationWebhookInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof integrationsVoiceWebhook>>,
+  TError,
+  { data: BodyType<IntegrationWebhookInput> },
+  TContext
+> => {
+  const mutationKey = ["integrationsVoiceWebhook"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof integrationsVoiceWebhook>>,
+    { data: BodyType<IntegrationWebhookInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return integrationsVoiceWebhook(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type IntegrationsVoiceWebhookMutationResult = NonNullable<
+  Awaited<ReturnType<typeof integrationsVoiceWebhook>>
+>;
+export type IntegrationsVoiceWebhookMutationBody =
+  BodyType<IntegrationWebhookInput>;
+export type IntegrationsVoiceWebhookMutationError =
+  ErrorType<ExternalVoiceErrorResponse>;
+
+/**
+ * @summary Generic IFTTT/Zapier signed voice-command webhook
+ */
+export const useIntegrationsVoiceWebhook = <
+  TError = ErrorType<ExternalVoiceErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof integrationsVoiceWebhook>>,
+    TError,
+    { data: BodyType<IntegrationWebhookInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof integrationsVoiceWebhook>>,
+  TError,
+  { data: BodyType<IntegrationWebhookInput> },
+  TContext
+> => {
+  return useMutation(getIntegrationsVoiceWebhookMutationOptions(options));
 };

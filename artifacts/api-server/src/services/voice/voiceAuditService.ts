@@ -3,9 +3,9 @@ import { auditLogService } from "../auditLog";
 import type { sourceEnum } from "@workspace/db/schema";
 
 type DbSource = (typeof sourceEnum.enumValues)[number];
-export type VoiceSource = "siri" | "mobile" | "web" | "ai" | "system";
+export type VoiceSource = "siri" | "mobile" | "web" | "ai" | "system" | "google";
 
-const ALLOWED_SOURCES: ReadonlySet<string> = new Set(["siri", "mobile", "web", "ai", "system"]);
+const ALLOWED_SOURCES: ReadonlySet<string> = new Set(["siri", "mobile", "web", "ai", "system", "google"]);
 function normalizeSource(s?: string): DbSource {
   return (s && ALLOWED_SOURCES.has(s) ? s : "siri") as DbSource;
 }
@@ -59,13 +59,24 @@ export async function logVoiceAction(params: {
   objectType?: string;
   objectId?: string;
   data?: Record<string, unknown>;
+  source?: VoiceSource;
 }) {
+  // Source must be explicit. Never reach into params.data — domain services'
+  // execution.data is user/LLM-influenced and could collide with system fields.
+  const auditSource = (params.source ?? "siri") as
+    | "web"
+    | "mobile"
+    | "siri"
+    | "ai"
+    | "google"
+    | "doordash"
+    | "system";
   await auditLogService.log({
     userId: params.userId,
     action: `voice.${params.intent}.${params.status}`,
     objectType: params.objectType,
     objectId: params.objectId,
     diff: { captureId: params.captureId, ...params.data },
-    source: "siri",
+    source: auditSource,
   });
 }
