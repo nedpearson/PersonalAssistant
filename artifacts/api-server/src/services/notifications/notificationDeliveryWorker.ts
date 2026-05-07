@@ -1,15 +1,27 @@
 import { claimDueNow } from "./notificationSchedulerService";
 import { recordSyncEvent } from "../sync/syncEventService";
+import { cleanupExpiredPredictions } from "../predictive/predictiveAssistantService";
 import { logger } from "../../lib/logger";
 
 const TICK_MS = 60_000;
+const CLEANUP_EVERY_TICKS = 10; // every ~10 minutes
 let timer: NodeJS.Timeout | null = null;
 let inFlight = false;
+let tickCount = 0;
 
 async function tick() {
   if (inFlight) return; // re-entrancy guard if a tick takes longer than TICK_MS
   inFlight = true;
   try {
+    tickCount++;
+    if (tickCount % CLEANUP_EVERY_TICKS === 0) {
+      try {
+        const removed = await cleanupExpiredPredictions();
+        if (removed > 0) logger.info({ removed }, "predictions.cleaned");
+      } catch (err) {
+        logger.warn({ err }, "predictions cleanup failed");
+      }
+    }
     const claimed = await claimDueNow();
     if (claimed.length === 0) return;
     for (const n of claimed) {

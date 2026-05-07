@@ -3657,3 +3657,363 @@ export const GetSyncChangesResponse = zod.object({
   ),
   nextSince: zod.coerce.date().nullish(),
 });
+
+export const GetTimelineQueryParams = zod.object({
+  from: zod.date().optional(),
+  to: zod.date().optional(),
+  kinds: zod.coerce
+    .string()
+    .optional()
+    .describe(
+      "Comma-separated list of kinds (event,task,reminder,alarm,timer,doordash_draft).",
+    ),
+});
+
+export const GetTimelineResponse = zod.object({
+  from: zod.coerce.date(),
+  to: zod.coerce.date(),
+  generatedAt: zod.coerce.date(),
+  items: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.enum([
+        "event",
+        "task",
+        "reminder",
+        "alarm",
+        "timer",
+        "doordash_draft",
+      ]),
+      objectType: zod.string(),
+      objectId: zod.string(),
+      title: zod.string(),
+      subtitle: zod.string().nullish(),
+      at: zod.coerce.date(),
+      endsAt: zod.coerce.date().nullish(),
+      location: zod.string().nullish(),
+      hasLocation: zod.boolean(),
+      leaveBy: zod.coerce.date().nullish(),
+      nav: zod
+        .object({
+          waze: zod.string().nullish(),
+          googleMaps: zod.string().nullish(),
+        })
+        .nullish(),
+      severity: zod.enum(["info", "warn", "critical"]),
+      deepLink: zod.string(),
+      meta: zod.record(zod.string(), zod.unknown()).nullish(),
+    }),
+  ),
+  counts: zod.object({
+    event: zod.number().optional(),
+    task: zod.number().optional(),
+    reminder: zod.number().optional(),
+    alarm: zod.number().optional(),
+    timer: zod.number().optional(),
+    doordash_draft: zod.number().optional(),
+  }),
+});
+
+export const GetTimelineConflictsQueryParams = zod.object({
+  from: zod.date().optional(),
+  to: zod.date().optional(),
+});
+
+export const GetTimelineConflictsResponse = zod.object({
+  from: zod.coerce.date(),
+  to: zod.coerce.date(),
+  conflicts: zod.array(
+    zod.object({
+      a: zod.object({
+        id: zod.string().optional(),
+        objectId: zod.string().optional(),
+        title: zod.string().optional(),
+        at: zod.coerce.date().optional(),
+      }),
+      b: zod.object({
+        id: zod.string().optional(),
+        objectId: zod.string().optional(),
+        title: zod.string().optional(),
+        at: zod.coerce.date().optional(),
+      }),
+      overlapMin: zod.number(),
+    }),
+  ),
+});
+
+export const GetTimelineNextQueryParams = zod.object({
+  from: zod.date().optional(),
+  to: zod.date().optional(),
+  kinds: zod.coerce.string().optional(),
+});
+
+export const GetTimelineNextResponse = zod.object({
+  next: zod
+    .object({
+      id: zod.string(),
+      kind: zod.enum([
+        "event",
+        "task",
+        "reminder",
+        "alarm",
+        "timer",
+        "doordash_draft",
+      ]),
+      objectType: zod.string(),
+      objectId: zod.string(),
+      title: zod.string(),
+      subtitle: zod.string().nullish(),
+      at: zod.coerce.date(),
+      endsAt: zod.coerce.date().nullish(),
+      location: zod.string().nullish(),
+      hasLocation: zod.boolean(),
+      leaveBy: zod.coerce.date().nullish(),
+      nav: zod
+        .object({
+          waze: zod.string().nullish(),
+          googleMaps: zod.string().nullish(),
+        })
+        .nullish(),
+      severity: zod.enum(["info", "warn", "critical"]),
+      deepLink: zod.string(),
+      meta: zod.record(zod.string(), zod.unknown()).nullish(),
+    })
+    .nullish(),
+});
+
+export const listActivePredictionsQueryLimitMax = 100;
+
+export const ListActivePredictionsQueryParams = zod.object({
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listActivePredictionsQueryLimitMax)
+    .optional(),
+  kinds: zod.coerce.string().optional(),
+});
+
+export const ListActivePredictionsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      kind: zod.enum([
+        "forgotten_grocery",
+        "pantry_depletion",
+        "lateness",
+        "schedule_conflict",
+        "missing_meal_plan",
+      ]),
+      severity: zod.enum(["info", "warn", "critical"]),
+      title: zod.string(),
+      body: zod.string().nullish(),
+      payload: zod.record(zod.string(), zod.unknown()).nullish(),
+      suggestedActions: zod
+        .array(
+          zod.object({
+            label: zod.string(),
+            kind: zod.string(),
+            deepLink: zod.string().nullish(),
+            intent: zod.string().nullish(),
+            payload: zod.record(zod.string(), zod.unknown()).nullish(),
+          }),
+        )
+        .nullish(),
+      linkedObjectType: zod.string().nullish(),
+      linkedObjectId: zod.string().nullish(),
+      score: zod.number(),
+      expiresAt: zod.coerce.date(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+export const DismissPredictionParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DismissPredictionResponse = zod.object({
+  ok: zod.boolean().optional(),
+  prediction: zod
+    .object({
+      id: zod.string().uuid().optional(),
+      dismissedAt: zod.coerce.date().nullish(),
+    })
+    .optional(),
+});
+
+export const RunPredictionsResponse = zod.object({
+  count: zod.number().optional(),
+  errors: zod
+    .array(
+      zod.object({
+        predictor: zod.string().optional(),
+        message: zod.string().optional(),
+      }),
+    )
+    .optional(),
+});
+
+export const RunOrchestratorSituationBody = zod.object({
+  trigger: zod.enum([
+    "running_late",
+    "morning_kickoff",
+    "post_event_arrival",
+    "whats_my_situation",
+    "optimize_my_day",
+  ]),
+  text: zod.string().nullish(),
+  eventQuery: zod.string().nullish(),
+});
+
+export const RunOrchestratorSituationResponse = zod.object({
+  trigger: zod.enum([
+    "running_late",
+    "morning_kickoff",
+    "post_event_arrival",
+    "whats_my_situation",
+    "optimize_my_day",
+  ]),
+  situationId: zod.string().uuid(),
+  contextSummary: zod.string(),
+  spokenReply: zod.string(),
+  deepLink: zod.string().nullish(),
+  suggestedActions: zod.array(
+    zod.object({
+      label: zod.string(),
+      kind: zod.string(),
+      deepLink: zod.string().nullish(),
+      intent: zod.string().nullish(),
+      payload: zod.record(zod.string(), zod.unknown()).nullish(),
+    }),
+  ),
+  payload: zod.record(zod.string(), zod.unknown()),
+});
+
+export const GetOrchestratorSnapshotResponse = zod.object({
+  generatedAt: zod.coerce.date(),
+  horizonHours: zod.number(),
+  timeline: zod.object({
+    from: zod.coerce.date(),
+    to: zod.coerce.date(),
+    generatedAt: zod.coerce.date(),
+    items: zod.array(
+      zod.object({
+        id: zod.string(),
+        kind: zod.enum([
+          "event",
+          "task",
+          "reminder",
+          "alarm",
+          "timer",
+          "doordash_draft",
+        ]),
+        objectType: zod.string(),
+        objectId: zod.string(),
+        title: zod.string(),
+        subtitle: zod.string().nullish(),
+        at: zod.coerce.date(),
+        endsAt: zod.coerce.date().nullish(),
+        location: zod.string().nullish(),
+        hasLocation: zod.boolean(),
+        leaveBy: zod.coerce.date().nullish(),
+        nav: zod
+          .object({
+            waze: zod.string().nullish(),
+            googleMaps: zod.string().nullish(),
+          })
+          .nullish(),
+        severity: zod.enum(["info", "warn", "critical"]),
+        deepLink: zod.string(),
+        meta: zod.record(zod.string(), zod.unknown()).nullish(),
+      }),
+    ),
+    counts: zod.object({
+      event: zod.number().optional(),
+      task: zod.number().optional(),
+      reminder: zod.number().optional(),
+      alarm: zod.number().optional(),
+      timer: zod.number().optional(),
+      doordash_draft: zod.number().optional(),
+    }),
+  }),
+  predictions: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      kind: zod.enum([
+        "forgotten_grocery",
+        "pantry_depletion",
+        "lateness",
+        "schedule_conflict",
+        "missing_meal_plan",
+      ]),
+      severity: zod.enum(["info", "warn", "critical"]),
+      title: zod.string(),
+      body: zod.string().nullish(),
+      payload: zod.record(zod.string(), zod.unknown()).nullish(),
+      suggestedActions: zod
+        .array(
+          zod.object({
+            label: zod.string(),
+            kind: zod.string(),
+            deepLink: zod.string().nullish(),
+            intent: zod.string().nullish(),
+            payload: zod.record(zod.string(), zod.unknown()).nullish(),
+          }),
+        )
+        .nullish(),
+      linkedObjectType: zod.string().nullish(),
+      linkedObjectId: zod.string().nullish(),
+      score: zod.number(),
+      expiresAt: zod.coerce.date(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  activeDoordashDrafts: zod.number(),
+  recentSituations: zod.array(
+    zod.object({
+      id: zod.string().uuid().optional(),
+      trigger: zod.string().optional(),
+      contextSummary: zod.string().optional(),
+      spokenReply: zod.string().optional(),
+      createdAt: zod.coerce.date().optional(),
+    }),
+  ),
+});
+
+export const listRecentSituationsQueryLimitMax = 100;
+
+export const ListRecentSituationsQueryParams = zod.object({
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listRecentSituationsQueryLimitMax)
+    .optional(),
+});
+
+export const ListRecentSituationsResponse = zod.object({
+  items: zod
+    .array(
+      zod.object({
+        id: zod.string().uuid(),
+        trigger: zod.string(),
+        text: zod.string().nullish(),
+        contextSummary: zod.string(),
+        spokenReply: zod.string(),
+        deepLink: zod.string().nullish(),
+        suggestedActions: zod
+          .array(
+            zod.object({
+              label: zod.string(),
+              kind: zod.string(),
+              deepLink: zod.string().nullish(),
+              intent: zod.string().nullish(),
+              payload: zod.record(zod.string(), zod.unknown()).nullish(),
+            }),
+          )
+          .nullish(),
+        payload: zod.record(zod.string(), zod.unknown()).nullish(),
+        createdAt: zod.coerce.date(),
+      }),
+    )
+    .optional(),
+});

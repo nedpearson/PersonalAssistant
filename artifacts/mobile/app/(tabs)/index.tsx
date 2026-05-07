@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View, Pressable, ActivityIndicator } from "react-native";
+import { ScrollView, StyleSheet, Text, View, Pressable, ActivityIndicator, Alert } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import { Platform } from "react-native";
@@ -10,6 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import {
   useListCalendarEvents,
   useListEmailThreads,
+  useRunOrchestratorSituation,
 } from "@workspace/api-client-react";
 
 const QUICK_ACTIONS = [
@@ -40,6 +41,13 @@ export default function TodayScreen() {
   const events = eventsData?.events ?? [];
   const emails = (emailData?.threads ?? []).slice(0, 3);
 
+  const runSituation = useRunOrchestratorSituation({
+    mutation: {
+      onSuccess: (res) => Alert.alert("Running late?", res.spokenReply ?? "No upcoming event."),
+      onError: () => Alert.alert("Couldn't check", "Try again in a moment."),
+    },
+  });
+
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
@@ -53,6 +61,30 @@ export default function TodayScreen() {
           {format(new Date(), "EEEE, MMMM d")}
         </Text>
       </View>
+
+      {/* Running late? CTA */}
+      <Pressable
+        onPress={() => runSituation.mutate({ data: { trigger: "running_late" } })}
+        disabled={runSituation.isPending}
+        style={[styles.lateTile, { opacity: runSituation.isPending ? 0.6 : 1 }]}
+      >
+        <View style={styles.lateIcon}>
+          {isIOS ? (
+            <SymbolView name="hourglass" tintColor="#fff" size={18} />
+          ) : (
+            <Feather name="clock" size={16} color="#fff" />
+          )}
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.lateTitle}>Running late?</Text>
+          <Text style={styles.lateSub}>Get a fast plan for your next event</Text>
+        </View>
+        {isIOS ? (
+          <SymbolView name="chevron.right" tintColor="#fff" size={12} />
+        ) : (
+          <Feather name="chevron-right" size={14} color="#fff" />
+        )}
+      </Pressable>
 
       {/* Quick actions */}
       <View style={styles.quickRow}>
@@ -182,6 +214,24 @@ const styles = StyleSheet.create({
   greeting: { fontSize: 13, fontFamily: "Inter_400Regular", marginBottom: 2 },
   name: { fontSize: 26, fontFamily: "Inter_700Bold", marginBottom: 2 },
   dateLabel: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  lateTile: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#ef4444",
+    borderRadius: 14,
+    padding: 14,
+  },
+  lateIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.18)",
+  },
+  lateTitle: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  lateSub: { color: "rgba(255,255,255,0.85)", fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
   quickRow: { flexDirection: "row", gap: 8 },
   quickAction: {
     flex: 1,

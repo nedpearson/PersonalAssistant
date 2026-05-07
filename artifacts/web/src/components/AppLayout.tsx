@@ -26,6 +26,8 @@ import {
   Menu,
   Mic,
   Activity,
+  Clock,
+  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SyncStatusBadge } from "@/components/SyncStatusBadge";
@@ -67,7 +69,11 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "AI",
-    items: [{ href: "/ai", label: "AI Inbox", icon: Sparkles }],
+    items: [
+      { href: "/ai", label: "AI Inbox", icon: Sparkles },
+      { href: "/timeline", label: "Timeline", icon: Clock },
+      { href: "/predictions", label: "Predictions", icon: Zap },
+    ],
   },
   {
     label: "System",

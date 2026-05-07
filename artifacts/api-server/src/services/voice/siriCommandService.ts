@@ -65,6 +65,9 @@ export const SUPPORTED_INTENTS = [
   "remember_preference",
   "forget_preference",
   "set_usual_order",
+  "running_late",
+  "whats_my_situation",
+  "optimize_my_day",
   "unknown",
 ] as const;
 export type Intent = (typeof SUPPORTED_INTENTS)[number];
@@ -160,6 +163,12 @@ Slot guidance:
 - doordash_drafts_briefing: {} ("do I have any DoorDash drafts", "what DoorDash orders are pending")
 - reminders_alarms_briefing: {} ("what reminders and alarms do I have", "what alarms timers and reminders are set")
 - leave_soon_briefing: {} ("do I need to leave soon", "is it time to leave", "should I head out")
+- running_late: { "eventTitle"?: string } ("I'm running late", "I'm late for soccer", "I'm gonna be late to the meeting")
+    Triggers Executive Orchestrator. Returns nav link + heads-up on what's next.
+- whats_my_situation: {} ("what's my situation", "what's the deal", "give me the rundown", "where am I", "where do I stand")
+    Returns a snapshot: counts, next item, top predictions.
+- optimize_my_day: {} ("optimize my day", "fix my schedule", "find conflicts", "any conflicts today")
+    Returns conflicts + overload windows + free gaps. NEVER auto-reschedules.
 - suggest_meal: { "ingredient"?: string, "kidFriendly"?: boolean, "maxBudgetCents"?: int, "mealType"?: "breakfast"|"lunch"|"dinner"|"snack" }
     Use ONLY for ambiguous "what should we eat tonight" / "plan dinner" with NO cook/order verb and NO restaurant brand.
     Returns 3 options (cook / order DoorDash / add to groceries).

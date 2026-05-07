@@ -3185,6 +3185,182 @@ paths:
           description: Raw sync_event page
           content: { application/json: { schema: { $ref: "#/components/schemas/SyncChangesResponse" } } }
 
+  /timeline:
+    get:
+      operationId: getTimeline
+      tags: [timeline]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to
+          schema: { type: string, format: date-time }
+        - in: query
+          name: kinds
+          description: Comma-separated list of kinds (event,task,reminder,alarm,timer,doordash_draft).
+          schema: { type: string }
+      responses:
+        "200":
+          description: Unified chronological timeline.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Timeline" } } }
+
+  /timeline/conflicts:
+    get:
+      operationId: getTimelineConflicts
+      tags: [timeline]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Overlapping events.
+          content: { application/json: { schema: { $ref: "#/components/schemas/TimelineConflictList" } } }
+
+  /timeline/next:
+    get:
+      operationId: getTimelineNext
+      tags: [timeline]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to
+          schema: { type: string, format: date-time }
+        - in: query
+          name: kinds
+          schema: { type: string }
+      responses:
+        "200":
+          description: Next chronological item after now.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  next: { $ref: "#/components/schemas/TimelineItem", nullable: true }
+
+  /predictions/active:
+    get:
+      operationId: listActivePredictions
+      tags: [predictions]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100 }
+        - in: query
+          name: kinds
+          schema: { type: string }
+      responses:
+        "200":
+          description: Active (non-dismissed, non-expired) predictions.
+          content: { application/json: { schema: { $ref: "#/components/schemas/PredictionList" } } }
+
+  /predictions/{id}/dismiss:
+    post:
+      operationId: dismissPrediction
+      tags: [predictions]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Dismissed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  prediction:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      dismissedAt: { type: string, format: date-time, nullable: true }
+        "404":
+          description: Not found
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
+  /predictions/run:
+    post:
+      operationId: runPredictions
+      tags: [predictions]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Predictor fan-out result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  errors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        predictor: { type: string }
+                        message: { type: string }
+
+  /orchestrator/situation:
+    post:
+      operationId: runOrchestratorSituation
+      tags: [orchestrator]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrchestratorSituationRequest" }
+      responses:
+        "200":
+          description: Situation result.
+          content: { application/json: { schema: { $ref: "#/components/schemas/SituationResult" } } }
+
+  /orchestrator/snapshot:
+    get:
+      operationId: getOrchestratorSnapshot
+      tags: [orchestrator]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Aggregated snapshot.
+          content: { application/json: { schema: { $ref: "#/components/schemas/OrchestratorSnapshot" } } }
+
+  /orchestrator/situations/recent:
+    get:
+      operationId: listRecentSituations
+      tags: [orchestrator]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: Recent orchestrator audit rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/OrchestrationSituationAudit" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -6377,3 +6553,196 @@ components:
         items: { type: array, items: { $ref: "#/components/schemas/SyncEvent" } }
         nextSince: { type: string, format: date-time, nullable: true }
       required: [items]
+
+    TimelineNavHints:
+      type: object
+      properties:
+        waze: { type: string, nullable: true }
+        googleMaps: { type: string, nullable: true }
+
+    TimelineItem:
+      type: object
+      properties:
+        id: { type: string }
+        kind:
+          type: string
+          enum: [event, task, reminder, alarm, timer, doordash_draft]
+        objectType: { type: string }
+        objectId: { type: string }
+        title: { type: string }
+        subtitle: { type: string, nullable: true }
+        at: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time, nullable: true }
+        location: { type: string, nullable: true }
+        hasLocation: { type: boolean }
+        leaveBy: { type: string, format: date-time, nullable: true }
+        nav: { $ref: "#/components/schemas/TimelineNavHints", nullable: true }
+        severity:
+          type: string
+          enum: [info, warn, critical]
+        deepLink: { type: string }
+        meta: { type: object, additionalProperties: true, nullable: true }
+      required:
+        [id, kind, objectType, objectId, title, at, hasLocation, severity, deepLink]
+
+    Timeline:
+      type: object
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        generatedAt: { type: string, format: date-time }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/TimelineItem" }
+        counts:
+          type: object
+          properties:
+            event: { type: integer }
+            task: { type: integer }
+            reminder: { type: integer }
+            alarm: { type: integer }
+            timer: { type: integer }
+            doordash_draft: { type: integer }
+      required: [from, to, generatedAt, items, counts]
+
+    TimelineConflictPair:
+      type: object
+      properties:
+        a:
+          type: object
+          properties:
+            id: { type: string }
+            objectId: { type: string }
+            title: { type: string }
+            at: { type: string, format: date-time }
+        b:
+          type: object
+          properties:
+            id: { type: string }
+            objectId: { type: string }
+            title: { type: string }
+            at: { type: string, format: date-time }
+        overlapMin: { type: integer }
+      required: [a, b, overlapMin]
+
+    TimelineConflictList:
+      type: object
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        conflicts:
+          type: array
+          items: { $ref: "#/components/schemas/TimelineConflictPair" }
+      required: [from, to, conflicts]
+
+    SuggestedAction:
+      type: object
+      properties:
+        label: { type: string }
+        kind: { type: string }
+        deepLink: { type: string, nullable: true }
+        intent: { type: string, nullable: true }
+        payload: { type: object, additionalProperties: true, nullable: true }
+      required: [label, kind]
+
+    Prediction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum:
+            [forgotten_grocery, pantry_depletion, lateness, schedule_conflict, missing_meal_plan]
+        severity:
+          type: string
+          enum: [info, warn, critical]
+        title: { type: string }
+        body: { type: string, nullable: true }
+        payload: { type: object, additionalProperties: true, nullable: true }
+        suggestedActions:
+          type: array
+          nullable: true
+          items: { $ref: "#/components/schemas/SuggestedAction" }
+        linkedObjectType: { type: string, nullable: true }
+        linkedObjectId: { type: string, nullable: true }
+        score: { type: integer }
+        expiresAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+      required: [id, kind, severity, title, score, expiresAt, createdAt]
+
+    PredictionList:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Prediction" }
+      required: [items]
+
+    OrchestratorSituationRequest:
+      type: object
+      properties:
+        trigger:
+          type: string
+          enum:
+            [running_late, morning_kickoff, post_event_arrival, whats_my_situation, optimize_my_day]
+        text: { type: string, nullable: true }
+        eventQuery: { type: string, nullable: true }
+      required: [trigger]
+
+    SituationResult:
+      type: object
+      properties:
+        trigger:
+          type: string
+          enum:
+            [running_late, morning_kickoff, post_event_arrival, whats_my_situation, optimize_my_day]
+        situationId: { type: string, format: uuid }
+        contextSummary: { type: string }
+        spokenReply: { type: string }
+        deepLink: { type: string, nullable: true }
+        suggestedActions:
+          type: array
+          items: { $ref: "#/components/schemas/SuggestedAction" }
+        payload: { type: object, additionalProperties: true }
+      required:
+        [trigger, situationId, contextSummary, spokenReply, suggestedActions, payload]
+
+    OrchestrationSituationAudit:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        trigger: { type: string }
+        text: { type: string, nullable: true }
+        contextSummary: { type: string }
+        spokenReply: { type: string }
+        deepLink: { type: string, nullable: true }
+        suggestedActions:
+          type: array
+          nullable: true
+          items: { $ref: "#/components/schemas/SuggestedAction" }
+        payload: { type: object, additionalProperties: true, nullable: true }
+        createdAt: { type: string, format: date-time }
+      required: [id, trigger, contextSummary, spokenReply, createdAt]
+
+    OrchestratorSnapshot:
+      type: object
+      properties:
+        generatedAt: { type: string, format: date-time }
+        horizonHours: { type: integer }
+        timeline: { $ref: "#/components/schemas/Timeline" }
+        predictions:
+          type: array
+          items: { $ref: "#/components/schemas/Prediction" }
+        activeDoordashDrafts: { type: integer }
+        recentSituations:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              trigger: { type: string }
+              contextSummary: { type: string }
+              spokenReply: { type: string }
+              createdAt: { type: string, format: date-time }
+      required:
+        [generatedAt, horizonHours, timeline, predictions, activeDoordashDrafts, recentSituations]

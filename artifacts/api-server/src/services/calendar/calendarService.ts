@@ -15,6 +15,7 @@ import type { Source } from "@workspace/db";
 import { normalizeLocation } from "./eventLocationService";
 import { scheduleNotificationSilent } from "../notifications/notificationSchedulerService";
 import { recordSyncEventSilent } from "../sync/syncEventService";
+import { runCalendarImpactedPredictionsSilent } from "../predictive/predictiveAssistantService";
 
 export interface CreateLocalEventInput {
   calendarId: string;
@@ -147,6 +148,8 @@ export async function createLocalEvent(userId: string, input: CreateLocalEventIn
       deepLink: `lifeflow://calendar/${row.id}`,
       source: row.source,
     });
+    // Phase 20A: refresh conflict + lateness predictions after a new event lands.
+    runCalendarImpactedPredictionsSilent(userId);
   }
   return row;
 }

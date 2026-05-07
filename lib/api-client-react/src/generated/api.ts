@@ -48,6 +48,7 @@ import type {
   DailyBriefing,
   DeleteRecipe200,
   DeviceResponse,
+  DismissPrediction200,
   DoorDashAddressInput,
   DoorDashAddressListResponse,
   DoorDashAddressResponse,
@@ -79,6 +80,10 @@ import type {
   GetDailyBriefingParams,
   GetItemsForListParams,
   GetSyncChangesParams,
+  GetTimelineConflictsParams,
+  GetTimelineNext200,
+  GetTimelineNextParams,
+  GetTimelineParams,
   GoogleHomeCommandInput,
   GoogleHomeStatusResponse,
   GoogleHomeUnlinkResponse,
@@ -99,6 +104,7 @@ import type {
   IntegrationWebhookInput,
   LearnedPreference,
   LearnedPreferenceList,
+  ListActivePredictionsParams,
   ListCalendarEventsParams,
   ListDoorDashOrderHistoryParams,
   ListEmailThreadsParams,
@@ -110,6 +116,8 @@ import type {
   ListNavigationHistoryParams,
   ListNotesParams,
   ListNotificationsParams,
+  ListRecentSituations200,
+  ListRecentSituationsParams,
   ListRecipesParams,
   ListRemindersParams,
   ListSyncActivityParams,
@@ -143,6 +151,8 @@ import type {
   OpenaiError,
   OpenaiMessage,
   OpenaiSendMessageBody,
+  OrchestratorSituationRequest,
+  OrchestratorSnapshot,
   OrderSimilarMealRequest,
   OrderSimilarMealResponse,
   ParseDoorDashOrderRequest,
@@ -151,6 +161,7 @@ import type {
   ParsedDoorDashOrder,
   PersonalizationSummary,
   PlaceholderResponse,
+  PredictionList,
   PushMissingRequest,
   PushMissingToDoordashResponse,
   PushMissingToGroceriesResponse,
@@ -166,6 +177,7 @@ import type {
   RepeatLastWeekResponse,
   RestaurantDraftRequest,
   RestaurantDraftResponse,
+  RunPredictions200,
   SavedLocationInput,
   SavedLocationListResponse,
   SavedLocationResponse,
@@ -173,12 +185,15 @@ import type {
   SendEmailResponse,
   SetDoorDashPreferredStoreRequest,
   SimpleOk,
+  SituationResult,
   SyncActivityList,
   SyncChangesResponse,
   SyncStatus,
   SystemInfo,
   TaskListResponse,
   TaskResponse,
+  Timeline,
+  TimelineConflictList,
   UpdateGroceryCategoryRequest,
   UpdateGroceryItemRequest,
   UpdateGroceryListRequest,
@@ -13421,6 +13436,768 @@ export function useGetSyncChanges<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetSyncChangesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetTimelineUrl = (params?: GetTimelineParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/timeline?${stringifiedParams}`
+    : `/api/timeline`;
+};
+
+export const getTimeline = async (
+  params?: GetTimelineParams,
+  options?: RequestInit,
+): Promise<Timeline> => {
+  return customFetch<Timeline>(getGetTimelineUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTimelineQueryKey = (params?: GetTimelineParams) => {
+  return [`/api/timeline`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetTimelineQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTimeline>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTimelineParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTimeline>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTimelineQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTimeline>>> = ({
+    signal,
+  }) => getTimeline(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTimeline>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTimelineQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTimeline>>
+>;
+export type GetTimelineQueryError = ErrorType<unknown>;
+
+export function useGetTimeline<
+  TData = Awaited<ReturnType<typeof getTimeline>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTimelineParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTimeline>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTimelineQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetTimelineConflictsUrl = (
+  params?: GetTimelineConflictsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/timeline/conflicts?${stringifiedParams}`
+    : `/api/timeline/conflicts`;
+};
+
+export const getTimelineConflicts = async (
+  params?: GetTimelineConflictsParams,
+  options?: RequestInit,
+): Promise<TimelineConflictList> => {
+  return customFetch<TimelineConflictList>(getGetTimelineConflictsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTimelineConflictsQueryKey = (
+  params?: GetTimelineConflictsParams,
+) => {
+  return [`/api/timeline/conflicts`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetTimelineConflictsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTimelineConflicts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTimelineConflictsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTimelineConflicts>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetTimelineConflictsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getTimelineConflicts>>
+  > = ({ signal }) =>
+    getTimelineConflicts(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTimelineConflicts>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTimelineConflictsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTimelineConflicts>>
+>;
+export type GetTimelineConflictsQueryError = ErrorType<unknown>;
+
+export function useGetTimelineConflicts<
+  TData = Awaited<ReturnType<typeof getTimelineConflicts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTimelineConflictsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTimelineConflicts>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTimelineConflictsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetTimelineNextUrl = (params?: GetTimelineNextParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/timeline/next?${stringifiedParams}`
+    : `/api/timeline/next`;
+};
+
+export const getTimelineNext = async (
+  params?: GetTimelineNextParams,
+  options?: RequestInit,
+): Promise<GetTimelineNext200> => {
+  return customFetch<GetTimelineNext200>(getGetTimelineNextUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTimelineNextQueryKey = (params?: GetTimelineNextParams) => {
+  return [`/api/timeline/next`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetTimelineNextQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTimelineNext>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTimelineNextParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTimelineNext>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTimelineNextQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTimelineNext>>> = ({
+    signal,
+  }) => getTimelineNext(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTimelineNext>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTimelineNextQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTimelineNext>>
+>;
+export type GetTimelineNextQueryError = ErrorType<unknown>;
+
+export function useGetTimelineNext<
+  TData = Awaited<ReturnType<typeof getTimelineNext>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTimelineNextParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTimelineNext>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTimelineNextQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getListActivePredictionsUrl = (
+  params?: ListActivePredictionsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/predictions/active?${stringifiedParams}`
+    : `/api/predictions/active`;
+};
+
+export const listActivePredictions = async (
+  params?: ListActivePredictionsParams,
+  options?: RequestInit,
+): Promise<PredictionList> => {
+  return customFetch<PredictionList>(getListActivePredictionsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListActivePredictionsQueryKey = (
+  params?: ListActivePredictionsParams,
+) => {
+  return [`/api/predictions/active`, ...(params ? [params] : [])] as const;
+};
+
+export const getListActivePredictionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listActivePredictions>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListActivePredictionsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listActivePredictions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListActivePredictionsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listActivePredictions>>
+  > = ({ signal }) =>
+    listActivePredictions(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listActivePredictions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListActivePredictionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listActivePredictions>>
+>;
+export type ListActivePredictionsQueryError = ErrorType<unknown>;
+
+export function useListActivePredictions<
+  TData = Awaited<ReturnType<typeof listActivePredictions>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListActivePredictionsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listActivePredictions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListActivePredictionsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getDismissPredictionUrl = (id: string) => {
+  return `/api/predictions/${id}/dismiss`;
+};
+
+export const dismissPrediction = async (
+  id: string,
+  options?: RequestInit,
+): Promise<DismissPrediction200> => {
+  return customFetch<DismissPrediction200>(getDismissPredictionUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getDismissPredictionMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof dismissPrediction>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof dismissPrediction>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["dismissPrediction"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof dismissPrediction>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return dismissPrediction(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DismissPredictionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof dismissPrediction>>
+>;
+
+export type DismissPredictionMutationError = ErrorType<ErrorResponse>;
+
+export const useDismissPrediction = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof dismissPrediction>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof dismissPrediction>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDismissPredictionMutationOptions(options));
+};
+
+export const getRunPredictionsUrl = () => {
+  return `/api/predictions/run`;
+};
+
+export const runPredictions = async (
+  options?: RequestInit,
+): Promise<RunPredictions200> => {
+  return customFetch<RunPredictions200>(getRunPredictionsUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRunPredictionsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runPredictions>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof runPredictions>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["runPredictions"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof runPredictions>>,
+    void
+  > = () => {
+    return runPredictions(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RunPredictionsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof runPredictions>>
+>;
+
+export type RunPredictionsMutationError = ErrorType<unknown>;
+
+export const useRunPredictions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runPredictions>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof runPredictions>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRunPredictionsMutationOptions(options));
+};
+
+export const getRunOrchestratorSituationUrl = () => {
+  return `/api/orchestrator/situation`;
+};
+
+export const runOrchestratorSituation = async (
+  orchestratorSituationRequest: OrchestratorSituationRequest,
+  options?: RequestInit,
+): Promise<SituationResult> => {
+  return customFetch<SituationResult>(getRunOrchestratorSituationUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(orchestratorSituationRequest),
+  });
+};
+
+export const getRunOrchestratorSituationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runOrchestratorSituation>>,
+    TError,
+    { data: BodyType<OrchestratorSituationRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof runOrchestratorSituation>>,
+  TError,
+  { data: BodyType<OrchestratorSituationRequest> },
+  TContext
+> => {
+  const mutationKey = ["runOrchestratorSituation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof runOrchestratorSituation>>,
+    { data: BodyType<OrchestratorSituationRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return runOrchestratorSituation(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RunOrchestratorSituationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof runOrchestratorSituation>>
+>;
+export type RunOrchestratorSituationMutationBody =
+  BodyType<OrchestratorSituationRequest>;
+export type RunOrchestratorSituationMutationError = ErrorType<unknown>;
+
+export const useRunOrchestratorSituation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runOrchestratorSituation>>,
+    TError,
+    { data: BodyType<OrchestratorSituationRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof runOrchestratorSituation>>,
+  TError,
+  { data: BodyType<OrchestratorSituationRequest> },
+  TContext
+> => {
+  return useMutation(getRunOrchestratorSituationMutationOptions(options));
+};
+
+export const getGetOrchestratorSnapshotUrl = () => {
+  return `/api/orchestrator/snapshot`;
+};
+
+export const getOrchestratorSnapshot = async (
+  options?: RequestInit,
+): Promise<OrchestratorSnapshot> => {
+  return customFetch<OrchestratorSnapshot>(getGetOrchestratorSnapshotUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOrchestratorSnapshotQueryKey = () => {
+  return [`/api/orchestrator/snapshot`] as const;
+};
+
+export const getGetOrchestratorSnapshotQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOrchestratorSnapshot>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOrchestratorSnapshot>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetOrchestratorSnapshotQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getOrchestratorSnapshot>>
+  > = ({ signal }) => getOrchestratorSnapshot({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOrchestratorSnapshot>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOrchestratorSnapshotQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOrchestratorSnapshot>>
+>;
+export type GetOrchestratorSnapshotQueryError = ErrorType<unknown>;
+
+export function useGetOrchestratorSnapshot<
+  TData = Awaited<ReturnType<typeof getOrchestratorSnapshot>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOrchestratorSnapshot>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOrchestratorSnapshotQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getListRecentSituationsUrl = (
+  params?: ListRecentSituationsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/orchestrator/situations/recent?${stringifiedParams}`
+    : `/api/orchestrator/situations/recent`;
+};
+
+export const listRecentSituations = async (
+  params?: ListRecentSituationsParams,
+  options?: RequestInit,
+): Promise<ListRecentSituations200> => {
+  return customFetch<ListRecentSituations200>(
+    getListRecentSituationsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListRecentSituationsQueryKey = (
+  params?: ListRecentSituationsParams,
+) => {
+  return [
+    `/api/orchestrator/situations/recent`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getListRecentSituationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRecentSituations>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListRecentSituationsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRecentSituations>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListRecentSituationsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listRecentSituations>>
+  > = ({ signal }) =>
+    listRecentSituations(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRecentSituations>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRecentSituationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRecentSituations>>
+>;
+export type ListRecentSituationsQueryError = ErrorType<unknown>;
+
+export function useListRecentSituations<
+  TData = Awaited<ReturnType<typeof listRecentSituations>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListRecentSituationsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRecentSituations>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRecentSituationsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

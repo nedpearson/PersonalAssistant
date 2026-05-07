@@ -2167,6 +2167,219 @@ export interface SyncChangesResponse {
   nextSince?: string | null;
 }
 
+export interface TimelineNavHints {
+  waze?: string | null;
+  googleMaps?: string | null;
+}
+
+export type TimelineItemKind =
+  (typeof TimelineItemKind)[keyof typeof TimelineItemKind];
+
+export const TimelineItemKind = {
+  event: "event",
+  task: "task",
+  reminder: "reminder",
+  alarm: "alarm",
+  timer: "timer",
+  doordash_draft: "doordash_draft",
+} as const;
+
+export type TimelineItemSeverity =
+  (typeof TimelineItemSeverity)[keyof typeof TimelineItemSeverity];
+
+export const TimelineItemSeverity = {
+  info: "info",
+  warn: "warn",
+  critical: "critical",
+} as const;
+
+export type TimelineItemMeta = { [key: string]: unknown } | null;
+
+export interface TimelineItem {
+  id: string;
+  kind: TimelineItemKind;
+  objectType: string;
+  objectId: string;
+  title: string;
+  subtitle?: string | null;
+  at: string;
+  endsAt?: string | null;
+  location?: string | null;
+  hasLocation: boolean;
+  leaveBy?: string | null;
+  nav?: TimelineNavHints | null;
+  severity: TimelineItemSeverity;
+  deepLink: string;
+  meta?: TimelineItemMeta;
+}
+
+export type TimelineCounts = {
+  event?: number;
+  task?: number;
+  reminder?: number;
+  alarm?: number;
+  timer?: number;
+  doordash_draft?: number;
+};
+
+export interface Timeline {
+  from: string;
+  to: string;
+  generatedAt: string;
+  items: TimelineItem[];
+  counts: TimelineCounts;
+}
+
+export type TimelineConflictPairA = {
+  id?: string;
+  objectId?: string;
+  title?: string;
+  at?: string;
+};
+
+export type TimelineConflictPairB = {
+  id?: string;
+  objectId?: string;
+  title?: string;
+  at?: string;
+};
+
+export interface TimelineConflictPair {
+  a: TimelineConflictPairA;
+  b: TimelineConflictPairB;
+  overlapMin: number;
+}
+
+export interface TimelineConflictList {
+  from: string;
+  to: string;
+  conflicts: TimelineConflictPair[];
+}
+
+export type SuggestedActionPayload = { [key: string]: unknown } | null;
+
+export interface SuggestedAction {
+  label: string;
+  kind: string;
+  deepLink?: string | null;
+  intent?: string | null;
+  payload?: SuggestedActionPayload;
+}
+
+export type PredictionKind =
+  (typeof PredictionKind)[keyof typeof PredictionKind];
+
+export const PredictionKind = {
+  forgotten_grocery: "forgotten_grocery",
+  pantry_depletion: "pantry_depletion",
+  lateness: "lateness",
+  schedule_conflict: "schedule_conflict",
+  missing_meal_plan: "missing_meal_plan",
+} as const;
+
+export type PredictionSeverity =
+  (typeof PredictionSeverity)[keyof typeof PredictionSeverity];
+
+export const PredictionSeverity = {
+  info: "info",
+  warn: "warn",
+  critical: "critical",
+} as const;
+
+export type PredictionPayload = { [key: string]: unknown } | null;
+
+export interface Prediction {
+  id: string;
+  kind: PredictionKind;
+  severity: PredictionSeverity;
+  title: string;
+  body?: string | null;
+  payload?: PredictionPayload;
+  suggestedActions?: SuggestedAction[] | null;
+  linkedObjectType?: string | null;
+  linkedObjectId?: string | null;
+  score: number;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface PredictionList {
+  items: Prediction[];
+}
+
+export type OrchestratorSituationRequestTrigger =
+  (typeof OrchestratorSituationRequestTrigger)[keyof typeof OrchestratorSituationRequestTrigger];
+
+export const OrchestratorSituationRequestTrigger = {
+  running_late: "running_late",
+  morning_kickoff: "morning_kickoff",
+  post_event_arrival: "post_event_arrival",
+  whats_my_situation: "whats_my_situation",
+  optimize_my_day: "optimize_my_day",
+} as const;
+
+export interface OrchestratorSituationRequest {
+  trigger: OrchestratorSituationRequestTrigger;
+  text?: string | null;
+  eventQuery?: string | null;
+}
+
+export type SituationResultTrigger =
+  (typeof SituationResultTrigger)[keyof typeof SituationResultTrigger];
+
+export const SituationResultTrigger = {
+  running_late: "running_late",
+  morning_kickoff: "morning_kickoff",
+  post_event_arrival: "post_event_arrival",
+  whats_my_situation: "whats_my_situation",
+  optimize_my_day: "optimize_my_day",
+} as const;
+
+export type SituationResultPayload = { [key: string]: unknown };
+
+export interface SituationResult {
+  trigger: SituationResultTrigger;
+  situationId: string;
+  contextSummary: string;
+  spokenReply: string;
+  deepLink?: string | null;
+  suggestedActions: SuggestedAction[];
+  payload: SituationResultPayload;
+}
+
+export type OrchestrationSituationAuditPayload = {
+  [key: string]: unknown;
+} | null;
+
+export interface OrchestrationSituationAudit {
+  id: string;
+  trigger: string;
+  text?: string | null;
+  contextSummary: string;
+  spokenReply: string;
+  deepLink?: string | null;
+  suggestedActions?: SuggestedAction[] | null;
+  payload?: OrchestrationSituationAuditPayload;
+  createdAt: string;
+}
+
+export type OrchestratorSnapshotRecentSituationsItem = {
+  id?: string;
+  trigger?: string;
+  contextSummary?: string;
+  spokenReply?: string;
+  createdAt?: string;
+};
+
+export interface OrchestratorSnapshot {
+  generatedAt: string;
+  horizonHours: number;
+  timeline: Timeline;
+  predictions: Prediction[];
+  activeDoordashDrafts: number;
+  recentSituations: OrchestratorSnapshotRecentSituationsItem[];
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;
@@ -2326,4 +2539,69 @@ export type GetSyncChangesParams = {
    */
   limit?: number;
   since?: string;
+};
+
+export type GetTimelineParams = {
+  from?: string;
+  to?: string;
+  /**
+   * Comma-separated list of kinds (event,task,reminder,alarm,timer,doordash_draft).
+   */
+  kinds?: string;
+};
+
+export type GetTimelineConflictsParams = {
+  from?: string;
+  to?: string;
+};
+
+export type GetTimelineNextParams = {
+  from?: string;
+  to?: string;
+  kinds?: string;
+};
+
+export type GetTimelineNext200 = {
+  next?: TimelineItem | null;
+};
+
+export type ListActivePredictionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  kinds?: string;
+};
+
+export type DismissPrediction200Prediction = {
+  id?: string;
+  dismissedAt?: string | null;
+};
+
+export type DismissPrediction200 = {
+  ok?: boolean;
+  prediction?: DismissPrediction200Prediction;
+};
+
+export type RunPredictions200ErrorsItem = {
+  predictor?: string;
+  message?: string;
+};
+
+export type RunPredictions200 = {
+  count?: number;
+  errors?: RunPredictions200ErrorsItem[];
+};
+
+export type ListRecentSituationsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListRecentSituations200 = {
+  items?: OrchestrationSituationAudit[];
 };

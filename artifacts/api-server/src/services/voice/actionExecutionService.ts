@@ -63,6 +63,7 @@ import { tasksTable, remindersTable, familyMembersTable, doordashOrderDraftsTabl
 import { eq, and, isNull, sql as drizzleSql } from "drizzle-orm";
 import { runMealAgent } from "../meals/mealActionAgent";
 import { findRecipeByPhrase } from "../meals/recipeService";
+import { runOrchestration } from "../orchestrator/executiveOrchestratorService";
 import {
   pushMissingToGroceries,
   pushMissingToDoordash,
@@ -1549,6 +1550,35 @@ export async function executeIntent(
           objectId: saved.id,
           deepLink: lifeflowLink("settings/memory"),
           data: { id: saved.id, mealType, merchant },
+        };
+      }
+
+      case "running_late":
+      case "whats_my_situation":
+      case "optimize_my_day": {
+        const triggerMap = {
+          running_late: "running_late",
+          whats_my_situation: "whats_my_situation",
+          optimize_my_day: "optimize_my_day",
+        } as const;
+        const result = await runOrchestration(userId, {
+          trigger: triggerMap[intent],
+          text: rawText,
+          eventQuery:
+            intent === "running_late" ? asString(slots.eventTitle) ?? null : null,
+        });
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? result.spokenReply,
+          objectType: "orchestration_situation",
+          objectId: result.situationId,
+          deepLink: result.deepLink ?? lifeflowLink("timeline"),
+          data: {
+            trigger: result.trigger,
+            contextSummary: result.contextSummary,
+            suggestedActions: result.suggestedActions,
+            payload: result.payload,
+          },
         };
       }
 

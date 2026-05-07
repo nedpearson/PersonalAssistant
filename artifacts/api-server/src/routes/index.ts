@@ -24,6 +24,9 @@ import briefingRouter from "./briefing";
 import preferencesRouter from "./preferences";
 import notificationsRouter from "./notifications";
 import syncRouter from "./sync";
+import timelineRouter from "./timeline";
+import predictionsRouter from "./predictions";
+import orchestratorRouter from "./orchestrator";
 
 const router: IRouter = Router();
 
@@ -52,5 +55,8 @@ router.use(briefingRouter);
 router.use(preferencesRouter);
 router.use(notificationsRouter);
 router.use(syncRouter);
+router.use(timelineRouter);
+router.use(predictionsRouter);
+router.use(orchestratorRouter);
 
 export default router;
