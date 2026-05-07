@@ -54,6 +54,26 @@ export default function DoorDashOrderHistoryPage() {
     [filtered],
   );
 
+  const monthlyBreakdown = useMemo(() => {
+    const buckets = new Map<string, { label: string; cents: number; sortKey: string }>();
+    for (const o of filtered) {
+      if (typeof o.totalCents !== "number") continue;
+      const d = new Date(o.placedAt);
+      if (Number.isNaN(d.getTime())) continue;
+      const sortKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label = d.toLocaleString("en-US", { month: "short", year: "numeric" });
+      const existing = buckets.get(sortKey);
+      if (existing) {
+        existing.cents += o.totalCents;
+      } else {
+        buckets.set(sortKey, { label, cents: o.totalCents, sortKey });
+      }
+    }
+    return Array.from(buckets.values()).sort((a, b) =>
+      a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0,
+    );
+  }, [filtered]);
+
   async function refreshOrders() {
     await queryClient.invalidateQueries({
       queryKey: getListDoorDashOrderHistoryQueryKey({ limit: 200 }),
@@ -114,6 +134,31 @@ export default function DoorDashOrderHistoryPage() {
           </div>
         )}
       </div>
+
+      {monthlyBreakdown.length > 0 && (
+        <div
+          className="border-b border-zinc-200 bg-zinc-50 px-6 py-3"
+          data-testid="order-history-monthly-breakdown"
+        >
+          <p className="mb-2 text-[11px] uppercase tracking-wide text-zinc-500">
+            By month
+          </p>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1.5">
+            {monthlyBreakdown.map((m) => (
+              <li
+                key={m.sortKey}
+                className="flex items-center gap-1.5 text-xs text-zinc-700"
+                data-testid={`order-history-month-${m.sortKey}`}
+              >
+                <span className="text-zinc-500">{m.label}</span>
+                <span className="font-semibold text-zinc-900">
+                  ${(m.cents / 100).toFixed(2)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="flex-1 overflow-auto px-6 py-6">
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2">

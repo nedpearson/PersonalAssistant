@@ -78,6 +78,26 @@ export default function DoorDashHistoryScreen() {
     [filtered],
   );
 
+  const monthlyBreakdown = useMemo(() => {
+    const buckets = new Map<string, { label: string; cents: number; sortKey: string }>();
+    for (const o of filtered) {
+      if (typeof o.totalCents !== "number") continue;
+      const d = new Date(o.placedAt);
+      if (Number.isNaN(d.getTime())) continue;
+      const sortKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label = d.toLocaleString("en-US", { month: "short", year: "numeric" });
+      const existing = buckets.get(sortKey);
+      if (existing) {
+        existing.cents += o.totalCents;
+      } else {
+        buckets.set(sortKey, { label, cents: o.totalCents, sortKey });
+      }
+    }
+    return Array.from(buckets.values()).sort((a, b) =>
+      a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0,
+    );
+  }, [filtered]);
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await refetch();
@@ -136,6 +156,33 @@ export default function DoorDashHistoryScreen() {
               across {countedOrders} order{countedOrders !== 1 ? "s" : ""}
             </Text>
           </View>
+        </View>
+      )}
+      {monthlyBreakdown.length > 0 && (
+        <View
+          style={[
+            styles.monthlyBar,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+          testID="order-history-monthly-breakdown"
+        >
+          <Text style={[styles.monthlyHeading, { color: colors.mutedForeground }]}>
+            By month
+          </Text>
+          {monthlyBreakdown.map((m) => (
+            <View
+              key={m.sortKey}
+              style={styles.monthlyRow}
+              testID={`order-history-month-${m.sortKey}`}
+            >
+              <Text style={[styles.monthlyLabel, { color: colors.mutedForeground }]}>
+                {m.label}
+              </Text>
+              <Text style={[styles.monthlyAmount, { color: colors.foreground }]}>
+                ${(m.cents / 100).toFixed(2)}
+              </Text>
+            </View>
+          ))}
         </View>
       )}
       <ScrollView
@@ -301,6 +348,26 @@ const styles = StyleSheet.create({
   totalRight: { alignItems: "flex-end" },
   totalAmount: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
   totalSub: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
+  monthlyBar: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    gap: 4,
+  },
+  monthlyHeading: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  monthlyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  monthlyLabel: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  monthlyAmount: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   filterRow: {
     flexDirection: "row",
     alignItems: "center",
