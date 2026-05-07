@@ -17,7 +17,7 @@ const SECTIONS = [
     sfSymbol: "checklist",
     route: "/(tabs)/tasks",
     color: "#f59e0b",
-    comingSoon: true,
+    comingSoon: false,
   },
   {
     id: "meals",
@@ -27,7 +27,7 @@ const SECTIONS = [
     sfSymbol: "fork.knife",
     route: "/(tabs)/meals",
     color: "#f97316",
-    comingSoon: true,
+    comingSoon: false,
   },
   {
     id: "doordash",
@@ -37,7 +37,7 @@ const SECTIONS = [
     sfSymbol: "car.2",
     route: "/(tabs)/doordash",
     color: "#ef4444",
-    comingSoon: true,
+    comingSoon: false,
   },
   {
     id: "email",
@@ -57,7 +57,7 @@ const SECTIONS = [
     sfSymbol: "note.text",
     route: "/(tabs)/notes",
     color: "#6b7280",
-    comingSoon: true,
+    comingSoon: false,
   },
   {
     id: "family",
@@ -67,7 +67,7 @@ const SECTIONS = [
     sfSymbol: "person.2",
     route: "/(tabs)/family",
     color: "#8b5cf6",
-    comingSoon: true,
+    comingSoon: false,
   },
   {
     id: "activity",

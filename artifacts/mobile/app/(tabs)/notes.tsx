@@ -8,6 +8,8 @@ import { useColors } from "@/hooks/useColors";
 import {
   useListNotes, useCreateNote, useUpdateNote, useDeleteNote,
   useConvertNoteToTask, getListNotesQueryKey, getListTasksQueryKey,
+  useCreateCalendarEvent, useParseGroceryPhrase,
+  getListCalendarEventsQueryKey, getListGroceryItemsQueryKey,
 } from "@workspace/api-client-react";
 import type { NoteItem } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -73,6 +75,34 @@ export default function NotesScreen() {
         Alert.alert("Task created", "The note has been converted to a task.");
       },
       onError() { Alert.alert("Error", "Failed to convert note to task."); },
+    },
+  });
+  const addToCalendar = useCreateCalendarEvent({
+    mutation: {
+      onSuccess() {
+        qc.invalidateQueries({ queryKey: getListCalendarEventsQueryKey() });
+        Alert.alert("Added to calendar", "An event was created from this note for the next hour.");
+      },
+      onError() { Alert.alert("Error", "Failed to create calendar event from note."); },
+    },
+  });
+  const addToGroceries = useParseGroceryPhrase({
+    mutation: {
+      onSuccess(res) {
+        qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+        const created = res.result?.createdCount ?? 0;
+        const merged = res.result?.mergedCount ?? 0;
+        const total = created + merged;
+        if (total === 0) {
+          Alert.alert("Nothing added", "We couldn't find any grocery items in this note.");
+        } else {
+          Alert.alert(
+            "Added to groceries",
+            `${created} new, ${merged} merged into existing items on your default list.`,
+          );
+        }
+      },
+      onError() { Alert.alert("Error", "Failed to add note to groceries."); },
     },
   });
 
@@ -362,18 +392,42 @@ export default function NotesScreen() {
 
               <TouchableOpacity
                 style={[s.convertBtn, { backgroundColor: "#eff6ff", borderColor: "#bfdbfe" }]}
-                onPress={() => Alert.alert("Coming soon", "Calendar event creation coming in a future update.")}
+                disabled={addToCalendar.isPending}
+                onPress={() => {
+                  const start = new Date(Date.now() + 60 * 60 * 1000);
+                  const end = new Date(start.getTime() + 60 * 60 * 1000);
+                  addToCalendar.mutate({
+                    data: {
+                      title: detailNote.title?.trim() || detailNote.body.slice(0, 80) || "Note",
+                      description: detailNote.body,
+                      startsAt: start.toISOString(),
+                      endsAt: end.toISOString(),
+                    },
+                  });
+                }}
               >
                 <Feather name="calendar" size={16} color="#3b82f6" />
-                <Text style={{ color: "#3b82f6", fontWeight: "600", marginLeft: 8 }}>Add to calendar (coming soon)</Text>
+                <Text style={{ color: "#3b82f6", fontWeight: "600", marginLeft: 8 }}>
+                  {addToCalendar.isPending ? "Adding…" : "Add to calendar"}
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={[s.convertBtn, { backgroundColor: "#f0fdf4", borderColor: "#bbf7d0" }]}
-                onPress={() => Alert.alert("Coming soon", "Grocery item creation coming in a future update.")}
+                disabled={addToGroceries.isPending}
+                onPress={() => {
+                  const text = [detailNote.title?.trim(), detailNote.body].filter(Boolean).join("\n").trim();
+                  if (!text) {
+                    Alert.alert("Empty note", "There is nothing to parse from this note.");
+                    return;
+                  }
+                  addToGroceries.mutate({ data: { text, apply: true } });
+                }}
               >
                 <Feather name="shopping-cart" size={16} color="#16a34a" />
-                <Text style={{ color: "#16a34a", fontWeight: "600", marginLeft: 8 }}>Add to groceries (coming soon)</Text>
+                <Text style={{ color: "#16a34a", fontWeight: "600", marginLeft: 8 }}>
+                  {addToGroceries.isPending ? "Adding…" : "Add to groceries"}
+                </Text>
               </TouchableOpacity>
 
               {/* Delete */}

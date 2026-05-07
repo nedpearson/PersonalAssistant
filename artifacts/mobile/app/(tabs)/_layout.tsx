@@ -147,6 +147,15 @@ try {
             <Icon sf={{ default: "ellipsis", selected: "ellipsis" }} />
             <Label>More</Label>
           </NativeTabs.Trigger>
+          {/* Hidden routes — accessible via router.navigate from More */}
+          <NativeTabs.Trigger name="email" hidden />
+          <NativeTabs.Trigger name="ai" hidden />
+          <NativeTabs.Trigger name="account" hidden />
+          <NativeTabs.Trigger name="tasks" hidden />
+          <NativeTabs.Trigger name="meals" hidden />
+          <NativeTabs.Trigger name="doordash" hidden />
+          <NativeTabs.Trigger name="notes" hidden />
+          <NativeTabs.Trigger name="family" hidden />
         </NativeTabs>
       );
     };

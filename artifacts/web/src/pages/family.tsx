@@ -1,21 +1,84 @@
 import { useState } from "react";
-import { Users, UserPlus, Calendar, ShoppingCart, CheckSquare2 } from "lucide-react";
+import { Users, UserPlus, Pencil, Trash2, Loader2 } from "lucide-react";
+import {
+  useListFamilyMembers,
+  useCreateFamilyMember,
+  useUpdateFamilyMember,
+  useDeleteFamilyMember,
+  getListFamilyMembersQueryKey,
+} from "@workspace/api-client-react";
+import type { FamilyMember } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { EmptyState } from "@/components/EmptyState";
-import { StatusBadge } from "@/components/StatusBadge";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { LoadingState } from "@/components/LoadingState";
+import { ErrorState } from "@/components/ErrorState";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
 
-const FEATURE_CARDS = [
-  { icon: Calendar, label: "Shared calendar", desc: "See everyone's schedule in one view" },
-  { icon: ShoppingCart, label: "Shared grocery list", desc: "Collaborate on shopping in real time" },
-  { icon: CheckSquare2, label: "Family tasks", desc: "Assign and track tasks for each member" },
-];
+interface FormState {
+  name: string;
+  relationship: string;
+  email: string;
+  phone: string;
+}
+const EMPTY: FormState = { name: "", relationship: "", email: "", phone: "" };
 
 export default function FamilyPage() {
+  const qc = useQueryClient();
   const { toast } = useToast();
+  const list = useListFamilyMembers();
+  const members: FamilyMember[] = list.data?.members ?? [];
 
-  function showComingSoon() {
-    toast({ title: "Coming soon", description: "Family features will be available in a future update." });
+  const invalidate = () => qc.invalidateQueries({ queryKey: getListFamilyMembersQueryKey() });
+  const create = useCreateFamilyMember({
+    mutation: {
+      onSuccess: () => { invalidate(); setOpen(false); setForm(EMPTY); toast({ title: "Family member added" }); },
+      onError: () => toast({ title: "Failed", description: "Could not add family member", variant: "destructive" }),
+    },
+  });
+  const update = useUpdateFamilyMember({
+    mutation: {
+      onSuccess: () => { invalidate(); setOpen(false); setEditing(null); setForm(EMPTY); toast({ title: "Family member updated" }); },
+      onError: () => toast({ title: "Failed", description: "Could not update", variant: "destructive" }),
+    },
+  });
+  const remove = useDeleteFamilyMember({
+    mutation: {
+      onSuccess: () => { invalidate(); setConfirmDelete(null); toast({ title: "Removed" }); },
+      onError: () => toast({ title: "Failed", description: "Could not remove", variant: "destructive" }),
+    },
+  });
+
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<FamilyMember | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY);
+  const [confirmDelete, setConfirmDelete] = useState<FamilyMember | null>(null);
+
+  function openCreate() {
+    setEditing(null);
+    setForm(EMPTY);
+    setOpen(true);
+  }
+  function openEdit(m: FamilyMember) {
+    setEditing(m);
+    setForm({ name: m.name, relationship: m.relationship ?? "", email: m.email ?? "", phone: m.phone ?? "" });
+    setOpen(true);
+  }
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const name = form.name.trim();
+    if (!name) return;
+    const data = {
+      name,
+      relationship: form.relationship.trim() || null,
+      email: form.email.trim() || null,
+      phone: form.phone.trim() || null,
+    };
+    if (editing) {
+      update.mutate({ id: editing.id, data });
+    } else {
+      create.mutate({ data });
+    }
   }
 
   return (
@@ -27,76 +90,156 @@ export default function FamilyPage() {
           </div>
           <div>
             <h1 className="text-base font-semibold text-zinc-900">Family</h1>
-            <p className="text-xs text-zinc-500">Shared calendars, tasks, and grocery lists</p>
+            <p className="text-xs text-zinc-500">Members shared across calendar events, meals, and tasks</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <StatusBadge status="coming-soon" />
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span>
-                <button
-                  disabled
-                  className="flex cursor-not-allowed items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-400"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  Invite Member
-                </button>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>Family invites coming soon</TooltipContent>
-          </Tooltip>
-        </div>
+        <button
+          onClick={openCreate}
+          className="flex items-center gap-1.5 rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-purple-700"
+        >
+          <UserPlus className="h-3.5 w-3.5" />
+          Add member
+        </button>
       </div>
 
       <div className="flex-1 overflow-auto px-6 py-8">
-        <div className="mx-auto max-w-2xl space-y-6">
-          {/* Members */}
-          <div className="rounded-xl border border-zinc-200 bg-white">
-            <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3">
-              <h2 className="text-sm font-semibold text-zinc-800">Family members</h2>
-              <span className="text-xs text-zinc-400">0 members</span>
-            </div>
+        <div className="mx-auto max-w-2xl">
+          {list.isLoading ? (
+            <LoadingState label="Loading family…" />
+          ) : list.isError ? (
+            <ErrorState message="Failed to load family members." onRetry={() => list.refetch()} />
+          ) : members.length === 0 ? (
             <EmptyState
               icon={<Users className="h-6 w-6 text-zinc-400" />}
               title="No family members yet"
-              description="Invite family members to share your calendar, grocery lists, and tasks."
+              description="Add members so events and meal plans can reference them by name."
               action={
                 <button
-                  onClick={showComingSoon}
-                  className="flex items-center gap-1.5 rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700 transition-colors"
+                  onClick={openCreate}
+                  className="flex items-center gap-1.5 rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
-                  Invite by email
+                  Add first member
                 </button>
               }
               className="py-12"
             />
-          </div>
-
-          {/* Features */}
-          <div>
-            <h2 className="mb-3 text-sm font-semibold text-zinc-700">What you can share</h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {FEATURE_CARDS.map((feat) => (
-                <button
-                  key={feat.label}
-                  onClick={showComingSoon}
-                  className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-4 text-left hover:border-zinc-300 hover:shadow-sm transition-all"
-                >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-50">
-                    <feat.icon className="h-4 w-4 text-purple-500" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-zinc-800">{feat.label}</p>
-                    <p className="text-xs text-zinc-500">{feat.desc}</p>
-                  </div>
-                </button>
-              ))}
+          ) : (
+            <div className="rounded-xl border border-zinc-200 bg-white">
+              <div className="border-b border-zinc-100 px-5 py-3">
+                <h2 className="text-sm font-semibold text-zinc-800">{members.length} {members.length === 1 ? "member" : "members"}</h2>
+              </div>
+              <ul className="divide-y divide-zinc-100">
+                {members.map((m) => (
+                  <li key={m.id} className="flex items-center gap-4 px-5 py-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-50 text-sm font-semibold text-purple-600">
+                      {m.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-zinc-900">{m.name}</p>
+                      <p className="truncate text-xs text-zinc-500">
+                        {[m.relationship, m.email, m.phone].filter(Boolean).join(" · ") || "No details"}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => openEdit(m)}
+                      className="rounded-md p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                      aria-label="Edit"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => setConfirmDelete(m)}
+                      className="rounded-md p-2 text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                      aria-label="Remove"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </div>
+          )}
         </div>
       </div>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <form
+            onSubmit={submit}
+            className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl"
+          >
+            <h3 className="mb-4 text-base font-semibold text-zinc-900">
+              {editing ? "Edit family member" : "Add family member"}
+            </h3>
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-600">Name *</label>
+                <input
+                  autoFocus
+                  required
+                  value={form.name}
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-600">Relationship</label>
+                <input
+                  placeholder="e.g. Spouse, Daughter"
+                  value={form.relationship}
+                  onChange={(e) => setForm((f) => ({ ...f, relationship: e.target.value }))}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-600">Email</label>
+                <input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-600">Phone</label>
+                <input
+                  value={form.phone}
+                  onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                />
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { setOpen(false); setEditing(null); setForm(EMPTY); }}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={create.isPending || update.isPending}
+                className="flex items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700 disabled:opacity-50"
+              >
+                {(create.isPending || update.isPending) && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {editing ? "Save changes" : "Add member"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={!!confirmDelete}
+        onOpenChange={(o) => !o && setConfirmDelete(null)}
+        title="Remove family member?"
+        description={confirmDelete ? `Remove ${confirmDelete.name}?` : ""}
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => confirmDelete && remove.mutate({ id: confirmDelete.id })}
+      />
     </div>
   );
 }

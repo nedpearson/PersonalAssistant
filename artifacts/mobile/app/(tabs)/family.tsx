@@ -1,139 +1,234 @@
-import { View, Text, Pressable, ScrollView, StyleSheet, Alert } from "react-native";
-import { SymbolView } from "expo-symbols";
+import {
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Modal,
+  TextInput,
+  Alert,
+  TouchableOpacity,
+  ActivityIndicator,
+} from "react-native";
+import { useState } from "react";
 import { Feather } from "@expo/vector-icons";
-import { Platform } from "react-native";
 import { useColors } from "@/hooks/useColors";
-import { StatusBadge } from "@/components/StatusBadge";
+import {
+  useListFamilyMembers,
+  useCreateFamilyMember,
+  useUpdateFamilyMember,
+  useDeleteFamilyMember,
+  getListFamilyMembersQueryKey,
+} from "@workspace/api-client-react";
+import type { FamilyMember } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 
-function showComingSoon() {
-  Alert.alert("Coming soon", "Family features will be available in a future update.");
+interface FormState {
+  name: string;
+  relationship: string;
+  email: string;
+  phone: string;
 }
-
-type FeatherIconName = React.ComponentProps<typeof Feather>["name"];
-
-const SHARED_FEATURES = [
-  { icon: "calendar" as FeatherIconName, sf: "calendar", label: "Shared calendar", desc: "Everyone's schedule in one view" },
-  { icon: "shopping-cart" as FeatherIconName, sf: "cart", label: "Grocery list", desc: "Collaborate on shopping in real time" },
-  { icon: "check-square" as FeatherIconName, sf: "checklist", label: "Family tasks", desc: "Assign tasks to family members" },
-];
+const EMPTY: FormState = { name: "", relationship: "", email: "", phone: "" };
 
 export default function FamilyScreen() {
   const colors = useColors();
-  const isIOS = Platform.OS === "ios";
+  const qc = useQueryClient();
+  const list = useListFamilyMembers({ query: { queryKey: getListFamilyMembersQueryKey() } });
+  const members: FamilyMember[] = list.data?.members ?? [];
+
+  const invalidate = () => qc.invalidateQueries({ queryKey: getListFamilyMembersQueryKey() });
+
+  const create = useCreateFamilyMember({ mutation: { onSuccess: () => { invalidate(); closeModal(); } } });
+  const update = useUpdateFamilyMember({ mutation: { onSuccess: () => { invalidate(); closeModal(); } } });
+  const remove = useDeleteFamilyMember({ mutation: { onSuccess: invalidate } });
+
+  const [modal, setModal] = useState<{ mode: "create" | "edit"; id?: string } | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY);
+
+  function openCreate() {
+    setForm(EMPTY);
+    setModal({ mode: "create" });
+  }
+  function openEdit(m: FamilyMember) {
+    setForm({
+      name: m.name,
+      relationship: m.relationship ?? "",
+      email: m.email ?? "",
+      phone: m.phone ?? "",
+    });
+    setModal({ mode: "edit", id: m.id });
+  }
+  function closeModal() {
+    setModal(null);
+    setForm(EMPTY);
+  }
+
+  function submit() {
+    const name = form.name.trim();
+    if (!name) {
+      Alert.alert("Name required", "Please enter a name.");
+      return;
+    }
+    const data = {
+      name,
+      relationship: form.relationship.trim() || null,
+      email: form.email.trim() || null,
+      phone: form.phone.trim() || null,
+    };
+    if (modal?.mode === "edit" && modal.id) {
+      update.mutate({ id: modal.id, data });
+    } else {
+      create.mutate({ data });
+    }
+  }
+
+  function confirmDelete(m: FamilyMember) {
+    Alert.alert("Remove family member?", `Remove ${m.name}?`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: () => remove.mutate({ id: m.id }) },
+    ]);
+  }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={[styles.container, { paddingBottom: 110 }]}
-    >
-      {/* Members card */}
-      <View style={[styles.membersCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={styles.membersHeader}>
-          <Text style={[styles.membersTitle, { color: colors.foreground }]}>Family members</Text>
-          <Text style={[styles.membersCount, { color: colors.mutedForeground }]}>0 members</Text>
+    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={[styles.container, { paddingBottom: 110 }]}>
+      <View style={[styles.headerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={styles.headerRow}>
+          <View style={[styles.iconBox, { backgroundColor: "#8b5cf618" }]}>
+            <Feather name="users" size={18} color="#8b5cf6" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.headerTitle, { color: colors.foreground }]}>Family members</Text>
+            <Text style={[styles.headerDesc, { color: colors.mutedForeground }]}>
+              {members.length} {members.length === 1 ? "member" : "members"}
+            </Text>
+          </View>
+          <TouchableOpacity onPress={openCreate} style={[styles.addBtn, { borderColor: "#8b5cf6" }]}>
+            <Feather name="user-plus" size={14} color="#8b5cf6" />
+            <Text style={[styles.addBtnText, { color: "#8b5cf6" }]}>Add</Text>
+          </TouchableOpacity>
         </View>
+      </View>
 
-        <View style={[styles.emptyMembers, { borderColor: colors.border }]}>
+      {list.isLoading ? (
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
+      ) : members.length === 0 ? (
+        <View style={[styles.empty, { borderColor: colors.border }]}>
           <View style={[styles.emptyIcon, { backgroundColor: "#8b5cf618" }]}>
-            {isIOS ? (
-              <SymbolView name="person.2" size={28} tintColor="#8b5cf6" />
-            ) : (
-              <Feather name="users" size={26} color="#8b5cf6" />
-            )}
+            <Feather name="users" size={26} color="#8b5cf6" />
           </View>
           <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No family members yet</Text>
           <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
-            Invite family members to share your calendar, grocery lists, and tasks.
+            Add family members to use them across calendar events, meal preferences, and tasks.
           </Text>
+          <TouchableOpacity onPress={openCreate} style={[styles.primaryBtn, { backgroundColor: "#8b5cf6" }]}>
+            <Feather name="user-plus" size={15} color="#fff" />
+            <Text style={styles.primaryBtnText}>Add first member</Text>
+          </TouchableOpacity>
         </View>
-
-        <Pressable
-          onPress={showComingSoon}
-          style={[styles.inviteBtn, { borderColor: "#8b5cf6" }]}
-        >
-          {isIOS ? (
-            <SymbolView name="person.badge.plus" size={16} tintColor="#8b5cf6" />
-          ) : (
-            <Feather name="user-plus" size={15} color="#8b5cf6" />
-          )}
-          <Text style={[styles.inviteBtnText, { color: "#8b5cf6" }]}>Invite by email</Text>
-          <StatusBadge status="coming-soon" style={{ marginLeft: "auto" }} />
-        </Pressable>
-      </View>
-
-      {/* What you can share */}
-      <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>What you can share</Text>
-      {SHARED_FEATURES.map((feat) => (
-        <Pressable
-          key={feat.label}
-          onPress={showComingSoon}
-          style={[styles.featureRow, { backgroundColor: colors.card, borderColor: colors.border }]}
-        >
-          <View style={[styles.featIcon, { backgroundColor: "#8b5cf618" }]}>
-            {isIOS ? (
-              <SymbolView name={feat.sf as any} size={16} tintColor="#8b5cf6" />
-            ) : (
-              <Feather name={feat.icon} size={15} color="#8b5cf6" />
-            )}
+      ) : (
+        members.map((m) => (
+          <View key={m.id} style={[styles.memberRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.avatar, { backgroundColor: "#8b5cf618" }]}>
+              <Text style={{ color: "#8b5cf6", fontWeight: "700" }}>{m.name.charAt(0).toUpperCase()}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.memberName, { color: colors.foreground }]}>{m.name}</Text>
+              <Text style={[styles.memberSub, { color: colors.mutedForeground }]} numberOfLines={1}>
+                {[m.relationship, m.email, m.phone].filter(Boolean).join(" · ") || "No details"}
+              </Text>
+            </View>
+            <TouchableOpacity onPress={() => openEdit(m)} style={styles.iconBtn}>
+              <Feather name="edit-2" size={15} color={colors.mutedForeground} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => confirmDelete(m)} style={styles.iconBtn}>
+              <Feather name="trash-2" size={15} color="#ef4444" />
+            </TouchableOpacity>
           </View>
-          <View style={styles.featContent}>
-            <Text style={[styles.featLabel, { color: colors.foreground }]}>{feat.label}</Text>
-            <Text style={[styles.featDesc, { color: colors.mutedForeground }]}>{feat.desc}</Text>
+        ))
+      )}
+
+      <Modal visible={!!modal} animationType="slide" transparent onRequestClose={closeModal}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.background }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+                {modal?.mode === "edit" ? "Edit family member" : "Add family member"}
+              </Text>
+              <TouchableOpacity onPress={closeModal}>
+                <Feather name="x" size={22} color={colors.mutedForeground} />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              placeholder="Name"
+              placeholderTextColor={colors.mutedForeground}
+              value={form.name}
+              onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
+              style={[styles.input, { color: colors.foreground, borderColor: colors.border }]}
+            />
+            <TextInput
+              placeholder="Relationship (e.g. Spouse, Daughter)"
+              placeholderTextColor={colors.mutedForeground}
+              value={form.relationship}
+              onChangeText={(v) => setForm((f) => ({ ...f, relationship: v }))}
+              style={[styles.input, { color: colors.foreground, borderColor: colors.border }]}
+            />
+            <TextInput
+              placeholder="Email (optional)"
+              placeholderTextColor={colors.mutedForeground}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              value={form.email}
+              onChangeText={(v) => setForm((f) => ({ ...f, email: v }))}
+              style={[styles.input, { color: colors.foreground, borderColor: colors.border }]}
+            />
+            <TextInput
+              placeholder="Phone (optional)"
+              placeholderTextColor={colors.mutedForeground}
+              keyboardType="phone-pad"
+              value={form.phone}
+              onChangeText={(v) => setForm((f) => ({ ...f, phone: v }))}
+              style={[styles.input, { color: colors.foreground, borderColor: colors.border }]}
+            />
+            <TouchableOpacity
+              onPress={submit}
+              disabled={create.isPending || update.isPending}
+              style={[styles.primaryBtn, { backgroundColor: "#8b5cf6", marginTop: 8 }]}
+            >
+              <Text style={styles.primaryBtnText}>
+                {create.isPending || update.isPending ? "Saving…" : modal?.mode === "edit" ? "Save changes" : "Add member"}
+              </Text>
+            </TouchableOpacity>
           </View>
-          {isIOS ? (
-            <SymbolView name="chevron.right" size={12} tintColor={colors.mutedForeground} />
-          ) : (
-            <Feather name="chevron-right" size={13} color={colors.mutedForeground} />
-          )}
-        </Pressable>
-      ))}
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 12 },
-  membersCard: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 14 },
-  membersHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  membersTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
-  membersCount: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  emptyMembers: {
-    borderWidth: 1,
-    borderRadius: 12,
-    borderStyle: "dashed",
-    padding: 24,
-    alignItems: "center",
-    gap: 8,
-  },
+  headerCard: { borderWidth: 1, borderRadius: 16, padding: 14 },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  iconBox: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  headerTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
+  headerDesc: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  addBtn: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  addBtnText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  empty: { borderWidth: 1, borderRadius: 14, borderStyle: "dashed", padding: 24, alignItems: "center", gap: 10 },
   emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
-  emptyTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginTop: 4 },
+  emptyTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   emptyDesc: { fontSize: 12, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 18 },
-  inviteBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-  },
-  inviteBtnText: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  sectionLabel: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    textTransform: "uppercase",
-    letterSpacing: 0.8,
-    marginTop: 4,
-  },
-  featureRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-  },
-  featIcon: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  featContent: { flex: 1 },
-  featLabel: { fontSize: 14, fontFamily: "Inter_500Medium", marginBottom: 2 },
-  featDesc: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  primaryBtn: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, justifyContent: "center" },
+  primaryBtnText: { color: "#fff", fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  memberRow: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 12, padding: 12 },
+  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  memberName: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  memberSub: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
+  iconBtn: { padding: 8 },
+  modalBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.4)" },
+  modalCard: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, paddingBottom: 30, gap: 8 },
+  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
+  modalTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  input: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 14 },
 });

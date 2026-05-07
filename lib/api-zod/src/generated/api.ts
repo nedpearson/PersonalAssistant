@@ -4017,3 +4017,125 @@ export const ListRecentSituationsResponse = zod.object({
     )
     .optional(),
 });
+
+export const ListFamilyMembersResponse = zod.object({
+  members: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      name: zod.string(),
+      relationship: zod.string().nullish(),
+      email: zod.string().nullish(),
+      phone: zod.string().nullish(),
+      linkedUserId: zod.string().uuid().nullish(),
+      source: zod.string(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+export const createFamilyMemberBodyNameMax = 120;
+
+export const createFamilyMemberBodyRelationshipMax = 32;
+
+export const createFamilyMemberBodyEmailMax = 320;
+
+export const createFamilyMemberBodyPhoneMax = 32;
+
+export const CreateFamilyMemberBody = zod.object({
+  name: zod.string().min(1).max(createFamilyMemberBodyNameMax),
+  relationship: zod
+    .string()
+    .max(createFamilyMemberBodyRelationshipMax)
+    .nullish(),
+  email: zod.string().max(createFamilyMemberBodyEmailMax).nullish(),
+  phone: zod.string().max(createFamilyMemberBodyPhoneMax).nullish(),
+});
+
+export const UpdateFamilyMemberParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const updateFamilyMemberBodyNameMax = 120;
+
+export const updateFamilyMemberBodyRelationshipMax = 32;
+
+export const updateFamilyMemberBodyEmailMax = 320;
+
+export const updateFamilyMemberBodyPhoneMax = 32;
+
+export const UpdateFamilyMemberBody = zod.object({
+  name: zod.string().min(1).max(updateFamilyMemberBodyNameMax).optional(),
+  relationship: zod
+    .string()
+    .max(updateFamilyMemberBodyRelationshipMax)
+    .nullish(),
+  email: zod.string().max(updateFamilyMemberBodyEmailMax).nullish(),
+  phone: zod.string().max(updateFamilyMemberBodyPhoneMax).nullish(),
+});
+
+export const UpdateFamilyMemberResponse = zod.object({
+  member: zod.object({
+    id: zod.string().uuid(),
+    name: zod.string(),
+    relationship: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    linkedUserId: zod.string().uuid().nullish(),
+    source: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+export const DeleteFamilyMemberParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteFamilyMemberResponse = zod.object({
+  deleted: zod.boolean(),
+});
+
+export const GetMealPlanForWeekQueryParams = zod.object({
+  weekStart: zod
+    .date()
+    .describe("ISO date (YYYY-MM-DD) for the Monday that starts the week"),
+});
+
+export const GetMealPlanForWeekResponse = zod.object({
+  planId: zod.string().uuid(),
+  weekStart: zod.coerce.date(),
+  entries: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      mealPlanId: zod.string().uuid(),
+      recipeId: zod.string().uuid().nullish(),
+      recipeName: zod.string().nullish(),
+      scheduledDate: zod.coerce.date(),
+      mealType: zod.string(),
+      servings: zod.number(),
+      notes: zod.string().nullish(),
+    }),
+  ),
+});
+
+export const UpsertMealPlanEntryBody = zod.object({
+  weekStart: zod.coerce.date(),
+  scheduledDate: zod.coerce.date(),
+  mealType: zod.enum(["breakfast", "lunch", "dinner", "snack"]),
+  recipeId: zod.string().uuid().nullish(),
+  recipeName: zod
+    .string()
+    .nullish()
+    .describe("If recipeId is null, free-text label for the planned meal."),
+  servings: zod.number().min(1).optional(),
+  notes: zod.string().nullish(),
+});
+
+export const DeleteMealPlanEntryParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteMealPlanEntryResponse = zod.object({
+  deleted: zod.boolean(),
+});

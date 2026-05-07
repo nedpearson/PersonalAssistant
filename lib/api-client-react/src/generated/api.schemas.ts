@@ -2380,6 +2380,97 @@ export interface OrchestratorSnapshot {
   recentSituations: OrchestratorSnapshotRecentSituationsItem[];
 }
 
+export interface FamilyMember {
+  id: string;
+  name: string;
+  relationship?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  linkedUserId?: string | null;
+  source: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListFamilyMembersResponse {
+  members: FamilyMember[];
+}
+
+export interface FamilyMemberResponse {
+  member: FamilyMember;
+}
+
+export interface CreateFamilyMemberRequest {
+  /**
+   * @minLength 1
+   * @maxLength 120
+   */
+  name: string;
+  /** @maxLength 32 */
+  relationship?: string | null;
+  /** @maxLength 320 */
+  email?: string | null;
+  /** @maxLength 32 */
+  phone?: string | null;
+}
+
+export interface UpdateFamilyMemberRequest {
+  /**
+   * @minLength 1
+   * @maxLength 120
+   */
+  name?: string;
+  /** @maxLength 32 */
+  relationship?: string | null;
+  /** @maxLength 320 */
+  email?: string | null;
+  /** @maxLength 32 */
+  phone?: string | null;
+}
+
+export interface MealPlanEntry {
+  id: string;
+  mealPlanId: string;
+  recipeId?: string | null;
+  recipeName?: string | null;
+  scheduledDate: string;
+  mealType: string;
+  servings: number;
+  notes?: string | null;
+}
+
+export interface MealPlanWeekResponse {
+  planId: string;
+  weekStart: string;
+  entries: MealPlanEntry[];
+}
+
+export interface MealPlanEntryResponse {
+  entry: MealPlanEntry;
+}
+
+export type UpsertMealPlanEntryRequestMealType =
+  (typeof UpsertMealPlanEntryRequestMealType)[keyof typeof UpsertMealPlanEntryRequestMealType];
+
+export const UpsertMealPlanEntryRequestMealType = {
+  breakfast: "breakfast",
+  lunch: "lunch",
+  dinner: "dinner",
+  snack: "snack",
+} as const;
+
+export interface UpsertMealPlanEntryRequest {
+  weekStart: string;
+  scheduledDate: string;
+  mealType: UpsertMealPlanEntryRequestMealType;
+  recipeId?: string | null;
+  /** If recipeId is null, free-text label for the planned meal. */
+  recipeName?: string | null;
+  /** @minimum 1 */
+  servings?: number;
+  notes?: string | null;
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;
@@ -2604,4 +2695,19 @@ export type ListRecentSituationsParams = {
 
 export type ListRecentSituations200 = {
   items?: OrchestrationSituationAudit[];
+};
+
+export type DeleteFamilyMember200 = {
+  deleted: boolean;
+};
+
+export type GetMealPlanForWeekParams = {
+  /**
+   * ISO date (YYYY-MM-DD) for the Monday that starts the week
+   */
+  weekStart: string;
+};
+
+export type DeleteMealPlanEntry200 = {
+  deleted: boolean;
 };
