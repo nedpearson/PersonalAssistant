@@ -27,6 +27,7 @@ import {
   type ExternalVoiceIntegration,
 } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
+import { logger } from "../../lib/logger";
 import { auditLogService } from "../auditLog";
 import { executeVoiceCommand, type ExecuteVoiceCommandResult } from "../voice/voiceMasterService";
 import {
@@ -175,25 +176,22 @@ export async function processExternalCommand(req: ExternalCommandRequest): Promi
   // 1) Look up integration.
   const integration: ExternalVoiceIntegration | null = await findActiveByAccountLinkToken(req.accountLinkToken);
   if (!integration) {
-    const result = await writeLog({
-      userId: null,
-      integrationId: null,
-      provider: req.provider,
-      sourceLabel: req.sourceLabel,
-      rawText: req.text,
-      requestId: req.requestId ?? null,
-      replayNonce: null,
-      ipAddress: req.ipAddress ?? null,
-      signatureValid: false,
-      errorMessage: "unknown_account",
-    });
-    const logId = result.replayConflict ? "unknown" : result.id;
+    // Do NOT write a DB row for an unknown/invalid token. Writing a persistent
+    // log record here allows unauthenticated callers to fill the
+    // external_voice_command_logs table with no valid credential — a storage-
+    // exhaustion primitive bounded only by the rate limiter. The rate limiter
+    // in app.ts already caps the request flood; we add a lightweight app-log
+    // entry here for operator visibility without touching the DB.
+    logger.warn(
+      { provider: req.provider, ip: req.ipAddress ?? null },
+      "external_voice.unknown_account rejected",
+    );
     return {
       ok: false,
       status: 401,
       error: "unknown_account",
       message: "Unknown or disconnected account.",
-      logId,
+      logId: "none",
     };
   }
 

@@ -3,7 +3,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
-import { authRateLimiter } from "./middleware/rateLimits";
+import { authRateLimiter, webhookRateLimiter } from "./middleware/rateLimits";
 
 const app: Express = express();
 
@@ -35,6 +35,13 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/api/auth/login", authRateLimiter);
 app.use("/api/auth/register", authRateLimiter);
 app.use("/api/auth/refresh", authRateLimiter);
+
+// Public voice webhook endpoints are unauthenticated by design (HMAC IS the
+// auth). Rate-limit them to prevent unauthenticated DB log amplification —
+// without this an attacker can POST garbage tokens at will and fill the
+// external_voice_command_logs table with no valid credential required.
+app.use("/api/google-home/command", webhookRateLimiter);
+app.use("/api/integrations/webhook/voice-command", webhookRateLimiter);
 
 app.use("/api", router);
 
