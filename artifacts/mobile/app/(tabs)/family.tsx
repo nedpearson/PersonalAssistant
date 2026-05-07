@@ -21,8 +21,10 @@ import {
   useListKidProfiles,
   useCreateFamilyMember,
   useDeleteFamilyMember,
+  useUpdateFamilyMember,
   useCreateKidProfile,
   useDeleteKidProfile,
+  useUpdateKidProfile,
   getListFamilyMembersQueryKey,
   getListKidProfilesQueryKey,
 } from "@workspace/api-client-react";
@@ -196,7 +198,185 @@ function AddKidModal({
   );
 }
 
-function MemberRow({ member, onDelete }: { member: FamilyMemberItem; onDelete: () => void }) {
+function EditMemberModal({
+  member,
+  onClose,
+  onDone,
+}: {
+  member: FamilyMemberItem | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const colors = useColors();
+  const qc = useQueryClient();
+  const { mutateAsync, isPending } = useUpdateFamilyMember();
+  const [name, setName] = useState(member?.name ?? "");
+  const [relationship, setRelationship] = useState(member?.relationship ?? "");
+  const [email, setEmail] = useState(member?.email ?? "");
+
+  async function handleSave() {
+    if (!member || !name.trim()) return;
+    try {
+      await mutateAsync({
+        id: member.id,
+        data: {
+          name: name.trim(),
+          relationship: relationship.trim() ? relationship.trim() : null,
+          email: email.trim() ? email.trim() : null,
+        },
+      });
+      await qc.invalidateQueries({ queryKey: getListFamilyMembersQueryKey() });
+      onDone();
+    } catch {
+      Alert.alert("Error", "Failed to update family member.");
+    }
+  }
+
+  return (
+    <Modal visible={member !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={isIOS ? "padding" : undefined} style={{ flex: 1 }}>
+        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+          <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Edit Family Member</Text>
+            <Pressable onPress={onClose} hitSlop={8}>
+              {isIOS ? <SymbolView name="xmark.circle.fill" size={24} tintColor={colors.mutedForeground} /> : <Feather name="x" size={22} color={colors.mutedForeground} />}
+            </Pressable>
+          </View>
+          <View style={styles.modalBody}>
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Name *</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="Full name"
+              placeholderTextColor={colors.mutedForeground}
+              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+              autoFocus
+            />
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Relationship</Text>
+            <TextInput
+              value={relationship}
+              onChangeText={setRelationship}
+              placeholder="Spouse, parent, sibling…"
+              placeholderTextColor={colors.mutedForeground}
+              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+            />
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Email (optional)</Text>
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              placeholder="email@example.com"
+              placeholderTextColor={colors.mutedForeground}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+            />
+            <Pressable
+              onPress={handleSave}
+              disabled={isPending || !name.trim()}
+              style={[styles.addBtn, { opacity: isPending || !name.trim() ? 0.5 : 1 }]}
+            >
+              {isPending ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <Text style={styles.addBtnText}>Save Changes</Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+function EditKidModal({
+  kid,
+  onClose,
+  onDone,
+}: {
+  kid: KidProfileItem | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const colors = useColors();
+  const qc = useQueryClient();
+  const { mutateAsync, isPending } = useUpdateKidProfile();
+  const [name, setName] = useState(kid?.name ?? "");
+  const [school, setSchool] = useState(kid?.school ?? "");
+  const [grade, setGrade] = useState(kid?.grade ?? "");
+
+  async function handleSave() {
+    if (!kid || !name.trim()) return;
+    try {
+      await mutateAsync({
+        id: kid.id,
+        data: {
+          name: name.trim(),
+          school: school.trim() ? school.trim() : null,
+          grade: grade.trim() ? grade.trim() : null,
+        },
+      });
+      await qc.invalidateQueries({ queryKey: getListKidProfilesQueryKey() });
+      onDone();
+    } catch {
+      Alert.alert("Error", "Failed to update kid profile.");
+    }
+  }
+
+  return (
+    <Modal visible={kid !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={isIOS ? "padding" : undefined} style={{ flex: 1 }}>
+        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+          <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Edit Kid Profile</Text>
+            <Pressable onPress={onClose} hitSlop={8}>
+              {isIOS ? <SymbolView name="xmark.circle.fill" size={24} tintColor={colors.mutedForeground} /> : <Feather name="x" size={22} color={colors.mutedForeground} />}
+            </Pressable>
+          </View>
+          <View style={styles.modalBody}>
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Name *</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="Kid's name"
+              placeholderTextColor={colors.mutedForeground}
+              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+              autoFocus
+            />
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>School</Text>
+            <TextInput
+              value={school}
+              onChangeText={setSchool}
+              placeholder="School name"
+              placeholderTextColor={colors.mutedForeground}
+              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+            />
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Grade</Text>
+            <TextInput
+              value={grade}
+              onChangeText={setGrade}
+              placeholder="e.g. 3rd, K, 11"
+              placeholderTextColor={colors.mutedForeground}
+              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+            />
+            <Pressable
+              onPress={handleSave}
+              disabled={isPending || !name.trim()}
+              style={[styles.addBtn, { opacity: isPending || !name.trim() ? 0.5 : 1 }]}
+            >
+              {isPending ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <Text style={styles.addBtnText}>Save Changes</Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+function MemberRow({ member, onEdit, onDelete }: { member: FamilyMemberItem; onEdit: () => void; onDelete: () => void }) {
   const colors = useColors();
   const initials = member.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
 
@@ -212,6 +392,13 @@ function MemberRow({ member, onDelete }: { member: FamilyMemberItem; onDelete: (
         </Text>
       </View>
       <Pressable
+        onPress={onEdit}
+        hitSlop={8}
+        style={({ pressed }) => [styles.editBtn, { opacity: pressed ? 0.5 : 1 }]}
+      >
+        {isIOS ? <SymbolView name="pencil" size={16} tintColor="#8b5cf6" /> : <Feather name="edit-2" size={15} color="#8b5cf6" />}
+      </Pressable>
+      <Pressable
         onPress={onDelete}
         hitSlop={8}
         style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
@@ -222,7 +409,7 @@ function MemberRow({ member, onDelete }: { member: FamilyMemberItem; onDelete: (
   );
 }
 
-function KidRow({ kid, onDelete }: { kid: KidProfileItem; onDelete: () => void }) {
+function KidRow({ kid, onEdit, onDelete }: { kid: KidProfileItem; onEdit: () => void; onDelete: () => void }) {
   const colors = useColors();
   const initials = kid.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
 
@@ -237,6 +424,13 @@ function KidRow({ kid, onDelete }: { kid: KidProfileItem; onDelete: () => void }
           {kid.school ? `${kid.school}${kid.grade ? ` · Grade ${kid.grade}` : ""}` : "No school info"}
         </Text>
       </View>
+      <Pressable
+        onPress={onEdit}
+        hitSlop={8}
+        style={({ pressed }) => [styles.editBtn, { opacity: pressed ? 0.5 : 1 }]}
+      >
+        {isIOS ? <SymbolView name="pencil" size={16} tintColor="#d97706" /> : <Feather name="edit-2" size={15} color="#d97706" />}
+      </Pressable>
       <Pressable
         onPress={onDelete}
         hitSlop={8}
@@ -253,6 +447,8 @@ export default function FamilyScreen() {
   const qc = useQueryClient();
   const [showAddMember, setShowAddMember] = useState(false);
   const [showAddKid, setShowAddKid] = useState(false);
+  const [editingMember, setEditingMember] = useState<FamilyMemberItem | null>(null);
+  const [editingKid, setEditingKid] = useState<KidProfileItem | null>(null);
 
   const { data: membersData, isLoading: membersLoading, error: membersError, refetch: refetchMembers } = useListFamilyMembers();
   const { data: kidsData, isLoading: kidsLoading, error: kidsError, refetch: refetchKids } = useListKidProfiles();
@@ -330,7 +526,7 @@ export default function FamilyScreen() {
               </Text>
             </View>
           ) : (
-            members.map((m) => <MemberRow key={m.id} member={m} onDelete={() => handleDeleteMember(m)} />)
+            members.map((m) => <MemberRow key={m.id} member={m} onEdit={() => setEditingMember(m)} onDelete={() => handleDeleteMember(m)} />)
           )}
 
           <Pressable
@@ -368,7 +564,7 @@ export default function FamilyScreen() {
               </Text>
             </View>
           ) : (
-            kids.map((k) => <KidRow key={k.id} kid={k} onDelete={() => handleDeleteKid(k)} />)
+            kids.map((k) => <KidRow key={k.id} kid={k} onEdit={() => setEditingKid(k)} onDelete={() => handleDeleteKid(k)} />)
           )}
 
           <Pressable
@@ -390,6 +586,18 @@ export default function FamilyScreen() {
         visible={showAddKid}
         onClose={() => setShowAddKid(false)}
         onDone={() => setShowAddKid(false)}
+      />
+      <EditMemberModal
+        key={editingMember?.id ?? "no-edit-member"}
+        member={editingMember}
+        onClose={() => setEditingMember(null)}
+        onDone={() => setEditingMember(null)}
+      />
+      <EditKidModal
+        key={editingKid?.id ?? "no-edit-kid"}
+        kid={editingKid}
+        onClose={() => setEditingKid(null)}
+        onDone={() => setEditingKid(null)}
       />
     </>
   );
@@ -434,6 +642,7 @@ const styles = StyleSheet.create({
   rowContent: { flex: 1 },
   rowTitle: { fontSize: 14, fontFamily: "Inter_500Medium" },
   rowSubtitle: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  editBtn: { padding: 4, marginRight: 4 },
   deleteBtn: { padding: 4 },
   addRowBtn: {
     flexDirection: "row",

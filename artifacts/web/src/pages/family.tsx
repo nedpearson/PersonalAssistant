@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronUp,
   GraduationCap,
+  Pencil,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -15,8 +16,10 @@ import {
   useListKidProfiles,
   useCreateFamilyMember,
   useDeleteFamilyMember,
+  useUpdateFamilyMember,
   useCreateKidProfile,
   useDeleteKidProfile,
+  useUpdateKidProfile,
   getListFamilyMembersQueryKey,
   getListKidProfilesQueryKey,
 } from "@workspace/api-client-react";
@@ -156,11 +159,16 @@ function MemberRow({ member }: { member: FamilyMemberItem }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const { mutateAsync, isPending } = useDeleteFamilyMember();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(member.name);
+  const [relationship, setRelationship] = useState(member.relationship ?? "");
+  const [email, setEmail] = useState(member.email ?? "");
+  const { mutateAsync: deleteMember } = useDeleteFamilyMember();
+  const { mutateAsync: updateMember, isPending: isSaving } = useUpdateFamilyMember();
 
   async function handleDelete() {
     try {
-      await mutateAsync({ id: member.id });
+      await deleteMember({ id: member.id });
       await qc.invalidateQueries({ queryKey: getListFamilyMembersQueryKey() });
       toast({ title: "Member removed" });
     } catch {
@@ -168,7 +176,76 @@ function MemberRow({ member }: { member: FamilyMemberItem }) {
     }
   }
 
+  function startEdit() {
+    setName(member.name);
+    setRelationship(member.relationship ?? "");
+    setEmail(member.email ?? "");
+    setEditing(true);
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    try {
+      await updateMember({
+        id: member.id,
+        data: {
+          name: name.trim(),
+          relationship: relationship.trim() ? relationship.trim() : null,
+          email: email.trim() ? email.trim() : null,
+        },
+      });
+      await qc.invalidateQueries({ queryKey: getListFamilyMembersQueryKey() });
+      toast({ title: "Member updated" });
+      setEditing(false);
+    } catch {
+      toast({ title: "Failed to update member", variant: "destructive" });
+    }
+  }
+
   const initials = member.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+
+  if (editing) {
+    return (
+      <form onSubmit={handleSave} className="space-y-3 px-5 py-4 border-b border-zinc-50 last:border-0 bg-zinc-50/50">
+        <div className="grid gap-2">
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Name *"
+            required
+            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
+          />
+          <input
+            value={relationship}
+            onChange={(e) => setRelationship(e.target.value)}
+            placeholder="Relationship (spouse, parent, sibling…)"
+            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
+          />
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email (optional)"
+            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="submit"
+            disabled={isSaving || !name.trim()}
+            className="rounded-lg bg-purple-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-purple-700 disabled:opacity-50 transition-colors"
+          >
+            {isSaving ? "Saving…" : "Save"}
+          </button>
+          <button type="button" onClick={() => setEditing(false)} className="text-sm text-zinc-500 hover:text-zinc-800">
+            Cancel
+          </button>
+        </div>
+      </form>
+    );
+  }
 
   return (
     <>
@@ -183,8 +260,16 @@ function MemberRow({ member }: { member: FamilyMemberItem }) {
           </p>
         </div>
         <button
+          onClick={startEdit}
+          className="rounded-lg p-1.5 text-zinc-400 hover:bg-purple-50 hover:text-purple-600 transition-colors"
+          aria-label="Edit member"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+        <button
           onClick={() => setConfirmOpen(true)}
           className="rounded-lg p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-500 transition-colors"
+          aria-label="Remove member"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -206,11 +291,16 @@ function KidRow({ kid }: { kid: KidProfileItem }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const { mutateAsync, isPending } = useDeleteKidProfile();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(kid.name);
+  const [school, setSchool] = useState(kid.school ?? "");
+  const [grade, setGrade] = useState(kid.grade ?? "");
+  const { mutateAsync: deleteKid } = useDeleteKidProfile();
+  const { mutateAsync: updateKid, isPending: isSaving } = useUpdateKidProfile();
 
   async function handleDelete() {
     try {
-      await mutateAsync({ id: kid.id });
+      await deleteKid({ id: kid.id });
       await qc.invalidateQueries({ queryKey: getListKidProfilesQueryKey() });
       toast({ title: "Kid profile removed" });
     } catch {
@@ -218,7 +308,75 @@ function KidRow({ kid }: { kid: KidProfileItem }) {
     }
   }
 
+  function startEdit() {
+    setName(kid.name);
+    setSchool(kid.school ?? "");
+    setGrade(kid.grade ?? "");
+    setEditing(true);
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    try {
+      await updateKid({
+        id: kid.id,
+        data: {
+          name: name.trim(),
+          school: school.trim() ? school.trim() : null,
+          grade: grade.trim() ? grade.trim() : null,
+        },
+      });
+      await qc.invalidateQueries({ queryKey: getListKidProfilesQueryKey() });
+      toast({ title: "Kid profile updated" });
+      setEditing(false);
+    } catch {
+      toast({ title: "Failed to update profile", variant: "destructive" });
+    }
+  }
+
   const initials = kid.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+
+  if (editing) {
+    return (
+      <form onSubmit={handleSave} className="space-y-3 px-5 py-4 border-b border-zinc-50 last:border-0 bg-zinc-50/50">
+        <div className="grid gap-2">
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Name *"
+            required
+            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
+          />
+          <input
+            value={school}
+            onChange={(e) => setSchool(e.target.value)}
+            placeholder="School (optional)"
+            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
+          />
+          <input
+            value={grade}
+            onChange={(e) => setGrade(e.target.value)}
+            placeholder="Grade (optional)"
+            className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="submit"
+            disabled={isSaving || !name.trim()}
+            className="rounded-lg bg-purple-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-purple-700 disabled:opacity-50 transition-colors"
+          >
+            {isSaving ? "Saving…" : "Save"}
+          </button>
+          <button type="button" onClick={() => setEditing(false)} className="text-sm text-zinc-500 hover:text-zinc-800">
+            Cancel
+          </button>
+        </div>
+      </form>
+    );
+  }
 
   return (
     <>
@@ -238,8 +396,16 @@ function KidRow({ kid }: { kid: KidProfileItem }) {
           </p>
         </div>
         <button
+          onClick={startEdit}
+          className="rounded-lg p-1.5 text-zinc-400 hover:bg-purple-50 hover:text-purple-600 transition-colors"
+          aria-label="Edit kid profile"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+        <button
           onClick={() => setConfirmOpen(true)}
           className="rounded-lg p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-500 transition-colors"
+          aria-label="Remove kid profile"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
