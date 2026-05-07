@@ -108,7 +108,7 @@ export default function DoorDashHistoryScreen() {
     await qc.invalidateQueries({ queryKey });
   }, [qc, queryKey]);
 
-  const handleReorder = useCallback(
+  const performReorder = useCallback(
     async (sourceDraftId: string) => {
       if (reorderingId) return;
       setReorderingId(sourceDraftId);
@@ -132,6 +132,28 @@ export default function DoorDashHistoryScreen() {
       }
     },
     [reorderingId, reorderMutation, qc, queryKey],
+  );
+
+  const handleReorder = useCallback(
+    (sourceDraftId: string, merchant: string, totalLabel: string | null) => {
+      if (reorderingId) return;
+      Alert.alert(
+        `Send the same order to ${merchant} again?`,
+        `We'll create a new draft with the same items${
+          totalLabel ? ` (${totalLabel} last time)` : ""
+        } and open DoorDash.`,
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Reorder",
+            onPress: () => {
+              void performReorder(sourceDraftId);
+            },
+          },
+        ],
+      );
+    },
+    [reorderingId, performReorder],
   );
 
   return (
@@ -287,7 +309,7 @@ export default function DoorDashHistoryScreen() {
                   <View style={styles.actionsRow}>
                     <Pressable
                       testID={`order-history-reorder-${o.id}`}
-                      onPress={() => handleReorder(o.draftId!)}
+                      onPress={() => handleReorder(o.draftId!, merchant, totalLabel)}
                       disabled={isReordering || reorderingId !== null}
                       style={({ pressed }) => [
                         styles.reorderBtn,

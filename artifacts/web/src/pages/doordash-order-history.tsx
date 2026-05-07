@@ -9,6 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { SkippedStaplesChips } from "@/components/SkippedStaplesChips";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
 
 const VERTICAL_LABEL: Record<string, string> = {
@@ -24,6 +25,11 @@ const VERTICAL_LABEL: Record<string, string> = {
 export default function DoorDashOrderHistoryPage() {
   const [merchantFilter, setMerchantFilter] = useState("");
   const [reorderingId, setReorderingId] = useState<string | null>(null);
+  const [confirmOrder, setConfirmOrder] = useState<{
+    draftId: string;
+    merchant: string;
+    totalLabel: string | null;
+  } | null>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const reorderMutation = useReorderLastDoorDash();
@@ -254,7 +260,13 @@ export default function DoorDashOrderHistoryPage() {
                           <>
                           <button
                             type="button"
-                            onClick={() => handleReorder(o.draftId!)}
+                            onClick={() =>
+                              setConfirmOrder({
+                                draftId: o.draftId!,
+                                merchant,
+                                totalLabel,
+                              })
+                            }
                             disabled={isReordering || reorderingId !== null}
                             className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
                             data-testid={`order-history-reorder-${o.id}`}
@@ -291,6 +303,31 @@ export default function DoorDashOrderHistoryPage() {
           </ul>
         )}
       </div>
+      <ConfirmDialog
+        open={confirmOrder !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmOrder(null);
+        }}
+        title={
+          confirmOrder
+            ? `Send the same order to ${confirmOrder.merchant} again?`
+            : "Reorder?"
+        }
+        description={
+          confirmOrder
+            ? `We'll create a new draft with the same items${
+                confirmOrder.totalLabel ? ` (${confirmOrder.totalLabel} last time)` : ""
+              } and open DoorDash.`
+            : undefined
+        }
+        confirmLabel="Reorder"
+        cancelLabel="Cancel"
+        onConfirm={() => {
+          const order = confirmOrder;
+          setConfirmOrder(null);
+          if (order) void handleReorder(order.draftId);
+        }}
+      />
     </div>
   );
 }
