@@ -17,6 +17,9 @@ export const SUPPORTED_INTENTS = [
   "suggest_meal",
   "add_missing_ingredients_to_groceries",
   "add_missing_ingredients_to_doordash",
+  "scan_fridge",
+  "cook_with_what_i_have",
+  "order_similar_meal",
   "doordash_restaurant_order",
   "doordash_grocery_order",
   "doordash_convenience_order",
@@ -133,6 +136,14 @@ Slot guidance:
     Use for "add missing ingredients to groceries", "I need what's missing for [recipe] on my list".
 - add_missing_ingredients_to_doordash: { "recipeId"?: uuid, "recipePhrase"?: string, "deliveryAddress"?: string }
     Use for "add missing ingredients to DoorDash", "DoorDash what I'm missing for [recipe]".
+- scan_fridge: {} ("scan my fridge", "scan my pantry", "open the fridge scanner", "see what's in my fridge")
+    Returns a deep link that opens the mobile camera scanner UI.
+- cook_with_what_i_have: { "ingredient"?: string }
+    ("what can I make with what I have", "what can I cook tonight with my pantry", "give me a recipe I can make right now").
+    Ranks the user's recipes by missing-ingredient count and returns the top cookable picks.
+- order_similar_meal: { "recipeId"?: uuid, "recipePhrase"?: string, "deliveryAddress"?: string }
+    ("I don't want to cook, order something similar", "DoorDash something like [recipe]", "order what we had Tuesday").
+    Picks a similar restaurant and builds a DoorDash draft.
 
 Decision rules between meal intents and DoorDash order intents:
 - A spoken restaurant brand ("Canes", "Chick-fil-A", "Popeyes", "Taco Bell", "Chipotle", etc.) ALWAYS implies doordash_restaurant_order (e.g. "order Canes for dinner").

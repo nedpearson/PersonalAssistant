@@ -13,6 +13,7 @@ import {
   pushMissingToDoordash,
 } from "../services/meals/missingIngredientsService";
 import { runMealAgent } from "../services/meals/mealActionAgent";
+import { orderSimilarMeal } from "../services/meals/orderSimilarService";
 
 const router: IRouter = Router();
 
@@ -157,6 +158,30 @@ router.post("/meals/suggest", requireAuth, async (req: AuthRequest, res) => {
     mealType: parsed.data.mealType ?? null,
   });
   res.json(result);
+});
+
+const orderSimilarBody = z.object({
+  recipeId: z.string().uuid().nullable().optional(),
+  recipePhrase: z.string().nullable().optional(),
+  text: z.string().nullable().optional(),
+  deliveryAddress: z.string().nullable().optional(),
+  source: z.enum(["web", "mobile", "siri", "ai"]).optional(),
+});
+
+router.post("/meals/order-similar", requireAuth, async (req: AuthRequest, res) => {
+  const parsed = orderSimilarBody.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: parsed.error.message });
+    return;
+  }
+  const result = await orderSimilarMeal(req.userId, {
+    recipeId: parsed.data.recipeId ?? null,
+    recipePhrase: parsed.data.recipePhrase ?? null,
+    rawText: parsed.data.text ?? null,
+    deliveryAddress: parsed.data.deliveryAddress ?? null,
+    source: parsed.data.source ?? "web",
+  });
+  res.status(result.status === "draft" ? 201 : 200).json(result);
 });
 
 export default router;

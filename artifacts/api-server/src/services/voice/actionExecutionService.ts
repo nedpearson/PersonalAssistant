@@ -50,6 +50,8 @@ import {
   pushMissingToGroceries,
   pushMissingToDoordash,
 } from "../meals/missingIngredientsService";
+import { orderSimilarMeal } from "../meals/orderSimilarService";
+import { findCookableRecipes } from "../pantry/cookableRecipesService";
 import {
   createEventFromSlots,
   createFamilyCalendar,
@@ -939,6 +941,75 @@ export async function executeIntent(
             itemCount: result.itemCount,
             storeName: result.storeName,
             missing: result.missing,
+          },
+        };
+      }
+
+      case "scan_fridge": {
+        // The scan itself is captured client-side (mobile camera + on-device or
+        // AI vision). Voice just opens the scanner — the mobile app POSTs
+        // /api/pantry/scans when finished.
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? "Opening your fridge scanner.",
+          deepLink: lifeflowLink("pantry/scan"),
+          data: { action: "open_scanner" },
+        };
+      }
+
+      case "cook_with_what_i_have": {
+        const ingredient = asString(slots.ingredient) ?? null;
+        const result = await findCookableRecipes(userId, { ingredient, limit: 50 });
+        const top = [...result.cookableNow, ...result.almostCookable].slice(0, 3);
+        let reply: string;
+        if (result.cookableNow.length > 0) {
+          reply = `You can make ${top.map((r) => r.name).slice(0, 2).join(" or ")} right now.`;
+        } else if (result.almostCookable.length > 0) {
+          const first = result.almostCookable[0];
+          if (first) {
+            reply = `You're close on ${first.name} — only missing ${first.missingCount} ingredient${first.missingCount === 1 ? "" : "s"}.`;
+          } else {
+            reply = "I couldn't find anything you can make right now.";
+          }
+        } else {
+          reply = "I couldn't find anything you can make right now — try scanning your fridge first.";
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? reply,
+          deepLink: lifeflowLink("meals/cookable"),
+          data: {
+            cookableNow: result.cookableNow,
+            almostCookable: result.almostCookable,
+            totalScanned: result.totalScanned,
+            top,
+          },
+        };
+      }
+
+      case "order_similar_meal": {
+        const recipeId = asString(slots.recipeId);
+        const phrase = asString(slots.recipePhrase) ?? rawText;
+        const result = await orderSimilarMeal(userId, {
+          recipeId: recipeId ?? null,
+          recipePhrase: phrase ?? null,
+          rawText,
+          deliveryAddress: asString(slots.deliveryAddress) ?? null,
+          source: "siri",
+        });
+        if (result.status === "needs_confirmation") {
+          return { status: "needs_confirmation", spokenReply: result.spokenReply };
+        }
+        return {
+          status: "draft",
+          spokenReply: classified.reply ?? result.spokenReply,
+          objectType: "doordash_draft",
+          objectId: result.draftId,
+          deepLink: result.deepLinkUrl ?? lifeflowLink("doordash"),
+          data: {
+            storeName: result.storeName,
+            itemCount: result.itemCount,
+            similarTo: result.similarTo,
           },
         };
       }

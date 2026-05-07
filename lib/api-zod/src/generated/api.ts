@@ -2895,3 +2895,171 @@ export const SuggestMealsResponse = zod.object({
   ),
   filters: zod.record(zod.string(), zod.unknown()).optional(),
 });
+
+export const OrderSimilarMealBody = zod.object({
+  recipeId: zod.string().uuid().nullish(),
+  recipePhrase: zod.string().nullish(),
+  text: zod.string().nullish(),
+  deliveryAddress: zod.string().nullish(),
+  source: zod.enum(["web", "mobile", "siri", "ai"]).optional(),
+});
+
+export const OrderSimilarMealResponse = zod.object({
+  status: zod.enum(["draft", "needs_confirmation"]),
+  draftId: zod.string().nullish(),
+  storeName: zod.string().nullish(),
+  itemCount: zod.number(),
+  deepLinkUrl: zod.string().nullish(),
+  spokenReply: zod.string(),
+  similarTo: zod.object({
+    recipeId: zod.string().uuid().nullish(),
+    recipeName: zod.string().nullish(),
+    theme: zod.string().nullish(),
+  }),
+});
+
+export const listFridgeScansQueryLimitMax = 50;
+
+export const ListFridgeScansQueryParams = zod.object({
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listFridgeScansQueryLimitMax)
+    .optional(),
+});
+
+export const ListFridgeScansResponse = zod.object({
+  scans: zod.array(
+    zod
+      .object({
+        id: zod.string().uuid(),
+        userId: zod.string().uuid(),
+        imageUrl: zod.string(),
+        scannedAt: zod.coerce.date(),
+        visionModel: zod.string().nullish(),
+        summary: zod.string().nullish(),
+      })
+      .and(
+        zod.object({
+          detectedCount: zod.number(),
+        }),
+      ),
+  ),
+});
+
+export const recordFridgeScanBodyDetectedItemsItemConfidenceMin = 0;
+export const recordFridgeScanBodyDetectedItemsItemConfidenceMax = 1;
+
+export const RecordFridgeScanBody = zod.object({
+  imageUrl: zod.string(),
+  visionModel: zod.string().nullish(),
+  summary: zod.string().nullish(),
+  detectedItems: zod
+    .array(
+      zod.object({
+        name: zod.string(),
+        category: zod.string().nullish(),
+        confidence: zod
+          .number()
+          .min(recordFridgeScanBodyDetectedItemsItemConfidenceMin)
+          .max(recordFridgeScanBodyDetectedItemsItemConfidenceMax)
+          .nullish(),
+        estimatedQuantity: zod.number().nullish(),
+        unit: zod.string().nullish(),
+      }),
+    )
+    .optional(),
+  source: zod.enum(["web", "mobile", "siri", "ai", "system"]).optional(),
+});
+
+export const GetFridgeScanParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetFridgeScanResponse = zod.object({
+  scan: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    imageUrl: zod.string(),
+    scannedAt: zod.coerce.date(),
+    visionModel: zod.string().nullish(),
+    summary: zod.string().nullish(),
+  }),
+  detectedItems: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      scanId: zod.string().uuid(),
+      pantryItemId: zod.string().uuid().nullish(),
+      name: zod.string(),
+      category: zod.string().nullish(),
+      confidence: zod.number().nullish(),
+      estimatedQuantity: zod.number().nullish(),
+      unit: zod.string().nullish(),
+    }),
+  ),
+});
+
+export const findCookableRecipesBodyLimitMax = 100;
+
+export const FindCookableRecipesBody = zod.object({
+  ingredient: zod.string().nullish(),
+  limit: zod.number().min(1).max(findCookableRecipesBodyLimitMax).optional(),
+});
+
+export const FindCookableRecipesResponse = zod.object({
+  cookableNow: zod.array(
+    zod.object({
+      recipeId: zod.string().uuid(),
+      name: zod.string(),
+      category: zod.string().nullish(),
+      totalIngredients: zod.number(),
+      missingCount: zod.number(),
+      missing: zod.array(
+        zod.object({
+          name: zod.string(),
+          quantity: zod.number(),
+          unit: zod.string().nullish(),
+          inPantry: zod.boolean(),
+          pantryQuantity: zod.number().nullish(),
+        }),
+      ),
+    }),
+  ),
+  almostCookable: zod.array(
+    zod.object({
+      recipeId: zod.string().uuid(),
+      name: zod.string(),
+      category: zod.string().nullish(),
+      totalIngredients: zod.number(),
+      missingCount: zod.number(),
+      missing: zod.array(
+        zod.object({
+          name: zod.string(),
+          quantity: zod.number(),
+          unit: zod.string().nullish(),
+          inPantry: zod.boolean(),
+          pantryQuantity: zod.number().nullish(),
+        }),
+      ),
+    }),
+  ),
+  others: zod.array(
+    zod.object({
+      recipeId: zod.string().uuid(),
+      name: zod.string(),
+      category: zod.string().nullish(),
+      totalIngredients: zod.number(),
+      missingCount: zod.number(),
+      missing: zod.array(
+        zod.object({
+          name: zod.string(),
+          quantity: zod.number(),
+          unit: zod.string().nullish(),
+          inPantry: zod.boolean(),
+          pantryQuantity: zod.number().nullish(),
+        }),
+      ),
+    }),
+  ),
+  totalScanned: zod.number(),
+});

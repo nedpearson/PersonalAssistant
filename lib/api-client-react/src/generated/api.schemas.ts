@@ -1769,6 +1769,153 @@ export interface MealSuggestResponse {
   filters?: MealSuggestResponseFilters;
 }
 
+export type OrderSimilarMealRequestSource =
+  (typeof OrderSimilarMealRequestSource)[keyof typeof OrderSimilarMealRequestSource];
+
+export const OrderSimilarMealRequestSource = {
+  web: "web",
+  mobile: "mobile",
+  siri: "siri",
+  ai: "ai",
+} as const;
+
+export interface OrderSimilarMealRequest {
+  recipeId?: string | null;
+  recipePhrase?: string | null;
+  text?: string | null;
+  deliveryAddress?: string | null;
+  source?: OrderSimilarMealRequestSource;
+}
+
+export type OrderSimilarMealResponseStatus =
+  (typeof OrderSimilarMealResponseStatus)[keyof typeof OrderSimilarMealResponseStatus];
+
+export const OrderSimilarMealResponseStatus = {
+  draft: "draft",
+  needs_confirmation: "needs_confirmation",
+} as const;
+
+export type OrderSimilarMealResponseSimilarTo = {
+  recipeId?: string | null;
+  recipeName?: string | null;
+  theme?: string | null;
+};
+
+export interface OrderSimilarMealResponse {
+  status: OrderSimilarMealResponseStatus;
+  draftId?: string | null;
+  storeName?: string | null;
+  itemCount: number;
+  deepLinkUrl?: string | null;
+  spokenReply: string;
+  similarTo: OrderSimilarMealResponseSimilarTo;
+}
+
+export interface FridgeDetectedItemInput {
+  name: string;
+  category?: string | null;
+  /**
+   * @minimum 0
+   * @maximum 1
+   */
+  confidence?: number | null;
+  estimatedQuantity?: number | null;
+  unit?: string | null;
+}
+
+export interface FridgeScanItem {
+  id: string;
+  userId: string;
+  imageUrl: string;
+  scannedAt: string;
+  visionModel?: string | null;
+  summary?: string | null;
+}
+
+export type FridgeScanItemWithCount = FridgeScanItem & {
+  detectedCount: number;
+};
+
+export interface FridgeDetectedItem {
+  id: string;
+  scanId: string;
+  pantryItemId?: string | null;
+  name: string;
+  category?: string | null;
+  confidence?: number | null;
+  estimatedQuantity?: number | null;
+  unit?: string | null;
+}
+
+export type RecordFridgeScanRequestSource =
+  (typeof RecordFridgeScanRequestSource)[keyof typeof RecordFridgeScanRequestSource];
+
+export const RecordFridgeScanRequestSource = {
+  web: "web",
+  mobile: "mobile",
+  siri: "siri",
+  ai: "ai",
+  system: "system",
+} as const;
+
+export interface RecordFridgeScanRequest {
+  imageUrl: string;
+  visionModel?: string | null;
+  summary?: string | null;
+  detectedItems?: FridgeDetectedItemInput[];
+  source?: RecordFridgeScanRequestSource;
+}
+
+export interface RecordFridgeScanResponse {
+  scan: FridgeScanItem;
+  detectedItems: FridgeDetectedItem[];
+  pantryItemsUpserted: number;
+  pantryItemsSkipped: number;
+  thresholdUsed: number;
+}
+
+export interface ListFridgeScansResponse {
+  scans: FridgeScanItemWithCount[];
+}
+
+export interface FridgeScanWithDetections {
+  scan: FridgeScanItem;
+  detectedItems: FridgeDetectedItem[];
+}
+
+export interface FindCookableRecipesRequest {
+  ingredient?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+}
+
+export type CookableRecipeRankedMissingItem = {
+  name: string;
+  quantity: number;
+  unit?: string | null;
+  inPantry: boolean;
+  pantryQuantity?: number | null;
+};
+
+export interface CookableRecipeRanked {
+  recipeId: string;
+  name: string;
+  category?: string | null;
+  totalIngredients: number;
+  missingCount: number;
+  missing: CookableRecipeRankedMissingItem[];
+}
+
+export interface FindCookableRecipesResponse {
+  cookableNow: CookableRecipeRanked[];
+  almostCookable: CookableRecipeRanked[];
+  others: CookableRecipeRanked[];
+  totalScanned: number;
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;
@@ -1870,4 +2017,12 @@ export type ListRecipesParams = {
 
 export type DeleteRecipe200 = {
   deleted: boolean;
+};
+
+export type ListFridgeScansParams = {
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  limit?: number;
 };

@@ -70,7 +70,10 @@ import type {
   ExecuteCommandResponse,
   ExternalVoiceCommandResponse,
   ExternalVoiceErrorResponse,
+  FindCookableRecipesRequest,
+  FindCookableRecipesResponse,
   FrequentItemListResponse,
+  FridgeScanWithDetections,
   GetItemsForListParams,
   GoogleHomeCommandInput,
   GoogleHomeStatusResponse,
@@ -94,6 +97,8 @@ import type {
   ListDoorDashOrderHistoryParams,
   ListEmailThreadsParams,
   ListFrequentGroceryItemsParams,
+  ListFridgeScansParams,
+  ListFridgeScansResponse,
   ListGroceryItemsParams,
   ListNavigationHistoryParams,
   ListNotesParams,
@@ -126,6 +131,8 @@ import type {
   OpenaiError,
   OpenaiMessage,
   OpenaiSendMessageBody,
+  OrderSimilarMealRequest,
+  OrderSimilarMealResponse,
   ParseDoorDashOrderRequest,
   ParseGroceryPhraseRequest,
   ParseGroceryPhraseResponse,
@@ -136,6 +143,8 @@ import type {
   PushMissingToGroceriesResponse,
   RecipeListResponse,
   RecipeResponse,
+  RecordFridgeScanRequest,
+  RecordFridgeScanResponse,
   RefreshRequest,
   RegisterDeviceRequest,
   RegisterRequest,
@@ -11852,4 +11861,412 @@ export const useSuggestMeals = <
   TContext
 > => {
   return useMutation(getSuggestMealsMutationOptions(options));
+};
+
+export const getOrderSimilarMealUrl = () => {
+  return `/api/meals/order-similar`;
+};
+
+export const orderSimilarMeal = async (
+  orderSimilarMealRequest: OrderSimilarMealRequest,
+  options?: RequestInit,
+): Promise<OrderSimilarMealResponse> => {
+  return customFetch<OrderSimilarMealResponse>(getOrderSimilarMealUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(orderSimilarMealRequest),
+  });
+};
+
+export const getOrderSimilarMealMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof orderSimilarMeal>>,
+    TError,
+    { data: BodyType<OrderSimilarMealRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof orderSimilarMeal>>,
+  TError,
+  { data: BodyType<OrderSimilarMealRequest> },
+  TContext
+> => {
+  const mutationKey = ["orderSimilarMeal"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof orderSimilarMeal>>,
+    { data: BodyType<OrderSimilarMealRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return orderSimilarMeal(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OrderSimilarMealMutationResult = NonNullable<
+  Awaited<ReturnType<typeof orderSimilarMeal>>
+>;
+export type OrderSimilarMealMutationBody = BodyType<OrderSimilarMealRequest>;
+export type OrderSimilarMealMutationError = ErrorType<unknown>;
+
+export const useOrderSimilarMeal = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof orderSimilarMeal>>,
+    TError,
+    { data: BodyType<OrderSimilarMealRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof orderSimilarMeal>>,
+  TError,
+  { data: BodyType<OrderSimilarMealRequest> },
+  TContext
+> => {
+  return useMutation(getOrderSimilarMealMutationOptions(options));
+};
+
+export const getListFridgeScansUrl = (params?: ListFridgeScansParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/pantry/scans?${stringifiedParams}`
+    : `/api/pantry/scans`;
+};
+
+export const listFridgeScans = async (
+  params?: ListFridgeScansParams,
+  options?: RequestInit,
+): Promise<ListFridgeScansResponse> => {
+  return customFetch<ListFridgeScansResponse>(getListFridgeScansUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListFridgeScansQueryKey = (params?: ListFridgeScansParams) => {
+  return [`/api/pantry/scans`, ...(params ? [params] : [])] as const;
+};
+
+export const getListFridgeScansQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFridgeScans>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListFridgeScansParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listFridgeScans>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFridgeScansQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFridgeScans>>> = ({
+    signal,
+  }) => listFridgeScans(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFridgeScans>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListFridgeScansQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFridgeScans>>
+>;
+export type ListFridgeScansQueryError = ErrorType<unknown>;
+
+export function useListFridgeScans<
+  TData = Awaited<ReturnType<typeof listFridgeScans>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListFridgeScansParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listFridgeScans>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListFridgeScansQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getRecordFridgeScanUrl = () => {
+  return `/api/pantry/scans`;
+};
+
+export const recordFridgeScan = async (
+  recordFridgeScanRequest: RecordFridgeScanRequest,
+  options?: RequestInit,
+): Promise<RecordFridgeScanResponse> => {
+  return customFetch<RecordFridgeScanResponse>(getRecordFridgeScanUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(recordFridgeScanRequest),
+  });
+};
+
+export const getRecordFridgeScanMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recordFridgeScan>>,
+    TError,
+    { data: BodyType<RecordFridgeScanRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof recordFridgeScan>>,
+  TError,
+  { data: BodyType<RecordFridgeScanRequest> },
+  TContext
+> => {
+  const mutationKey = ["recordFridgeScan"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof recordFridgeScan>>,
+    { data: BodyType<RecordFridgeScanRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return recordFridgeScan(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RecordFridgeScanMutationResult = NonNullable<
+  Awaited<ReturnType<typeof recordFridgeScan>>
+>;
+export type RecordFridgeScanMutationBody = BodyType<RecordFridgeScanRequest>;
+export type RecordFridgeScanMutationError = ErrorType<unknown>;
+
+export const useRecordFridgeScan = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recordFridgeScan>>,
+    TError,
+    { data: BodyType<RecordFridgeScanRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof recordFridgeScan>>,
+  TError,
+  { data: BodyType<RecordFridgeScanRequest> },
+  TContext
+> => {
+  return useMutation(getRecordFridgeScanMutationOptions(options));
+};
+
+export const getGetFridgeScanUrl = (id: string) => {
+  return `/api/pantry/scans/${id}`;
+};
+
+export const getFridgeScan = async (
+  id: string,
+  options?: RequestInit,
+): Promise<FridgeScanWithDetections> => {
+  return customFetch<FridgeScanWithDetections>(getGetFridgeScanUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetFridgeScanQueryKey = (id: string) => {
+  return [`/api/pantry/scans/${id}`] as const;
+};
+
+export const getGetFridgeScanQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFridgeScan>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFridgeScan>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFridgeScanQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFridgeScan>>> = ({
+    signal,
+  }) => getFridgeScan(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFridgeScan>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetFridgeScanQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFridgeScan>>
+>;
+export type GetFridgeScanQueryError = ErrorType<void>;
+
+export function useGetFridgeScan<
+  TData = Awaited<ReturnType<typeof getFridgeScan>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFridgeScan>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFridgeScanQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getFindCookableRecipesUrl = () => {
+  return `/api/pantry/cookable`;
+};
+
+export const findCookableRecipes = async (
+  findCookableRecipesRequest: FindCookableRecipesRequest,
+  options?: RequestInit,
+): Promise<FindCookableRecipesResponse> => {
+  return customFetch<FindCookableRecipesResponse>(getFindCookableRecipesUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(findCookableRecipesRequest),
+  });
+};
+
+export const getFindCookableRecipesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof findCookableRecipes>>,
+    TError,
+    { data: BodyType<FindCookableRecipesRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof findCookableRecipes>>,
+  TError,
+  { data: BodyType<FindCookableRecipesRequest> },
+  TContext
+> => {
+  const mutationKey = ["findCookableRecipes"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof findCookableRecipes>>,
+    { data: BodyType<FindCookableRecipesRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return findCookableRecipes(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type FindCookableRecipesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof findCookableRecipes>>
+>;
+export type FindCookableRecipesMutationBody =
+  BodyType<FindCookableRecipesRequest>;
+export type FindCookableRecipesMutationError = ErrorType<unknown>;
+
+export const useFindCookableRecipes = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof findCookableRecipes>>,
+    TError,
+    { data: BodyType<FindCookableRecipesRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof findCookableRecipes>>,
+  TError,
+  { data: BodyType<FindCookableRecipesRequest> },
+  TContext
+> => {
+  return useMutation(getFindCookableRecipesMutationOptions(options));
 };

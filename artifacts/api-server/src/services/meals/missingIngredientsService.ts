@@ -43,23 +43,20 @@ function normalize(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+export type PantryIndex = Map<string, { quantity: number; unit: string | null }>;
+
 /**
- * Naive ingredient match: an ingredient is "in pantry" when normalized name
- * is a substring of (or contains) a pantry item's normalized name AND the
- * pantry quantity meets/exceeds the recipe's requirement (when units agree
- * or when no unit is specified). This is intentionally conservative — if
- * unsure, we treat it as missing so the user is not stranded.
+ * Pre-build a pantry index for the user. Used by callers that diff multiple
+ * recipes against the same pantry (Phase 15 cookableRecipesService) so we
+ * don't re-query pantry_items per recipe.
  */
-export async function diffIngredientsAgainstPantry(
-  userId: string,
-  ingredients: RecipeIngredient[],
-): Promise<MissingIngredient[]> {
+export async function loadPantryIndex(userId: string): Promise<PantryIndex> {
   const pantry = await db
     .select()
     .from(pantryItemsTable)
     .where(and(eq(pantryItemsTable.userId, userId), isNull(pantryItemsTable.deletedAt)));
 
-  const pantryByNorm = new Map<string, { quantity: number; unit: string | null }>();
+  const pantryByNorm: PantryIndex = new Map();
   for (const p of pantry) {
     const key = normalize(p.name);
     if (!key) continue;
@@ -69,7 +66,17 @@ export async function diffIngredientsAgainstPantry(
       unit: p.unit ?? prior?.unit ?? null,
     });
   }
+  return pantryByNorm;
+}
 
+/**
+ * Pure diff against a pre-loaded pantry index. Same matching rules as
+ * `diffIngredientsAgainstPantry` but does no DB I/O.
+ */
+export function diffIngredientsAgainstIndex(
+  ingredients: RecipeIngredient[],
+  pantryByNorm: PantryIndex,
+): MissingIngredient[] {
   const missing: MissingIngredient[] = [];
   for (const ing of ingredients) {
     const ingKey = normalize(ing.name);
@@ -100,6 +107,21 @@ export async function diffIngredientsAgainstPantry(
     }
   }
   return missing;
+}
+
+/**
+ * Naive ingredient match: an ingredient is "in pantry" when normalized name
+ * is a substring of (or contains) a pantry item's normalized name AND the
+ * pantry quantity meets/exceeds the recipe's requirement (when units agree
+ * or when no unit is specified). This is intentionally conservative — if
+ * unsure, we treat it as missing so the user is not stranded.
+ */
+export async function diffIngredientsAgainstPantry(
+  userId: string,
+  ingredients: RecipeIngredient[],
+): Promise<MissingIngredient[]> {
+  const pantryByNorm = await loadPantryIndex(userId);
+  return diffIngredientsAgainstIndex(ingredients, pantryByNorm);
 }
 
 export async function getMissingForRecipe(
