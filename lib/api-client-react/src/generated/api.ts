@@ -40,6 +40,7 @@ import type {
   CreateGroceryListRequest,
   CreateGroceryTemplateItemRequest,
   CreateGroceryTemplateRequest,
+  CreateLearnedPreferenceRequest,
   CreateNoteRequest,
   CreateRecipeRequest,
   CreateReminderRequest,
@@ -95,6 +96,8 @@ import type {
   GroceryTemplateResponse,
   HealthStatus,
   IntegrationWebhookInput,
+  LearnedPreference,
+  LearnedPreferenceList,
   ListCalendarEventsParams,
   ListDoorDashOrderHistoryParams,
   ListEmailThreadsParams,
@@ -102,6 +105,7 @@ import type {
   ListFridgeScansParams,
   ListFridgeScansResponse,
   ListGroceryItemsParams,
+  ListLearnedPreferencesParams,
   ListNavigationHistoryParams,
   ListNotesParams,
   ListRecipesParams,
@@ -139,6 +143,7 @@ import type {
   ParseGroceryPhraseRequest,
   ParseGroceryPhraseResponse,
   ParsedDoorDashOrder,
+  PersonalizationSummary,
   PlaceholderResponse,
   PushMissingRequest,
   PushMissingToDoordashResponse,
@@ -169,6 +174,7 @@ import type {
   UpdateGroceryListRequest,
   UpdateGroceryTemplateItemRequest,
   UpdateGroceryTemplateRequest,
+  UpdateLearnedPreferenceRequest,
   UpdateNoteRequest,
   UpdateProfileRequest,
   UpdateReminderRequest,
@@ -12281,6 +12287,415 @@ export function useGetDailyBriefing<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+export const getGetPersonalizationSummaryUrl = () => {
+  return `/api/preferences/summary`;
+};
+
+export const getPersonalizationSummary = async (
+  options?: RequestInit,
+): Promise<PersonalizationSummary> => {
+  return customFetch<PersonalizationSummary>(
+    getGetPersonalizationSummaryUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetPersonalizationSummaryQueryKey = () => {
+  return [`/api/preferences/summary`] as const;
+};
+
+export const getGetPersonalizationSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPersonalizationSummary>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPersonalizationSummary>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetPersonalizationSummaryQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getPersonalizationSummary>>
+  > = ({ signal }) => getPersonalizationSummary({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPersonalizationSummary>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPersonalizationSummaryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPersonalizationSummary>>
+>;
+export type GetPersonalizationSummaryQueryError = ErrorType<unknown>;
+
+export function useGetPersonalizationSummary<
+  TData = Awaited<ReturnType<typeof getPersonalizationSummary>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPersonalizationSummary>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPersonalizationSummaryQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getListLearnedPreferencesUrl = (
+  params?: ListLearnedPreferencesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/preferences/learned?${stringifiedParams}`
+    : `/api/preferences/learned`;
+};
+
+export const listLearnedPreferences = async (
+  params?: ListLearnedPreferencesParams,
+  options?: RequestInit,
+): Promise<LearnedPreferenceList> => {
+  return customFetch<LearnedPreferenceList>(
+    getListLearnedPreferencesUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListLearnedPreferencesQueryKey = (
+  params?: ListLearnedPreferencesParams,
+) => {
+  return [`/api/preferences/learned`, ...(params ? [params] : [])] as const;
+};
+
+export const getListLearnedPreferencesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listLearnedPreferences>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListLearnedPreferencesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listLearnedPreferences>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListLearnedPreferencesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listLearnedPreferences>>
+  > = ({ signal }) =>
+    listLearnedPreferences(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listLearnedPreferences>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListLearnedPreferencesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listLearnedPreferences>>
+>;
+export type ListLearnedPreferencesQueryError = ErrorType<unknown>;
+
+export function useListLearnedPreferences<
+  TData = Awaited<ReturnType<typeof listLearnedPreferences>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListLearnedPreferencesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listLearnedPreferences>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListLearnedPreferencesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getCreateLearnedPreferenceUrl = () => {
+  return `/api/preferences/learned`;
+};
+
+export const createLearnedPreference = async (
+  createLearnedPreferenceRequest: CreateLearnedPreferenceRequest,
+  options?: RequestInit,
+): Promise<LearnedPreference> => {
+  return customFetch<LearnedPreference>(getCreateLearnedPreferenceUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createLearnedPreferenceRequest),
+  });
+};
+
+export const getCreateLearnedPreferenceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createLearnedPreference>>,
+    TError,
+    { data: BodyType<CreateLearnedPreferenceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createLearnedPreference>>,
+  TError,
+  { data: BodyType<CreateLearnedPreferenceRequest> },
+  TContext
+> => {
+  const mutationKey = ["createLearnedPreference"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createLearnedPreference>>,
+    { data: BodyType<CreateLearnedPreferenceRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createLearnedPreference(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateLearnedPreferenceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createLearnedPreference>>
+>;
+export type CreateLearnedPreferenceMutationBody =
+  BodyType<CreateLearnedPreferenceRequest>;
+export type CreateLearnedPreferenceMutationError = ErrorType<unknown>;
+
+export const useCreateLearnedPreference = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createLearnedPreference>>,
+    TError,
+    { data: BodyType<CreateLearnedPreferenceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createLearnedPreference>>,
+  TError,
+  { data: BodyType<CreateLearnedPreferenceRequest> },
+  TContext
+> => {
+  return useMutation(getCreateLearnedPreferenceMutationOptions(options));
+};
+
+export const getUpdateLearnedPreferenceUrl = (id: string) => {
+  return `/api/preferences/learned/${id}`;
+};
+
+export const updateLearnedPreference = async (
+  id: string,
+  updateLearnedPreferenceRequest: UpdateLearnedPreferenceRequest,
+  options?: RequestInit,
+): Promise<LearnedPreference> => {
+  return customFetch<LearnedPreference>(getUpdateLearnedPreferenceUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateLearnedPreferenceRequest),
+  });
+};
+
+export const getUpdateLearnedPreferenceMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateLearnedPreference>>,
+    TError,
+    { id: string; data: BodyType<UpdateLearnedPreferenceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateLearnedPreference>>,
+  TError,
+  { id: string; data: BodyType<UpdateLearnedPreferenceRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateLearnedPreference"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateLearnedPreference>>,
+    { id: string; data: BodyType<UpdateLearnedPreferenceRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateLearnedPreference(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateLearnedPreferenceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateLearnedPreference>>
+>;
+export type UpdateLearnedPreferenceMutationBody =
+  BodyType<UpdateLearnedPreferenceRequest>;
+export type UpdateLearnedPreferenceMutationError = ErrorType<void>;
+
+export const useUpdateLearnedPreference = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateLearnedPreference>>,
+    TError,
+    { id: string; data: BodyType<UpdateLearnedPreferenceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateLearnedPreference>>,
+  TError,
+  { id: string; data: BodyType<UpdateLearnedPreferenceRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateLearnedPreferenceMutationOptions(options));
+};
+
+export const getDeleteLearnedPreferenceUrl = (id: string) => {
+  return `/api/preferences/learned/${id}`;
+};
+
+export const deleteLearnedPreference = async (
+  id: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteLearnedPreferenceUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteLearnedPreferenceMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLearnedPreference>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteLearnedPreference>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteLearnedPreference"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteLearnedPreference>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteLearnedPreference(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteLearnedPreferenceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteLearnedPreference>>
+>;
+
+export type DeleteLearnedPreferenceMutationError = ErrorType<void>;
+
+export const useDeleteLearnedPreference = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLearnedPreference>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteLearnedPreference>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteLearnedPreferenceMutationOptions(options));
+};
 
 export const getFindCookableRecipesUrl = () => {
   return `/api/pantry/cookable`;

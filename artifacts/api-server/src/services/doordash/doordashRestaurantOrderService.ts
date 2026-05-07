@@ -23,6 +23,7 @@ import { matchItem } from "./doordashMenuMatchService";
 import { resolveMerchant } from "./doordashMerchantResolverService";
 import { buildDeepLink, logHandoff } from "./doordashHandoffService";
 import { recordHistory } from "./doordashOrderHistoryService";
+import { recordObservation } from "../personalization/learnedPreferenceService";
 import {
   createAddress,
   formatAddress,
@@ -175,6 +176,45 @@ export async function createRestaurantOrderDraft(
         deliveryAddressText = formatAddress(def);
       }
     }
+  }
+
+  // 3.5) Learn from this draft (silent, fire-and-forget).
+  //      - record alias when the spoken text doesn't match the canonical merchant
+  //      - bump occurrences for usual_order:<merchant>
+  if (finalStoreName) {
+    const rawLower = (input.text ?? "").toLowerCase();
+    const canonLower = finalStoreName.toLowerCase();
+    if (rawLower && rawLower.length <= 80 && !rawLower.includes(canonLower)) {
+      // Conservative: only learn aliases that appear immediately after an
+      // explicit order verb (e.g. "order canes", "get me cane's"). This
+      // prevents PII (names, addresses, occasions) from being silently
+      // captured as merchant aliases.
+      const aliasMatch = rawLower.match(
+        /\b(?:order|get|grab|pick up|pickup|deliver|bring(?:\s+me)?|i\s+want)(?:\s+(?:me|some|a))?\s+([a-z][a-z'\-]{2,20}(?:\s+[a-z][a-z'\-]{2,20})?)\b/,
+      );
+      const alias = aliasMatch?.[1]?.trim();
+      const STOPWORDS = new Set(["food", "lunch", "dinner", "breakfast", "something", "snacks", "delivery"]);
+      if (alias && !canonLower.includes(alias) && !STOPWORDS.has(alias)) {
+        recordObservation(userId, {
+          category: "merchant_aliases",
+          key: alias,
+          value: { canonical: finalStoreName, vertical },
+          label: `"${alias}" → ${finalStoreName}`,
+          source: "inferred",
+          confidence: 0.7,
+          rowSource: source,
+        });
+      }
+    }
+    recordObservation(userId, {
+      category: "usual_order",
+      key: `merchant:${finalStoreName.toLowerCase()}`,
+      value: { merchant: finalStoreName, vertical },
+      label: `Frequently orders from ${finalStoreName}`,
+      source: "inferred",
+      confidence: 0.6,
+      rowSource: source,
+    });
   }
 
   // 4) Create draft.

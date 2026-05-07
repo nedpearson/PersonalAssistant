@@ -17,6 +17,7 @@ import FridgeScannerPage from "@/pages/fridge-scanner";
 import FamilyPage from "@/pages/family";
 import NotesPage from "@/pages/notes";
 import SettingsPage from "@/pages/settings";
+import MemoryPage from "@/pages/memory";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 
@@ -80,6 +81,9 @@ function Router() {
       </Route>
       <Route path="/settings">
         <AuthGate><SettingsPage /></AuthGate>
+      </Route>
+      <Route path="/settings/memory">
+        <AuthGate><MemoryPage /></AuthGate>
       </Route>
       <Route path="/account">
         <Redirect to="/settings" />

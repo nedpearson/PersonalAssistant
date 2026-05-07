@@ -21,6 +21,7 @@ import integrationsWebhookRouter from "./integrationsWebhook";
 import mealsRouter from "./meals";
 import pantryRouter from "./pantry";
 import briefingRouter from "./briefing";
+import preferencesRouter from "./preferences";
 
 const router: IRouter = Router();
 
@@ -46,5 +47,6 @@ router.use(integrationsWebhookRouter);
 router.use(mealsRouter);
 router.use(pantryRouter);
 router.use(briefingRouter);
+router.use(preferencesRouter);
 
 export default router;

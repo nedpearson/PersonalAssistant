@@ -62,6 +62,9 @@ export const SUPPORTED_INTENTS = [
   "set_timer",
   "reminder_leave_early",
   "reminder_doordash_ready",
+  "remember_preference",
+  "forget_preference",
+  "set_usual_order",
   "unknown",
 ] as const;
 export type Intent = (typeof SUPPORTED_INTENTS)[number];
@@ -186,6 +189,14 @@ Decision rules between meal intents and DoorDash order intents:
 - set_timer: { "label"?: string, "durationSeconds": integer } (e.g. "set timer for 20 minutes" → 1200)
 - reminder_leave_early: { "filterTitle"?: string, "leadMinutes": integer } (e.g. "remind me to leave 20 min early for soccer practice")
 - reminder_doordash_ready: { "etaMinutes"?: integer } (e.g. "remind me when DoorDash is ready" → eta defaults to 30)
+- remember_preference: { "category": string, "key": string, "value": any, "label"?: string }
+    Use for "remember that I like X", "remember my favorite Y is Z", "save this preference".
+    e.g. "remember I like extra toast at Canes" → category:"merchant_modifiers", key:"raising canes", value:"extra toast"
+- forget_preference: { "category"?: string, "key"?: string, "phrase"?: string, "confirmed"?: boolean }
+    Use for "forget that I usually order from Canes", "forget my Canes preference", "delete what you learned about my dinner order".
+    Always confirms first time unless the user includes a confirmation token in the same utterance.
+- set_usual_order: { "mealType": "lunch"|"dinner"|"breakfast"|"kids_dinner"|"kids_lunch", "merchant": string, "items"?: [string] }
+    Use for "my usual lunch is Canes", "set Canes as our usual kids dinner", "we always get Chick-fil-A for dinner".
 - unknown: {} (use this if nothing else fits)
 
 Today is ${new Date().toISOString()}. Resolve relative times ("tomorrow at 5", "Friday") to absolute ISO8601.

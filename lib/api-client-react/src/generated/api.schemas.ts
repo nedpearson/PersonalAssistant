@@ -2002,6 +2002,96 @@ export interface DailyBriefing {
   leaveSoon?: BriefingEvent | null;
 }
 
+export type LearnedPreferenceValueSource =
+  (typeof LearnedPreferenceValueSource)[keyof typeof LearnedPreferenceValueSource];
+
+export const LearnedPreferenceValueSource = {
+  voice: "voice",
+  explicit: "explicit",
+  inferred: "inferred",
+} as const;
+
+export interface LearnedPreferenceValue {
+  value?: unknown;
+  source: LearnedPreferenceValueSource;
+  confidence: number;
+  occurrences: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  evidence?: string[] | null;
+  label?: string | null;
+}
+
+export interface LearnedPreference {
+  id: string;
+  category: string;
+  key: string;
+  value: LearnedPreferenceValue;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LearnedPreferenceList {
+  items: LearnedPreference[];
+}
+
+export interface CreateLearnedPreferenceRequest {
+  category: string;
+  key: string;
+  value: unknown;
+  label?: string | null;
+  confidence?: number | null;
+  evidence?: string[] | null;
+}
+
+export interface UpdateLearnedPreferenceRequest {
+  value?: unknown;
+  label?: string | null;
+  confidence?: number | null;
+}
+
+export type PersonalizationItemOrigin =
+  (typeof PersonalizationItemOrigin)[keyof typeof PersonalizationItemOrigin];
+
+export const PersonalizationItemOrigin = {
+  doordash: "doordash",
+  navigation: "navigation",
+  meals: "meals",
+  grocery: "grocery",
+  family: "family",
+  learned: "learned",
+} as const;
+
+export type PersonalizationItemMetadata = { [key: string]: unknown } | null;
+
+export interface PersonalizationItem {
+  id: string;
+  category: string;
+  label: string;
+  value?: unknown;
+  source: string;
+  origin: PersonalizationItemOrigin;
+  editable: boolean;
+  deleteEndpoint?: string | null;
+  metadata?: PersonalizationItemMetadata;
+}
+
+export type PersonalizationSummaryTotals = {
+  sections: number;
+  items: number;
+};
+
+export interface PersonalizationSummary {
+  generatedAt: string;
+  totals: PersonalizationSummaryTotals;
+  doordash: PersonalizationItem[];
+  navigation: PersonalizationItem[];
+  meals: PersonalizationItem[];
+  grocery: PersonalizationItem[];
+  family: PersonalizationItem[];
+  learned: PersonalizationItem[];
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;
@@ -2128,3 +2218,7 @@ export const GetDailyBriefingScope = {
   reminders_alarms: "reminders_alarms",
   leave_soon: "leave_soon",
 } as const;
+
+export type ListLearnedPreferencesParams = {
+  category?: string;
+};

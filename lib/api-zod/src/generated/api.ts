@@ -3277,6 +3277,201 @@ export const GetDailyBriefingResponse = zod.object({
     .optional(),
 });
 
+export const GetPersonalizationSummaryResponse = zod.object({
+  generatedAt: zod.coerce.date(),
+  totals: zod.object({
+    sections: zod.number(),
+    items: zod.number(),
+  }),
+  doordash: zod.array(
+    zod.object({
+      id: zod.string(),
+      category: zod.string(),
+      label: zod.string(),
+      value: zod.unknown().optional(),
+      source: zod.string(),
+      origin: zod.enum([
+        "doordash",
+        "navigation",
+        "meals",
+        "grocery",
+        "family",
+        "learned",
+      ]),
+      editable: zod.boolean(),
+      deleteEndpoint: zod.string().nullish(),
+      metadata: zod.record(zod.string(), zod.unknown()).nullish(),
+    }),
+  ),
+  navigation: zod.array(
+    zod.object({
+      id: zod.string(),
+      category: zod.string(),
+      label: zod.string(),
+      value: zod.unknown().optional(),
+      source: zod.string(),
+      origin: zod.enum([
+        "doordash",
+        "navigation",
+        "meals",
+        "grocery",
+        "family",
+        "learned",
+      ]),
+      editable: zod.boolean(),
+      deleteEndpoint: zod.string().nullish(),
+      metadata: zod.record(zod.string(), zod.unknown()).nullish(),
+    }),
+  ),
+  meals: zod.array(
+    zod.object({
+      id: zod.string(),
+      category: zod.string(),
+      label: zod.string(),
+      value: zod.unknown().optional(),
+      source: zod.string(),
+      origin: zod.enum([
+        "doordash",
+        "navigation",
+        "meals",
+        "grocery",
+        "family",
+        "learned",
+      ]),
+      editable: zod.boolean(),
+      deleteEndpoint: zod.string().nullish(),
+      metadata: zod.record(zod.string(), zod.unknown()).nullish(),
+    }),
+  ),
+  grocery: zod.array(
+    zod.object({
+      id: zod.string(),
+      category: zod.string(),
+      label: zod.string(),
+      value: zod.unknown().optional(),
+      source: zod.string(),
+      origin: zod.enum([
+        "doordash",
+        "navigation",
+        "meals",
+        "grocery",
+        "family",
+        "learned",
+      ]),
+      editable: zod.boolean(),
+      deleteEndpoint: zod.string().nullish(),
+      metadata: zod.record(zod.string(), zod.unknown()).nullish(),
+    }),
+  ),
+  family: zod.array(
+    zod.object({
+      id: zod.string(),
+      category: zod.string(),
+      label: zod.string(),
+      value: zod.unknown().optional(),
+      source: zod.string(),
+      origin: zod.enum([
+        "doordash",
+        "navigation",
+        "meals",
+        "grocery",
+        "family",
+        "learned",
+      ]),
+      editable: zod.boolean(),
+      deleteEndpoint: zod.string().nullish(),
+      metadata: zod.record(zod.string(), zod.unknown()).nullish(),
+    }),
+  ),
+  learned: zod.array(
+    zod.object({
+      id: zod.string(),
+      category: zod.string(),
+      label: zod.string(),
+      value: zod.unknown().optional(),
+      source: zod.string(),
+      origin: zod.enum([
+        "doordash",
+        "navigation",
+        "meals",
+        "grocery",
+        "family",
+        "learned",
+      ]),
+      editable: zod.boolean(),
+      deleteEndpoint: zod.string().nullish(),
+      metadata: zod.record(zod.string(), zod.unknown()).nullish(),
+    }),
+  ),
+});
+
+export const ListLearnedPreferencesQueryParams = zod.object({
+  category: zod.coerce.string().optional(),
+});
+
+export const ListLearnedPreferencesResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      category: zod.string(),
+      key: zod.string(),
+      value: zod.object({
+        value: zod.unknown().optional(),
+        source: zod.enum(["voice", "explicit", "inferred"]),
+        confidence: zod.number(),
+        occurrences: zod.number(),
+        firstSeenAt: zod.coerce.date(),
+        lastSeenAt: zod.coerce.date(),
+        evidence: zod.array(zod.string()).nullish(),
+        label: zod.string().nullish(),
+      }),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+export const CreateLearnedPreferenceBody = zod.object({
+  category: zod.string(),
+  key: zod.string(),
+  value: zod.unknown(),
+  label: zod.string().nullish(),
+  confidence: zod.number().nullish(),
+  evidence: zod.array(zod.string()).nullish(),
+});
+
+export const UpdateLearnedPreferenceParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateLearnedPreferenceBody = zod.object({
+  value: zod.unknown().optional(),
+  label: zod.string().nullish(),
+  confidence: zod.number().nullish(),
+});
+
+export const UpdateLearnedPreferenceResponse = zod.object({
+  id: zod.string().uuid(),
+  category: zod.string(),
+  key: zod.string(),
+  value: zod.object({
+    value: zod.unknown().optional(),
+    source: zod.enum(["voice", "explicit", "inferred"]),
+    confidence: zod.number(),
+    occurrences: zod.number(),
+    firstSeenAt: zod.coerce.date(),
+    lastSeenAt: zod.coerce.date(),
+    evidence: zod.array(zod.string()).nullish(),
+    label: zod.string().nullish(),
+  }),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+export const DeleteLearnedPreferenceParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
 export const findCookableRecipesBodyLimitMax = 100;
 
 export const FindCookableRecipesBody = zod.object({

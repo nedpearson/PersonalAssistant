@@ -75,6 +75,11 @@ import {
   type CreateEventSlots,
 } from "../calendar/calendarAgent";
 import type { ClassifiedCommand, Intent } from "./siriCommandService";
+import {
+  upsertLearned,
+  listLearned,
+  deleteLearned,
+} from "../personalization/learnedPreferenceService";
 
 async function findRecipeIdByPhrase(userId: string, phrase: string): Promise<string | null> {
   const r = await findRecipeByPhrase(userId, phrase);
@@ -1438,6 +1443,112 @@ export async function executeIntent(
             itemCount: result.itemCount,
             similarTo: result.similarTo,
           },
+        };
+      }
+
+      case "remember_preference": {
+        const category = asString(slots.category);
+        const key = asString(slots.key);
+        const value = slots.value;
+        const label = asString(slots.label);
+        if (!category || !key || value === undefined || value === null) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: "Tell me what to remember and the category to file it under.",
+          };
+        }
+        const saved = await upsertLearned(userId, {
+          category,
+          key,
+          value,
+          label,
+          source: "explicit",
+          confidence: 1.0,
+          rowSource: "siri",
+        });
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Got it. I'll remember "${label ?? key}".`,
+          objectType: "learned_preference",
+          objectId: saved.id,
+          deepLink: lifeflowLink("settings/memory"),
+          data: { id: saved.id, category, key },
+        };
+      }
+
+      case "forget_preference": {
+        const category = asString(slots.category);
+        const key = asString(slots.key);
+        const phrase = asString(slots.phrase);
+        const confirmed = slots.confirmed === true || /\b(yes|confirm|do it|go ahead|forget it)\b/i.test(rawText);
+        if (!category && !key && !phrase) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: "Which preference should I forget?",
+          };
+        }
+        const all = await listLearned(userId, { category });
+        const norm = (s: string) => s.toLowerCase().trim();
+        const matches = all.filter((row) => {
+          if (key && norm(row.key).includes(norm(key))) return true;
+          if (phrase) {
+            const blob = `${row.category} ${row.key} ${row.value.label ?? ""}`.toLowerCase();
+            if (blob.includes(norm(phrase))) return true;
+          }
+          return key || phrase ? false : true;
+        });
+        if (matches.length === 0) {
+          return { status: "needs_confirmation", spokenReply: "I couldn't find a learned preference matching that." };
+        }
+        if (!confirmed) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: matches.length === 1
+              ? `Forget "${matches[0].value.label ?? matches[0].key}"? Say "yes, forget it" to confirm.`
+              : `Forget ${matches.length} learned preferences? Say "yes, forget it" to confirm.`,
+            data: {
+              requiresConfirm: true,
+              candidates: matches.map((m) => ({ id: m.id, category: m.category, key: m.key, label: m.value.label })),
+            },
+          };
+        }
+        let removed = 0;
+        for (const m of matches) {
+          if (await deleteLearned(userId, m.id)) removed += 1;
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Forgot ${removed} preference${removed === 1 ? "" : "s"}.`,
+          deepLink: lifeflowLink("settings/memory"),
+          data: { removedCount: removed },
+        };
+      }
+
+      case "set_usual_order": {
+        const mealType = asString(slots.mealType) ?? "dinner";
+        const merchant = asString(slots.merchant);
+        const items = Array.isArray(slots.items)
+          ? (slots.items as unknown[]).map((x) => String(x).trim()).filter(Boolean)
+          : undefined;
+        if (!merchant) {
+          return { status: "needs_confirmation", spokenReply: "Which merchant should I set as your usual?" };
+        }
+        const saved = await upsertLearned(userId, {
+          category: "usual_order",
+          key: mealType,
+          value: { merchant, items: items ?? [] },
+          label: `Usual ${mealType.replace(/_/g, " ")}: ${merchant}`,
+          source: "explicit",
+          confidence: 1.0,
+          rowSource: "siri",
+        });
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Saved ${merchant} as your usual ${mealType.replace(/_/g, " ")}.`,
+          objectType: "learned_preference",
+          objectId: saved.id,
+          deepLink: lifeflowLink("settings/memory"),
+          data: { id: saved.id, mealType, merchant },
         };
       }
 

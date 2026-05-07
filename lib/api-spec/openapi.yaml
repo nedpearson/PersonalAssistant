@@ -2987,6 +2987,70 @@ paths:
           description: Aggregated daily briefing
           content: { application/json: { schema: { $ref: "#/components/schemas/DailyBriefing" } } }
 
+  /preferences/summary:
+    get:
+      operationId: getPersonalizationSummary
+      tags: [preferences]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Unified view of every personalization signal LifeFlow has stored.
+          content: { application/json: { schema: { $ref: "#/components/schemas/PersonalizationSummary" } } }
+
+  /preferences/learned:
+    get:
+      operationId: listLearnedPreferences
+      tags: [preferences]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: category
+          schema: { type: string }
+      responses:
+        "200":
+          description: All learned preferences (optionally filtered by category)
+          content: { application/json: { schema: { $ref: "#/components/schemas/LearnedPreferenceList" } } }
+    post:
+      operationId: createLearnedPreference
+      tags: [preferences]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateLearnedPreferenceRequest" } } }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/LearnedPreference" } } }
+
+  /preferences/learned/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      operationId: updateLearnedPreference
+      tags: [preferences]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateLearnedPreferenceRequest" } } }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/LearnedPreference" } } }
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteLearnedPreference
+      tags: [preferences]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+
   /pantry/cookable:
     post:
       operationId: findCookableRecipes
@@ -6022,3 +6086,83 @@ components:
             - $ref: "#/components/schemas/BriefingEvent"
             - type: "null"
       required: [scope, generatedAt, todayWindow, spokenReply, summary, events, kidEvents, tasks, reminders, alarms, timers, groceries, mealPlan, doordashDrafts, importantEmails]
+
+    LearnedPreferenceValue:
+      type: object
+      properties:
+        value: {}
+        source: { type: string, enum: [voice, explicit, inferred] }
+        confidence: { type: number }
+        occurrences: { type: integer }
+        firstSeenAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+        evidence: { type: array, items: { type: string }, nullable: true }
+        label: { type: string, nullable: true }
+      required: [source, confidence, occurrences, firstSeenAt, lastSeenAt]
+
+    LearnedPreference:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        category: { type: string }
+        key: { type: string }
+        value: { $ref: "#/components/schemas/LearnedPreferenceValue" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, category, key, value, createdAt, updatedAt]
+
+    LearnedPreferenceList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/LearnedPreference" } }
+      required: [items]
+
+    CreateLearnedPreferenceRequest:
+      type: object
+      properties:
+        category: { type: string }
+        key: { type: string }
+        value: {}
+        label: { type: string, nullable: true }
+        confidence: { type: number, nullable: true }
+        evidence: { type: array, items: { type: string }, nullable: true }
+      required: [category, key, value]
+
+    UpdateLearnedPreferenceRequest:
+      type: object
+      properties:
+        value: {}
+        label: { type: string, nullable: true }
+        confidence: { type: number, nullable: true }
+
+    PersonalizationItem:
+      type: object
+      properties:
+        id: { type: string }
+        category: { type: string }
+        label: { type: string }
+        value: {}
+        source: { type: string }
+        origin: { type: string, enum: [doordash, navigation, meals, grocery, family, learned] }
+        editable: { type: boolean }
+        deleteEndpoint: { type: string, nullable: true }
+        metadata: { type: object, additionalProperties: true, nullable: true }
+      required: [id, category, label, source, origin, editable]
+
+    PersonalizationSummary:
+      type: object
+      properties:
+        generatedAt: { type: string, format: date-time }
+        totals:
+          type: object
+          properties:
+            sections: { type: integer }
+            items: { type: integer }
+          required: [sections, items]
+        doordash: { type: array, items: { $ref: "#/components/schemas/PersonalizationItem" } }
+        navigation: { type: array, items: { $ref: "#/components/schemas/PersonalizationItem" } }
+        meals: { type: array, items: { $ref: "#/components/schemas/PersonalizationItem" } }
+        grocery: { type: array, items: { $ref: "#/components/schemas/PersonalizationItem" } }
+        family: { type: array, items: { $ref: "#/components/schemas/PersonalizationItem" } }
+        learned: { type: array, items: { $ref: "#/components/schemas/PersonalizationItem" } }
+      required: [generatedAt, totals, doordash, navigation, meals, grocery, family, learned]
