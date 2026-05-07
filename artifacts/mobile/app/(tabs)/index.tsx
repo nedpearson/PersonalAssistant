@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View, Pressable, ActivityIndicator } from "react-native";
+import { ScrollView, StyleSheet, Text, View, Pressable, ActivityIndicator, Alert } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import { Platform } from "react-native";
@@ -10,7 +10,10 @@ import { useAuth } from "@/context/AuthContext";
 import {
   useListCalendarEvents,
   useListEmailThreads,
+  useSyncEmail,
+  getListEmailThreadsQueryKey,
 } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 
 const QUICK_ACTIONS = [
   { label: "Voice", icon: "mic" as const, sfSymbol: "mic.fill", route: "/(tabs)/voice", color: "#6366f1" },
@@ -36,6 +39,34 @@ export default function TodayScreen() {
     to: todayEnd,
   });
   const { data: emailData, isLoading: emailLoading } = useListEmailThreads();
+  const qc = useQueryClient();
+  const syncEmail = useSyncEmail({
+    mutation: {
+      onSuccess(res) {
+        qc.invalidateQueries({ queryKey: getListEmailThreadsQueryKey() });
+        const threads = res?.threadsUpserted ?? 0;
+        const messages = res?.messagesUpserted ?? 0;
+        Alert.alert(
+          "Gmail synced",
+          threads + messages === 0
+            ? "Already up to date."
+            : `Pulled ${threads} thread${threads === 1 ? "" : "s"} and ${messages} message${messages === 1 ? "" : "s"}.`,
+        );
+      },
+      onError(err: unknown) {
+        const status = (err as { status?: number; response?: { status?: number } })?.status
+          ?? (err as { response?: { status?: number } })?.response?.status;
+        if (status === 412 || status === 428) {
+          Alert.alert(
+            "Connect Gmail",
+            "Connect your Google account in Settings to sync Gmail.",
+          );
+          return;
+        }
+        Alert.alert("Sync failed", "Couldn't sync Gmail right now. Please try again.");
+      },
+    },
+  });
 
   const events = eventsData?.events ?? [];
   const emails = (emailData?.threads ?? []).slice(0, 3);
@@ -131,17 +162,37 @@ export default function TodayScreen() {
             <Feather name="mail" size={15} color={colors.primary} />
           )}
           <Text style={[styles.cardTitle, { color: colors.foreground }]}>Recent emails</Text>
+          <Pressable
+            onPress={() => syncEmail.mutate({ data: {} })}
+            disabled={syncEmail.isPending}
+            style={styles.cardAction}
+          >
+            <Text style={[styles.cardActionText, { color: colors.primary }]}>
+              {syncEmail.isPending ? "Syncing…" : "Sync now"}
+            </Text>
+          </Pressable>
           <Pressable onPress={() => router.navigate("/(tabs)/email")} style={styles.cardAction}>
-            <Text style={[styles.cardActionText, { color: colors.primary }]}>Open inbox</Text>
+            <Text style={[styles.cardActionText, { color: colors.primary }]}>Open</Text>
           </Pressable>
         </View>
 
         {emailLoading ? (
           <ActivityIndicator size="small" color={colors.mutedForeground} style={styles.loadingPad} />
         ) : emails.length === 0 ? (
-          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-            No emails yet. Sync your Gmail to get started.
-          </Text>
+          <View>
+            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+              No emails yet. Tap “Sync now” to pull your Gmail.
+            </Text>
+            <Pressable
+              onPress={() => syncEmail.mutate({ data: {} })}
+              disabled={syncEmail.isPending}
+              style={[styles.syncCta, { borderColor: colors.border, backgroundColor: colors.background }]}
+            >
+              <Text style={[styles.syncCtaText, { color: colors.primary }]}>
+                {syncEmail.isPending ? "Syncing Gmail…" : "Sync Gmail"}
+              </Text>
+            </Pressable>
+          </View>
         ) : (
           emails.map((thread) => {
             const subjectFirstWord = (thread.subject ?? "Email")[0]?.toUpperCase() ?? "E";
@@ -206,6 +257,15 @@ const styles = StyleSheet.create({
   cardActionText: { fontSize: 12, fontFamily: "Inter_500Medium" },
   loadingPad: { paddingVertical: 12 },
   emptyText: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 19 },
+  syncCta: {
+    marginTop: 10,
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  syncCtaText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   eventRow: {
     flexDirection: "row",
     alignItems: "center",
