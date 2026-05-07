@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Camera, Upload, Package, Plus, Trash2, Pencil, Check, X, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -21,6 +21,18 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
+
+const SUGGESTED_STAPLES = [
+  "Salt",
+  "Pepper",
+  "Olive oil",
+  "Sugar",
+  "Flour",
+  "Butter",
+  "Water",
+] as const;
+
+const SUGGESTED_STAPLES_DISMISSED_KEY = "lifeflow.staples.suggestionsDismissed";
 
 const LOCATIONS = ["pantry", "fridge", "freezer"] as const;
 type Location = (typeof LOCATIONS)[number];
@@ -227,6 +239,53 @@ function StaplesSection() {
 
   const staples = data?.staples ?? [];
 
+  const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setSuggestionsDismissed(
+      window.localStorage.getItem(SUGGESTED_STAPLES_DISMISSED_KEY) === "1",
+    );
+  }, []);
+  const [pendingSuggestion, setPendingSuggestion] = useState<string | null>(null);
+  const stapleNameSet = useMemo(
+    () => new Set(staples.map((s) => s.name.toLowerCase().trim())),
+    [staples],
+  );
+  const visibleSuggestions = useMemo(
+    () =>
+      SUGGESTED_STAPLES.filter(
+        (label) => !stapleNameSet.has(label.toLowerCase().trim()),
+      ),
+    [stapleNameSet],
+  );
+  const showSuggestions =
+    !isLoading &&
+    !error &&
+    !suggestionsDismissed &&
+    staples.length === 0 &&
+    visibleSuggestions.length > 0;
+
+  function dismissSuggestions() {
+    setSuggestionsDismissed(true);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(SUGGESTED_STAPLES_DISMISSED_KEY, "1");
+    }
+  }
+
+  async function handleAddSuggestion(label: string) {
+    if (pendingSuggestion) return;
+    setPendingSuggestion(label);
+    try {
+      await addStaple({ data: { name: label } });
+      await qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
+      toast({ title: `"${label}" marked as a staple` });
+    } catch {
+      toast({ title: "Failed to add staple", variant: "destructive" });
+    } finally {
+      setPendingSuggestion(null);
+    }
+  }
+
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = name.trim();
@@ -280,6 +339,37 @@ function StaplesSection() {
           {adding ? "Adding…" : "Add staple"}
         </button>
       </form>
+      {showSuggestions ? (
+        <div className="border-b border-zinc-100 px-5 py-3">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+              Quick add common staples
+            </p>
+            <button
+              onClick={dismissSuggestions}
+              className="text-[11px] text-zinc-400 hover:text-zinc-600 transition-colors"
+            >
+              Dismiss
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {visibleSuggestions.map((label) => {
+              const isPending = pendingSuggestion === label;
+              return (
+                <button
+                  key={label}
+                  onClick={() => handleAddSuggestion(label)}
+                  disabled={!!pendingSuggestion}
+                  className="flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 hover:bg-amber-100 hover:border-amber-300 disabled:opacity-50 transition-colors"
+                >
+                  <Plus className="h-3 w-3" />
+                  {isPending ? "Adding…" : label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
       {isLoading ? (
         <LoadingState label="Loading staples…" className="py-6" />
       ) : error ? (

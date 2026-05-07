@@ -9,10 +9,11 @@ import {
   ActivityIndicator,
   Alert,
 } from "react-native";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Feather } from "@expo/vector-icons";
 import { router, Stack } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   useListPantryItems,
   useCreatePantryItem,
@@ -46,6 +47,18 @@ function formatScanDate(d: Date | string): string {
   });
 }
 
+const SUGGESTED_STAPLES = [
+  "Salt",
+  "Pepper",
+  "Olive oil",
+  "Sugar",
+  "Flour",
+  "Butter",
+  "Water",
+] as const;
+
+const SUGGESTED_STAPLES_DISMISSED_KEY = "lifeflow.staples.suggestionsDismissed";
+
 function StaplesSection() {
   const colors = useColors();
   const qc = useQueryClient();
@@ -57,6 +70,54 @@ function StaplesSection() {
   const [name, setName] = useState("");
 
   const staples: PantryStaple[] = staplesQuery.data?.staples ?? [];
+
+  const [suggestionsDismissed, setSuggestionsDismissed] = useState(true);
+  const [pendingSuggestion, setPendingSuggestion] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(SUGGESTED_STAPLES_DISMISSED_KEY).then((v) => {
+      if (!cancelled) setSuggestionsDismissed(v === "1");
+    }).catch(() => {
+      if (!cancelled) setSuggestionsDismissed(false);
+    });
+    return () => { cancelled = true; };
+  }, []);
+  const stapleNameSet = useMemo(
+    () => new Set(staples.map((s) => s.name.toLowerCase().trim())),
+    [staples],
+  );
+  const visibleSuggestions = useMemo(
+    () => SUGGESTED_STAPLES.filter((label) => !stapleNameSet.has(label.toLowerCase().trim())),
+    [stapleNameSet],
+  );
+  const showSuggestions =
+    !staplesQuery.isLoading &&
+    !suggestionsDismissed &&
+    staples.length === 0 &&
+    visibleSuggestions.length > 0;
+
+  function dismissSuggestions() {
+    setSuggestionsDismissed(true);
+    AsyncStorage.setItem(SUGGESTED_STAPLES_DISMISSED_KEY, "1").catch(() => {});
+  }
+
+  function handleAddSuggestion(label: string) {
+    if (pendingSuggestion) return;
+    setPendingSuggestion(label);
+    addStaple.mutate(
+      { data: { name: label, source: "mobile" } },
+      {
+        onSuccess: () => {
+          invalidate();
+          setPendingSuggestion(null);
+        },
+        onError: () => {
+          setPendingSuggestion(null);
+          Alert.alert("Couldn't add staple", "Please try again.");
+        },
+      },
+    );
+  }
 
   function invalidate() {
     qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
@@ -149,6 +210,48 @@ function StaplesSection() {
           <Feather name="plus" size={16} color="#fff" />
         </TouchableOpacity>
       </View>
+
+      {showSuggestions ? (
+        <View style={{ marginTop: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+            <Text style={{ color: colors.mutedForeground, fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 0.5, textTransform: "uppercase" }}>
+              Quick add common staples
+            </Text>
+            <Pressable onPress={dismissSuggestions} hitSlop={8}>
+              <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>Dismiss</Text>
+            </Pressable>
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {visibleSuggestions.map((label) => {
+              const isPending = pendingSuggestion === label;
+              return (
+                <Pressable
+                  key={label}
+                  onPress={() => handleAddSuggestion(label)}
+                  disabled={!!pendingSuggestion}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 4,
+                    backgroundColor: "#fef3c7",
+                    borderColor: "#fcd34d",
+                    borderWidth: 1,
+                    borderRadius: 999,
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    opacity: pendingSuggestion && !isPending ? 0.5 : 1,
+                  }}
+                >
+                  <Feather name="plus" size={11} color="#92400e" />
+                  <Text style={{ color: "#92400e", fontSize: 12, fontFamily: "Inter_500Medium" }}>
+                    {isPending ? "Adding…" : label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
 
       {staplesQuery.isLoading ? (
         <ActivityIndicator color={colors.primary} style={{ marginTop: 10 }} />

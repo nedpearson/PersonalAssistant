@@ -32,8 +32,10 @@ import {
   getListGroceryItemsQueryKey,
   getMissingIngredients,
   useListPantryStaples,
+  useAddPantryStaple,
   getListPantryStaplesQueryKey,
 } from "@workspace/api-client-react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import type {
   MealPlanEntryItem,
   MealPlanItem,
@@ -42,6 +44,18 @@ import type {
   CreateMealPlanEntryRequestMealType,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+
+const SUGGESTED_STAPLES = [
+  "Salt",
+  "Pepper",
+  "Olive oil",
+  "Sugar",
+  "Flour",
+  "Butter",
+  "Water",
+] as const;
+
+const SUGGESTED_STAPLES_DISMISSED_KEY = "lifeflow.staples.suggestionsDismissed";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MEAL_TYPES = [
@@ -75,6 +89,126 @@ function entryLabel(e: MealPlanEntryItem | undefined): string {
     if (m) return m[1]!.trim();
   }
   return "Planned";
+}
+
+function StaplesCard() {
+  const colors = useColors();
+  const qc = useQueryClient();
+  const staplesQuery = useListPantryStaples({
+    query: { queryKey: getListPantryStaplesQueryKey() },
+  });
+  const addStaple = useAddPantryStaple();
+  const staples = staplesQuery.data?.staples ?? [];
+
+  const [dismissed, setDismissed] = useState(true);
+  const [pending, setPending] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(SUGGESTED_STAPLES_DISMISSED_KEY)
+      .then((v) => {
+        if (!cancelled) setDismissed(v === "1");
+      })
+      .catch(() => {
+        if (!cancelled) setDismissed(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const stapleNameSet = useMemo(
+    () => new Set(staples.map((s) => s.name.toLowerCase().trim())),
+    [staples],
+  );
+  const visibleSuggestions = useMemo(
+    () =>
+      SUGGESTED_STAPLES.filter(
+        (label) => !stapleNameSet.has(label.toLowerCase().trim()),
+      ),
+    [stapleNameSet],
+  );
+
+  const show =
+    !staplesQuery.isLoading &&
+    !dismissed &&
+    staples.length === 0 &&
+    visibleSuggestions.length > 0;
+
+  if (!show) return null;
+
+  function dismiss() {
+    setDismissed(true);
+    AsyncStorage.setItem(SUGGESTED_STAPLES_DISMISSED_KEY, "1").catch(() => {});
+  }
+
+  function handleAdd(label: string) {
+    if (pending) return;
+    setPending(label);
+    addStaple.mutate(
+      { data: { name: label, source: "mobile" } },
+      {
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
+          setPending(null);
+        },
+        onError: () => {
+          setPending(null);
+          Alert.alert("Couldn't add staple", "Please try again.");
+        },
+      },
+    );
+  }
+
+  return (
+    <View style={[styles.headerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={styles.headerRow}>
+        <View style={[styles.iconBox, { backgroundColor: "#f59e0b18" }]}>
+          <Feather name="star" size={16} color="#f59e0b" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.headerTitle, { color: colors.foreground, fontSize: 14 }]}>
+            Quick add common staples
+          </Text>
+          <Text style={[styles.headerDesc, { color: colors.mutedForeground }]}>
+            Meal previews skip these so you aren't asked about them.
+          </Text>
+        </View>
+        <Pressable onPress={dismiss} hitSlop={8}>
+          <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>Dismiss</Text>
+        </Pressable>
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+        {visibleSuggestions.map((label) => {
+          const isPending = pending === label;
+          return (
+            <Pressable
+              key={label}
+              onPress={() => handleAdd(label)}
+              disabled={!!pending}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+                backgroundColor: "#fef3c7",
+                borderColor: "#fcd34d",
+                borderWidth: 1,
+                borderRadius: 999,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                opacity: pending && !isPending ? 0.5 : 1,
+              }}
+            >
+              <Feather name="plus" size={11} color="#92400e" />
+              <Text style={{ color: "#92400e", fontSize: 12, fontFamily: "Inter_500Medium" }}>
+                {isPending ? "Adding…" : label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
 }
 
 export default function MealsScreen() {
@@ -527,6 +661,9 @@ export default function MealsScreen() {
           </View>
         </View>
       </View>
+
+      {/* First-use suggested staples */}
+      <StaplesCard />
 
       {/* Suggest meals */}
       <TouchableOpacity
