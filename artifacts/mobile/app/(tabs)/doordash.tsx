@@ -21,6 +21,7 @@ import {
   useSetDoorDashPreferredStore,
   useCreateDoorDashHandoff,
   useListDoorDashDrafts,
+  useReorderLastDoorDash,
 } from "@workspace/api-client-react";
 import { SkippedStaplesChips } from "@/components/SkippedStaplesChips";
 
@@ -52,6 +53,29 @@ export default function DoorDashScreen() {
   const setStore = useSetDoorDashPreferredStore();
   const createHandoff = useCreateDoorDashHandoff();
   const { data: draftsData, refetch: refetchDrafts } = useListDoorDashDrafts();
+  const reorderMutation = useReorderLastDoorDash();
+  const [reorderingDraftId, setReorderingDraftId] = useState<string | null>(null);
+
+  async function handleReorderDraft(draftId: string) {
+    if (reorderingDraftId) return;
+    setReorderingDraftId(draftId);
+    try {
+      const result = await reorderMutation.mutateAsync({ data: { draftId } });
+      await refetchDrafts();
+      Alert.alert("New draft created", "Opening DoorDash…");
+      if (result?.deepLinkUrl) {
+        try {
+          await Linking.openURL(result.deepLinkUrl);
+        } catch {
+          /* deep link may not be installed; draft still exists */
+        }
+      }
+    } catch {
+      Alert.alert("Couldn't reorder", "Please try again.");
+    } finally {
+      setReorderingDraftId(null);
+    }
+  }
 
   const items = groceryData?.items ?? [];
   const drafts = draftsData?.drafts ?? [];
@@ -308,9 +332,12 @@ export default function DoorDashScreen() {
             </Pressable>
           </View>
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            {drafts.map((draft, idx) => (
+            {drafts.map((draft, idx) => {
+              const isReordering = reorderingDraftId === draft.id;
+              return (
               <View
                 key={draft.id}
+                testID={`recent-draft-row-${draft.id}`}
                 style={[
                   styles.draftRow,
                   { borderColor: colors.border },
@@ -329,6 +356,27 @@ export default function DoorDashScreen() {
                   <Text style={[styles.draftItems, { color: colors.mutedForeground }]} numberOfLines={1}>
                     {draft.items.map((i) => i.name).join(", ")}
                   </Text>
+                  <View style={styles.draftActionsRow}>
+                    <Pressable
+                      testID={`recent-draft-reorder-${draft.id}`}
+                      onPress={() => handleReorderDraft(draft.id)}
+                      disabled={isReordering || reorderingDraftId !== null}
+                      style={({ pressed }) => [
+                        styles.reorderBtn,
+                        (isReordering || reorderingDraftId !== null) && { opacity: 0.6 },
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      {isReordering ? (
+                        <ActivityIndicator size="small" color="#ef4444" />
+                      ) : (
+                        <Feather name="refresh-cw" size={12} color="#ef4444" />
+                      )}
+                      <Text style={styles.reorderBtnText}>
+                        {isReordering ? "Reordering…" : "Reorder"}
+                      </Text>
+                    </Pressable>
+                  </View>
                   {draft.skippedStaples && draft.skippedStaples.length > 0 && (
                     <SkippedStaplesChips
                       draftId={draft.id}
@@ -340,7 +388,8 @@ export default function DoorDashScreen() {
                   )}
                 </View>
               </View>
-            ))}
+              );
+            })}
           </View>
         </>
       )}
@@ -440,4 +489,25 @@ const styles = StyleSheet.create({
   draftStore: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 2 },
   draftItems: { fontSize: 11, fontFamily: "Inter_400Regular" },
   draftTime: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  draftActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 8,
+  },
+  reorderBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#fecaca",
+    backgroundColor: "#fef2f2",
+  },
+  reorderBtnText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: "#ef4444",
+  },
 });

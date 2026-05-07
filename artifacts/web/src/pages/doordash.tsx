@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { Truck, ExternalLink, ShoppingCart, Store, Clock, Check, Pencil, Sparkles } from "lucide-react";
+import { Truck, ExternalLink, ShoppingCart, Store, Clock, Check, Pencil, Sparkles, RefreshCw, Loader2 } from "lucide-react";
 import { Link } from "wouter";
-import { useGetDoorDashGroceryItems, useGetDoorDashPreferredStore, useSetDoorDashPreferredStore, useCreateDoorDashHandoff, useListDoorDashDrafts, useAddItemToDoorDashDraft, useRemovePantryStaple, useListPantryStaples } from "@workspace/api-client-react";
+import { useGetDoorDashGroceryItems, useGetDoorDashPreferredStore, useSetDoorDashPreferredStore, useCreateDoorDashHandoff, useListDoorDashDrafts, useAddItemToDoorDashDraft, useRemovePantryStaple, useListPantryStaples, useReorderLastDoorDash } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 
@@ -10,6 +10,8 @@ export default function DoorDashPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [editingStore, setEditingStore] = useState(false);
   const [storeInput, setStoreInput] = useState("");
+  const [reorderingDraftId, setReorderingDraftId] = useState<string | null>(null);
+  const reorderMutation = useReorderLastDoorDash();
 
   const { data: groceryData, isLoading: groceryLoading } = useGetDoorDashGroceryItems();
 
@@ -80,6 +82,23 @@ export default function DoorDashPage() {
       toast({ title: `Added ${name} to draft` });
     } catch {
       toast({ title: "Couldn't add to draft", variant: "destructive" });
+    }
+  }
+
+  async function handleReorderDraft(draftId: string) {
+    if (reorderingDraftId) return;
+    setReorderingDraftId(draftId);
+    try {
+      const result = await reorderMutation.mutateAsync({ data: { draftId } });
+      await refetchDrafts();
+      toast({ title: "New draft created — opening DoorDash…" });
+      if (result?.deepLinkUrl) {
+        window.open(result.deepLinkUrl, "_blank", "noopener,noreferrer");
+      }
+    } catch {
+      toast({ title: "Couldn't reorder this order", variant: "destructive" });
+    } finally {
+      setReorderingDraftId(null);
     }
   }
 
@@ -325,15 +344,33 @@ export default function DoorDashPage() {
               </Link>
             </div>
             <ul className="divide-y divide-zinc-100">
-              {drafts.map((draft) => (
-                <li key={draft.id} className="px-5 py-3">
-                  <div className="flex items-center justify-between">
+              {drafts.map((draft) => {
+                const isReordering = reorderingDraftId === draft.id;
+                return (
+                <li key={draft.id} className="px-5 py-3" data-testid={`recent-draft-row-${draft.id}`}>
+                  <div className="flex items-center justify-between gap-3">
                     <p className="text-sm font-medium text-zinc-800">
                       {draft.storeName ?? "DoorDash"}
                     </p>
-                    <p className="text-xs text-zinc-400">
-                      {formatDistanceToNow(new Date(draft.createdAt), { addSuffix: true })}
-                    </p>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleReorderDraft(draft.id)}
+                        disabled={isReordering || reorderingDraftId !== null}
+                        className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        data-testid={`recent-draft-reorder-${draft.id}`}
+                      >
+                        {isReordering ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3 w-3" />
+                        )}
+                        {isReordering ? "Reordering…" : "Reorder"}
+                      </button>
+                      <p className="text-xs text-zinc-400">
+                        {formatDistanceToNow(new Date(draft.createdAt), { addSuffix: true })}
+                      </p>
+                    </div>
                   </div>
                   <p className="mt-0.5 text-xs text-zinc-500">
                     {draft.items.map((i) => i.name).join(", ")}
@@ -451,7 +488,8 @@ export default function DoorDashPage() {
                     </div>
                   )}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </div>
         )}
