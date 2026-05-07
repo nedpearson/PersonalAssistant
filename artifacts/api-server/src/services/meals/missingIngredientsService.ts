@@ -17,7 +17,24 @@ import {
   invalidateMissingCountsCache,
   setCachedMissingCounts,
 } from "./missingCountsCache";
-import { recordPantryStaples } from "../personalization/pantryStaplesService";
+import {
+  listPantryStaples,
+  normalizeStapleName,
+  recordPantryStaples,
+} from "../personalization/pantryStaplesService";
+
+/**
+ * Load the user's learned "pantry staples" as a Set of normalized names.
+ * Used by the DoorDash flows to silently skip ingredients the user has
+ * previously marked as staples (mirrors the grocery preview UI's client-side
+ * behavior, but applied server-side so the bulk DoorDash flow and the
+ * single-recipe DoorDash CTA — neither of which has a preview UI today —
+ * also honor the learning).
+ */
+async function loadStapleNameSet(userId: string): Promise<Set<string>> {
+  const staples = await listPantryStaples(userId);
+  return new Set(staples.map((s) => s.name));
+}
 
 /**
  * Returns the set of normalized ingredient names already staged for this
@@ -560,7 +577,7 @@ export async function pushMissingToDoordashBulk(
   const ownedIds = ownedRecipes.map((r) => r.id);
   const recipesById = new Map<string, Recipe>(ownedRecipes.map((r) => [r.id, r]));
 
-  const [pantryByNorm, allIngredients, list] = await Promise.all([
+  const [pantryByNorm, allIngredients, list, stapleSet] = await Promise.all([
     loadPantryIndex(userId),
     ownedIds.length === 0
       ? Promise.resolve([] as RecipeIngredient[])
@@ -575,6 +592,7 @@ export async function pushMissingToDoordashBulk(
             ),
           ),
     getOrCreateDefaultList(userId),
+    loadStapleNameSet(userId),
   ]);
 
   const ingByRecipe = new Map<string, RecipeIngredient[]>();
@@ -618,6 +636,8 @@ export async function pushMissingToDoordashBulk(
       const recipe = recipesById.get(id);
       if (!recipe) return { kind: "not_found", recipeId: id };
       const missing = diffIngredientsAgainstIndex(ingByRecipe.get(id) ?? [], pantryByNorm);
+      const stagedNames = stagedByRecipeName.get(recipe.name.toLowerCase()) ?? new Set<string>();
+
       // Apply allow-list filter (if any) before dedupe + insert. The full
       // `missing` set is still returned so callers can show "X missing"
       // counts even when the user unchecked some of them.
@@ -625,10 +645,18 @@ export async function pushMissingToDoordashBulk(
         allow === null
           ? missing
           : missing.filter((m) => allow.has(m.name.toLowerCase().trim()));
-      const stagedNames = stagedByRecipeName.get(recipe.name.toLowerCase()) ?? new Set<string>();
-      const toInsert = allowedMissing.filter(
-        (m) => !stagedNames.has(m.name.toLowerCase().trim()),
-      );
+
+      // Drop learned pantry staples only if we DON'T have an explicit allow-list.
+      // When the user has a preview UI (allow !== null), they've already curated
+      // the list, so we don't want to silently filter out more items server-side.
+      // When they don't have a preview (legacy / bulk), we filter staples to avoid
+      // re-ordering the same staples every week.
+      const toInsert = allowedMissing.filter((m) => {
+        if (stagedNames.has(m.name.toLowerCase().trim())) return false;
+        if (allow === null && stapleSet.has(normalizeStapleName(m.name))) return false;
+        return true;
+      });
+
       return { kind: "ok", recipeId: id, recipeName: recipe.name, missing, allowedMissing, toInsert };
     });
 
@@ -671,7 +699,7 @@ export async function pushMissingToDoordashBulk(
   }
 
   let totalAdded = 0;
-  let totalMissing = 0;
+  let totalNeeded = 0;
   const results: BulkPushToDoordashRecipeResult[] = plans.map((p, idx) => {
     if (p.kind === "not_found") {
       return {
@@ -685,11 +713,13 @@ export async function pushMissingToDoordashBulk(
     }
     const itemIds = itemIdsByPlanIdx.get(idx) ?? [];
     totalAdded += itemIds.length;
-    // Use the filtered allow-list count so unchecked items don't inflate
-    // totals or misreport recipe status when the caller passed `onlyNames`.
-    totalMissing += p.allowedMissing.length;
+    // After staple filtering `toInsert` is what actually needs ordering;
+    // anything in `missing` but not `toInsert` is either already staged
+    // for this recipe or a learned pantry staple, so it doesn't count
+    // toward "needs to be ordered".
+    totalNeeded += p.toInsert.length;
     const status: BulkPushToDoordashRecipeResult["status"] =
-      p.allowedMissing.length === 0 ? "nothing_missing" : "added";
+      p.toInsert.length === 0 ? "nothing_missing" : "added";
     return {
       recipeId: p.recipeId,
       recipeName: p.recipeName,
@@ -702,7 +732,7 @@ export async function pushMissingToDoordashBulk(
 
   invalidateMissingCountsCache(userId);
 
-  if (totalMissing === 0) {
+  if (totalNeeded === 0) {
     return {
       status: "nothing_missing",
       listId: list.id,
@@ -738,7 +768,7 @@ export async function pushMissingToDoordashBulk(
     results,
     spokenReply:
       draft.itemCount > 0
-        ? `Added ${totalMissing} missing ingredient${totalMissing === 1 ? "" : "s"} from ${recipeCount} recipe${recipeCount === 1 ? "" : "s"} to a DoorDash grocery draft.`
+        ? `Added ${totalNeeded} missing ingredient${totalNeeded === 1 ? "" : "s"} from ${recipeCount} recipe${recipeCount === 1 ? "" : "s"} to a DoorDash grocery draft.`
         : draft.spokenReply,
   };
 }
@@ -766,25 +796,48 @@ export async function pushMissingToDoordash(
     deliveryAddress?: string | null;
     source?: "siri" | "web" | "mobile";
     onlyNames?: string[] | null;
+    recordSkippedAsStaples?: boolean;
   } = {},
 ): Promise<PushToDoordashResult | null> {
   const data = await getMissingForRecipe(userId, recipeId);
   if (!data) return null;
-  // Optional allow-list filter: only stage items whose normalized name is in
-  // `onlyNames`. When omitted/null we stage all missing items (legacy / voice
-  // / Siri behavior). Empty array means "user unchecked everything".
+  // Allow-list / staple filtering. Mirrors `pushMissingToGroceries`:
+  //   - explicit `onlyNames` (preview UI): keep only those, optionally learn
+  //     skipped ones as staples for next time.
+  //   - no `onlyNames` (single-CTA / bulk pipelines today): silently filter
+  //     out anything the user has previously marked as a staple so the
+  //     DoorDash draft + draft notification only show genuinely-needed items.
+  const source = opts.source ?? "web";
   const allow: Set<string> | null =
     opts.onlyNames && opts.onlyNames.length > 0
       ? new Set(opts.onlyNames.map((n) => n.toLowerCase().trim()))
       : opts.onlyNames && opts.onlyNames.length === 0
         ? new Set<string>()
         : null;
-  const filteredMissing =
-    allow === null
-      ? data.missing
-      : data.missing.filter((m) => allow.has(m.name.toLowerCase().trim()));
 
-  if (filteredMissing.length === 0) {
+  let toStage: MissingIngredient[];
+  if (allow !== null) {
+    toStage = data.missing.filter((m) => allow.has(m.name.toLowerCase().trim()));
+    if (opts.recordSkippedAsStaples) {
+      const skipped = data.missing
+        .filter((m) => !allow.has(m.name.toLowerCase().trim()))
+        .map((m) => m.name);
+      if (skipped.length > 0) {
+        void recordPantryStaples(userId, skipped, {
+          source: "explicit",
+          rowSource: source,
+        });
+      }
+    }
+  } else {
+    const stapleSet = await loadStapleNameSet(userId);
+    toStage =
+      stapleSet.size === 0
+        ? data.missing
+        : data.missing.filter((m) => !stapleSet.has(normalizeStapleName(m.name)));
+  }
+
+  if (toStage.length === 0) {
     return {
       status: "nothing_missing",
       draftId: null,
@@ -793,9 +846,9 @@ export async function pushMissingToDoordash(
       deepLinkUrl: null,
       missing: data.missing,
       spokenReply:
-        allow === null
+        data.missing.length === 0
           ? `You already have everything for ${data.recipe.name}.`
-          : `Nothing selected for ${data.recipe.name}.`,
+          : `You already have everything you need for ${data.recipe.name}.`,
     };
   }
 
@@ -803,7 +856,7 @@ export async function pushMissingToDoordash(
   // recipe so re-invocation does not pile up duplicates in the DoorDash draft.
   const list = await getOrCreateDefaultList(userId);
   const alreadyStaged = await findAlreadyStagedNames(userId, list.id, data.recipe.name);
-  for (const m of filteredMissing) {
+  for (const m of toStage) {
     if (alreadyStaged.has(m.name.toLowerCase().trim())) continue;
     await createGroceryItem(userId, {
       listId: list.id,
@@ -824,7 +877,7 @@ export async function pushMissingToDoordash(
     substitutionPolicy: "best_match",
     deliveryAddress: opts.deliveryAddress ?? null,
     storePreference: null,
-    source: opts.source ?? "web",
+    source,
   });
 
   return {
@@ -836,7 +889,7 @@ export async function pushMissingToDoordash(
     missing: data.missing,
     spokenReply:
       draft.itemCount > 0
-        ? `Added ${filteredMissing.length} missing ingredient${filteredMissing.length === 1 ? "" : "s"} for ${data.recipe.name} to a DoorDash grocery draft.`
+        ? `Added ${toStage.length} missing ingredient${toStage.length === 1 ? "" : "s"} for ${data.recipe.name} to a DoorDash grocery draft.`
         : draft.spokenReply,
   };
 }

@@ -191,6 +191,7 @@ router.post("/meals/missing-to-doordash", requireAuth, async (req: AuthRequest, 
     deliveryAddress: parsed.data.deliveryAddress ?? null,
     source: "web",
     onlyNames: parsed.data.onlyNames ?? null,
+    recordSkippedAsStaples: parsed.data.recordSkippedAsStaples ?? false,
   });
   if (!result) {
     res.status(404).json({ error: "NotFound", message: "Recipe not found." });
