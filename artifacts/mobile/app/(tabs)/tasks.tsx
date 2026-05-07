@@ -185,7 +185,7 @@ export default function TasksScreen() {
         data={tasks}
         keyExtractor={(item) => item.id}
         renderItem={renderTask}
-        contentContainerStyle={tasks.length === 0 ? s.emptyContainer : { paddingBottom: 100, paddingTop: 8 }}
+        contentContainerStyle={tasks.length === 0 ? s.emptyContainer : { paddingBottom: 110, paddingTop: 8 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
           isLoading ? (

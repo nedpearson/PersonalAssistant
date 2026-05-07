@@ -150,7 +150,7 @@ export default function ActivityScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 10, paddingBottom: 80 },
+  container: { padding: 16, gap: 10, paddingBottom: 110 },
   statusCard: { borderWidth: 1, borderRadius: 12, padding: 12 },
   statusLabel: { fontSize: 11, textTransform: "uppercase", letterSpacing: 0.8 },
   statusValue: { fontSize: 18, fontFamily: "Inter_600SemiBold", marginTop: 2 },

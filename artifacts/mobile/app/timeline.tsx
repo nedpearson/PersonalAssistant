@@ -115,7 +115,7 @@ export default function TimelineScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 10, paddingBottom: 80 },
+  container: { padding: 16, gap: 10, paddingBottom: 110 },
   subtitle: { fontSize: 12, fontFamily: "Inter_500Medium" },
   warnBox: {
     backgroundColor: "#fef3c7",

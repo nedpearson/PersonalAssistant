@@ -107,7 +107,7 @@ export default function PredictionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 10, paddingBottom: 80 },
+  container: { padding: 16, gap: 10, paddingBottom: 110 },
   cta: {
     flexDirection: "row",
     alignItems: "center",

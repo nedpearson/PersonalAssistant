@@ -148,7 +148,7 @@ export default function VoiceScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 20, paddingBottom: 60, gap: 12, alignItems: "stretch" },
+  content: { padding: 20, paddingBottom: 110, gap: 12, alignItems: "stretch" },
   iconWrap: {
     width: 72,
     height: 72,

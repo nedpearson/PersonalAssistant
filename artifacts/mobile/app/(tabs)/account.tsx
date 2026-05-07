@@ -147,7 +147,7 @@ export default function AccountScreen() {
 const styles = StyleSheet.create({
   container: {
     padding: 20,
-    paddingBottom: 80,
+    paddingBottom: 110,
     gap: 16,
   },
   heading: {

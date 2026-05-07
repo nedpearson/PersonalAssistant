@@ -157,7 +157,7 @@ function ActiveChat({
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 20 }}
+        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 110 }}
       >
         {messages.length === 0 && (
           <View style={styles.emptyChat}>
@@ -250,7 +250,7 @@ export default function AiScreen() {
         </Pressable>
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 110 }}>
         {isLoading ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
         ) : conversations.length === 0 ? (

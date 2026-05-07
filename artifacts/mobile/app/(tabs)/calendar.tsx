@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   eventList: {
     padding: 16,
     gap: 10,
-    paddingBottom: 80,
+    paddingBottom: 110,
   },
   eventCard: {
     flexDirection: "row",

@@ -217,7 +217,7 @@ export default function NotesScreen() {
         data={notes}
         keyExtractor={(item) => item.id}
         renderItem={renderNote}
-        contentContainerStyle={notes.length === 0 ? s.emptyContainer : { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 100, gap: 10 }}
+        contentContainerStyle={notes.length === 0 ? s.emptyContainer : { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 110, gap: 10 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
           isLoading ? (

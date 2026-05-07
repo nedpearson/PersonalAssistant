@@ -61,7 +61,7 @@ function ThreadDetail({
           {messages.length} message{messages.length !== 1 ? "s" : ""}
         </Text>
       </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 80 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 110 }}>
         {isLoading ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
         ) : messages.length === 0 ? (
