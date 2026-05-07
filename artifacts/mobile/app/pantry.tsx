@@ -9,11 +9,10 @@ import {
   ActivityIndicator,
   Alert,
 } from "react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Feather } from "@expo/vector-icons";
 import { router, Stack } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   useListPantryItems,
   useCreatePantryItem,
@@ -23,9 +22,12 @@ import {
   useAddPantryStaple,
   useRemovePantryStaple,
   useListFridgeScans,
+  useListLearnedPreferences,
+  useCreateLearnedPreference,
   getListPantryItemsQueryKey,
   getListPantryStaplesQueryKey,
   getListFridgeScansQueryKey,
+  getListLearnedPreferencesQueryKey,
 } from "@workspace/api-client-react";
 import type {
   PantryItemDetail,
@@ -57,7 +59,12 @@ const SUGGESTED_STAPLES = [
   "Water",
 ] as const;
 
-const SUGGESTED_STAPLES_DISMISSED_KEY = "lifeflow.staples.suggestionsDismissed";
+const STAPLES_DISMISS_CATEGORY = "ui";
+const STAPLES_DISMISS_KEY = "staples_suggestions_dismissed";
+const STAPLES_DISMISS_PARAMS = { category: STAPLES_DISMISS_CATEGORY };
+const STAPLES_DISMISS_QUERY_KEY = getListLearnedPreferencesQueryKey(
+  STAPLES_DISMISS_PARAMS,
+);
 
 function StaplesSection() {
   const colors = useColors();
@@ -71,17 +78,19 @@ function StaplesSection() {
 
   const staples: PantryStaple[] = staplesQuery.data?.staples ?? [];
 
-  const [suggestionsDismissed, setSuggestionsDismissed] = useState(true);
+  const learnedQ = useListLearnedPreferences(STAPLES_DISMISS_PARAMS, {
+    query: { queryKey: STAPLES_DISMISS_QUERY_KEY },
+  });
+  const suggestionsDismissed = useMemo(
+    () =>
+      (learnedQ.data?.items ?? []).some(
+        (p) => p.key === STAPLES_DISMISS_KEY && p.value?.value === true,
+      ),
+    [learnedQ.data],
+  );
+  const dismissReady = !learnedQ.isLoading;
+  const setDismissedFlag = useCreateLearnedPreference();
   const [pendingSuggestion, setPendingSuggestion] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    AsyncStorage.getItem(SUGGESTED_STAPLES_DISMISSED_KEY).then((v) => {
-      if (!cancelled) setSuggestionsDismissed(v === "1");
-    }).catch(() => {
-      if (!cancelled) setSuggestionsDismissed(false);
-    });
-    return () => { cancelled = true; };
-  }, []);
   const stapleNameSet = useMemo(
     () => new Set(staples.map((s) => s.name.toLowerCase().trim())),
     [staples],
@@ -92,13 +101,27 @@ function StaplesSection() {
   );
   const showSuggestions =
     !staplesQuery.isLoading &&
+    dismissReady &&
     !suggestionsDismissed &&
     staples.length === 0 &&
     visibleSuggestions.length > 0;
 
   function dismissSuggestions() {
-    setSuggestionsDismissed(true);
-    AsyncStorage.setItem(SUGGESTED_STAPLES_DISMISSED_KEY, "1").catch(() => {});
+    setDismissedFlag.mutate(
+      {
+        data: {
+          category: STAPLES_DISMISS_CATEGORY,
+          key: STAPLES_DISMISS_KEY,
+          value: true,
+          label: "Dismissed staple-suggestion chips",
+        },
+      },
+      {
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: STAPLES_DISMISS_QUERY_KEY });
+        },
+      },
+    );
   }
 
   function handleAddSuggestion(label: string) {

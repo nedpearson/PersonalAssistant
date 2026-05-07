@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Camera, Upload, Package, Plus, Trash2, Pencil, Check, X, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -10,10 +10,17 @@ import {
   useListPantryStaples,
   useAddPantryStaple,
   useRemovePantryStaple,
+  useListLearnedPreferences,
+  useCreateLearnedPreference,
   getListPantryItemsQueryKey,
   getListPantryStaplesQueryKey,
+  getListLearnedPreferencesQueryKey,
 } from "@workspace/api-client-react";
 import type { PantryItemDetail, PantryStaple } from "@workspace/api-client-react";
+
+const STAPLES_DISMISS_CATEGORY = "ui";
+const STAPLES_DISMISS_KEY = "staples_suggestions_dismissed";
+const STAPLES_DISMISS_PARAMS = { category: STAPLES_DISMISS_CATEGORY };
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
 import { ErrorState } from "@/components/ErrorState";
@@ -31,8 +38,6 @@ const SUGGESTED_STAPLES = [
   "Butter",
   "Water",
 ] as const;
-
-const SUGGESTED_STAPLES_DISMISSED_KEY = "lifeflow.staples.suggestionsDismissed";
 
 const LOCATIONS = ["pantry", "fridge", "freezer"] as const;
 type Location = (typeof LOCATIONS)[number];
@@ -239,13 +244,16 @@ function StaplesSection() {
 
   const staples = data?.staples ?? [];
 
-  const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    setSuggestionsDismissed(
-      window.localStorage.getItem(SUGGESTED_STAPLES_DISMISSED_KEY) === "1",
-    );
-  }, []);
+  const learnedQ = useListLearnedPreferences(STAPLES_DISMISS_PARAMS);
+  const suggestionsDismissed = useMemo(
+    () =>
+      (learnedQ.data?.items ?? []).some(
+        (p) => p.key === STAPLES_DISMISS_KEY && p.value?.value === true,
+      ),
+    [learnedQ.data],
+  );
+  const dismissReady = !learnedQ.isLoading;
+  const { mutate: setDismissedFlag } = useCreateLearnedPreference();
   const [pendingSuggestion, setPendingSuggestion] = useState<string | null>(null);
   const stapleNameSet = useMemo(
     () => new Set(staples.map((s) => s.name.toLowerCase().trim())),
@@ -261,15 +269,29 @@ function StaplesSection() {
   const showSuggestions =
     !isLoading &&
     !error &&
+    dismissReady &&
     !suggestionsDismissed &&
     staples.length === 0 &&
     visibleSuggestions.length > 0;
 
   function dismissSuggestions() {
-    setSuggestionsDismissed(true);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(SUGGESTED_STAPLES_DISMISSED_KEY, "1");
-    }
+    setDismissedFlag(
+      {
+        data: {
+          category: STAPLES_DISMISS_CATEGORY,
+          key: STAPLES_DISMISS_KEY,
+          value: true,
+          label: "Dismissed staple-suggestion chips",
+        },
+      },
+      {
+        onSuccess: () => {
+          void qc.invalidateQueries({
+            queryKey: getListLearnedPreferencesQueryKey(STAPLES_DISMISS_PARAMS),
+          });
+        },
+      },
+    );
   }
 
   async function handleAddSuggestion(label: string) {

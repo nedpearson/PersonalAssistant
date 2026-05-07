@@ -33,9 +33,11 @@ import {
   getMissingIngredients,
   useListPantryStaples,
   useAddPantryStaple,
+  useListLearnedPreferences,
+  useCreateLearnedPreference,
   getListPantryStaplesQueryKey,
+  getListLearnedPreferencesQueryKey,
 } from "@workspace/api-client-react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import type {
   MealPlanEntryItem,
   MealPlanItem,
@@ -55,7 +57,12 @@ const SUGGESTED_STAPLES = [
   "Water",
 ] as const;
 
-const SUGGESTED_STAPLES_DISMISSED_KEY = "lifeflow.staples.suggestionsDismissed";
+const STAPLES_DISMISS_CATEGORY = "ui";
+const STAPLES_DISMISS_KEY = "staples_suggestions_dismissed";
+const STAPLES_DISMISS_PARAMS = { category: STAPLES_DISMISS_CATEGORY };
+const STAPLES_DISMISS_QUERY_KEY = getListLearnedPreferencesQueryKey(
+  STAPLES_DISMISS_PARAMS,
+);
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MEAL_TYPES = [
@@ -100,22 +107,19 @@ function StaplesCard() {
   const addStaple = useAddPantryStaple();
   const staples = staplesQuery.data?.staples ?? [];
 
-  const [dismissed, setDismissed] = useState(true);
+  const learnedQ = useListLearnedPreferences(STAPLES_DISMISS_PARAMS, {
+    query: { queryKey: STAPLES_DISMISS_QUERY_KEY },
+  });
+  const dismissed = useMemo(
+    () =>
+      (learnedQ.data?.items ?? []).some(
+        (p) => p.key === STAPLES_DISMISS_KEY && p.value?.value === true,
+      ),
+    [learnedQ.data],
+  );
+  const dismissReady = !learnedQ.isLoading;
+  const setDismissedFlag = useCreateLearnedPreference();
   const [pending, setPending] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    AsyncStorage.getItem(SUGGESTED_STAPLES_DISMISSED_KEY)
-      .then((v) => {
-        if (!cancelled) setDismissed(v === "1");
-      })
-      .catch(() => {
-        if (!cancelled) setDismissed(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const stapleNameSet = useMemo(
     () => new Set(staples.map((s) => s.name.toLowerCase().trim())),
@@ -131,6 +135,7 @@ function StaplesCard() {
 
   const show =
     !staplesQuery.isLoading &&
+    dismissReady &&
     !dismissed &&
     staples.length === 0 &&
     visibleSuggestions.length > 0;
@@ -138,8 +143,21 @@ function StaplesCard() {
   if (!show) return null;
 
   function dismiss() {
-    setDismissed(true);
-    AsyncStorage.setItem(SUGGESTED_STAPLES_DISMISSED_KEY, "1").catch(() => {});
+    setDismissedFlag.mutate(
+      {
+        data: {
+          category: STAPLES_DISMISS_CATEGORY,
+          key: STAPLES_DISMISS_KEY,
+          value: true,
+          label: "Dismissed staple-suggestion chips",
+        },
+      },
+      {
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: STAPLES_DISMISS_QUERY_KEY });
+        },
+      },
+    );
   }
 
   function handleAdd(label: string) {
