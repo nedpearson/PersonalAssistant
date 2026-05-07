@@ -12,6 +12,8 @@ import AiChatPage from "@/pages/ai-chat";
 import TasksPage from "@/pages/tasks";
 import GroceriesPage from "@/pages/groceries";
 import DoorDashPage from "@/pages/doordash";
+import DoorDashOrderHistoryPage from "@/pages/doordash-order-history";
+import DoorDashDraftDetailPage from "@/pages/doordash-draft-detail";
 import MealsPage from "@/pages/meals";
 import FridgeScannerPage from "@/pages/fridge-scanner";
 import FamilyPage from "@/pages/family";
@@ -69,6 +71,12 @@ function Router() {
       </Route>
       <Route path="/doordash">
         <AuthGate><DoorDashPage /></AuthGate>
+      </Route>
+      <Route path="/doordash/order-history">
+        <AuthGate><DoorDashOrderHistoryPage /></AuthGate>
+      </Route>
+      <Route path="/doordash/drafts/:draftId">
+        <AuthGate><DoorDashDraftDetailPage /></AuthGate>
       </Route>
       <Route path="/meals">
         <AuthGate><MealsPage /></AuthGate>

@@ -1,0 +1,236 @@
+import { useMemo, useState, useCallback } from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  ActivityIndicator,
+  RefreshControl,
+} from "react-native";
+import { Stack, router } from "expo-router";
+import { Feather } from "@expo/vector-icons";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useListDoorDashOrderHistory,
+  getListDoorDashOrderHistoryQueryKey,
+} from "@workspace/api-client-react";
+import { useColors } from "@/hooks/useColors";
+import { SkippedStaplesChips } from "@/components/SkippedStaplesChips";
+
+const VERTICAL_LABEL: Record<string, string> = {
+  restaurant: "Restaurant",
+  grocery: "Grocery",
+  convenience: "Convenience",
+  retail: "Retail",
+  pharmacy: "Pharmacy",
+  household: "Household",
+  unknown: "Other",
+};
+
+function timeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  if (Number.isNaN(diff)) return dateStr;
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+}
+
+export default function DoorDashHistoryScreen() {
+  const colors = useColors();
+  const qc = useQueryClient();
+  const [filter, setFilter] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+
+  const queryKey = getListDoorDashOrderHistoryQueryKey({ limit: 200 });
+  const { data, isLoading, error, refetch } = useListDoorDashOrderHistory(
+    { limit: 200 },
+    { query: { queryKey } },
+  );
+
+  const orders = data?.orders ?? [];
+  const filtered = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    if (!q) return orders;
+    return orders.filter((o) => (o.merchantName ?? "").toLowerCase().includes(q));
+  }, [orders, filter]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  }, [refetch]);
+
+  const refreshOrders = useCallback(async () => {
+    await qc.invalidateQueries({ queryKey });
+  }, [qc, queryKey]);
+
+  return (
+    <>
+      <Stack.Screen options={{ title: "All past orders" }} />
+      <ScrollView
+        style={{ backgroundColor: colors.background }}
+        contentContainerStyle={styles.container}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        <View
+          style={[
+            styles.filterRow,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Feather name="search" size={14} color={colors.mutedForeground} />
+          <TextInput
+            value={filter}
+            onChangeText={setFilter}
+            placeholder="Filter by merchant…"
+            placeholderTextColor={colors.mutedForeground}
+            style={[styles.filterInput, { color: colors.foreground }]}
+            testID="order-history-merchant-filter"
+          />
+          {filter.length > 0 && (
+            <Pressable onPress={() => setFilter("")} hitSlop={8}>
+              <Text style={[styles.clearText, { color: colors.mutedForeground }]}>
+                Clear
+              </Text>
+            </Pressable>
+          )}
+        </View>
+
+        {isLoading ? (
+          <View style={styles.emptyBox}>
+            <ActivityIndicator color="#ef4444" />
+          </View>
+        ) : error ? (
+          <View style={styles.emptyBox}>
+            <Text style={[styles.emptyText, { color: "#b91c1c" }]}>
+              Couldn't load order history.
+            </Text>
+          </View>
+        ) : filtered.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Feather name="shopping-bag" size={26} color={colors.mutedForeground} />
+            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+              {orders.length === 0 ? "No past orders yet" : "No orders match that merchant"}
+            </Text>
+          </View>
+        ) : (
+          filtered.map((o) => {
+            const merchant = o.merchantName ?? "DoorDash";
+            const verticalLabel =
+              o.vertical && VERTICAL_LABEL[o.vertical]
+                ? VERTICAL_LABEL[o.vertical]
+                : o.vertical ?? null;
+            const inner = (
+              <View
+                style={[
+                  styles.row,
+                  { backgroundColor: colors.card, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.rowHeader}>
+                  <Text
+                    style={[styles.merchant, { color: colors.foreground }]}
+                    numberOfLines={1}
+                  >
+                    {merchant}
+                  </Text>
+                  <Text style={[styles.time, { color: colors.mutedForeground }]}>
+                    {timeAgo(o.placedAt)}
+                  </Text>
+                </View>
+                <View style={styles.metaRow}>
+                  {verticalLabel && (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>{verticalLabel}</Text>
+                    </View>
+                  )}
+                  {o.orderStatus && o.orderStatus !== "handed_off" && (
+                    <Text style={[styles.status, { color: colors.mutedForeground }]}>
+                      {o.orderStatus}
+                    </Text>
+                  )}
+                  {o.draftId && (
+                    <Text style={styles.draftLink}>View draft →</Text>
+                  )}
+                </View>
+                {o.draftId && o.skippedStaples.length > 0 && (
+                  <SkippedStaplesChips
+                    draftId={o.draftId}
+                    skippedStaples={o.skippedStaples}
+                    onChanged={refreshOrders}
+                  />
+                )}
+              </View>
+            );
+            return (
+              <Pressable
+                key={o.id}
+                testID={`order-history-row-${o.id}`}
+                onPress={
+                  o.draftId
+                    ? () => router.push(`/doordash-draft/${o.draftId}`)
+                    : undefined
+                }
+                disabled={!o.draftId}
+              >
+                {inner}
+              </Pressable>
+            );
+          })
+        )}
+      </ScrollView>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 16, gap: 10, paddingBottom: 40 },
+  filterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  filterInput: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", padding: 0 },
+  clearText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  emptyBox: { padding: 32, alignItems: "center", gap: 10 },
+  emptyText: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center" },
+  row: { borderWidth: 1, borderRadius: 12, padding: 14 },
+  rowHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  merchant: { flex: 1, fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  time: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
+  badge: {
+    backgroundColor: "#f4f4f5",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  badgeText: {
+    fontSize: 10,
+    fontFamily: "Inter_600SemiBold",
+    color: "#52525b",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  status: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  draftLink: {
+    marginLeft: "auto",
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    color: "#ef4444",
+  },
+});

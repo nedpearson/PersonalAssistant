@@ -311,9 +311,18 @@ export default function DoorDashPage() {
         {/* Order history */}
         {drafts.length > 0 && (
           <div className="rounded-xl border border-zinc-200 bg-white">
-            <div className="flex items-center gap-2 border-b border-zinc-100 px-5 py-3">
-              <Clock className="h-4 w-4 text-zinc-400" />
-              <h2 className="text-sm font-semibold text-zinc-800">Recent orders sent to DoorDash</h2>
+            <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-5 py-3">
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-zinc-400" />
+                <h2 className="text-sm font-semibold text-zinc-800">Recent orders sent to DoorDash</h2>
+              </div>
+              <Link
+                href="/doordash/order-history"
+                className="text-xs font-medium text-red-500 hover:text-red-600"
+                data-testid="link-all-past-orders"
+              >
+                View all past orders →
+              </Link>
             </div>
             <ul className="divide-y divide-zinc-100">
               {drafts.map((draft) => (
