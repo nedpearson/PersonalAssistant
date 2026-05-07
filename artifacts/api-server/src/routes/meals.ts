@@ -190,6 +190,7 @@ router.post("/meals/missing-to-doordash", requireAuth, async (req: AuthRequest, 
   const result = await pushMissingToDoordash(req.userId, parsed.data.recipeId, {
     deliveryAddress: parsed.data.deliveryAddress ?? null,
     source: "web",
+    onlyNames: parsed.data.onlyNames ?? null,
   });
   if (!result) {
     res.status(404).json({ error: "NotFound", message: "Recipe not found." });
@@ -201,6 +202,7 @@ router.post("/meals/missing-to-doordash", requireAuth, async (req: AuthRequest, 
 const bulkDoordashBody = z.object({
   recipeIds: z.array(z.string().uuid()).max(100),
   deliveryAddress: z.string().nullable().optional(),
+  onlyNames: z.array(z.string()).optional(),
 });
 
 router.post("/meals/missing-to-doordash/bulk", requireAuth, async (req: AuthRequest, res) => {
@@ -212,6 +214,7 @@ router.post("/meals/missing-to-doordash/bulk", requireAuth, async (req: AuthRequ
   const result = await pushMissingToDoordashBulk(req.userId, parsed.data.recipeIds, {
     deliveryAddress: parsed.data.deliveryAddress ?? null,
     source: "web",
+    onlyNames: parsed.data.onlyNames ?? null,
   });
   res.status(201).json(result);
 });

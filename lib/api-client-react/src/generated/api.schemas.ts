@@ -1822,6 +1822,8 @@ export interface BulkPushMissingToDoordashRequest {
   /** @maxItems 100 */
   recipeIds: string[];
   deliveryAddress?: string | null;
+  /** Optional flat allow-list of ingredient names to send (case-insensitive, trimmed). When omitted, all missing items across all recipes are sent. When provided, items whose normalized name is not in the list are skipped before the DoorDash draft is built. */
+  onlyNames?: string[];
 }
 
 export type BulkPushMissingToDoordashRecipeResultStatus =

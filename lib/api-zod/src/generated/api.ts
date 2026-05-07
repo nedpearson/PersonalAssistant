@@ -3022,6 +3022,12 @@ export const PushMissingToDoordashBulkBody = zod.object({
     .array(zod.string().uuid())
     .max(pushMissingToDoordashBulkBodyRecipeIdsMax),
   deliveryAddress: zod.string().nullish(),
+  onlyNames: zod
+    .array(zod.string())
+    .optional()
+    .describe(
+      "Optional flat allow-list of ingredient names to send (case-insensitive, trimmed). When omitted, all missing items across all recipes are sent. When provided, items whose normalized name is not in the list are skipped before the DoorDash draft is built.",
+    ),
 });
 
 export const SuggestMealsBody = zod.object({

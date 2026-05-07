@@ -499,10 +499,20 @@ export async function pushMissingToDoordashBulk(
   opts: {
     deliveryAddress?: string | null;
     source?: "siri" | "web" | "mobile";
+    onlyNames?: string[] | null;
   } = {},
 ): Promise<BulkPushToDoordashResult> {
   const source: "siri" | "web" | "mobile" = opts.source ?? "web";
   const uniqueIds = Array.from(new Set(recipeIds));
+  // Optional flat allow-list applied across all recipes in this bulk push.
+  // Same semantics as the per-recipe variant: null/undefined = send all,
+  // empty array = send none.
+  const allow: Set<string> | null =
+    opts.onlyNames && opts.onlyNames.length > 0
+      ? new Set(opts.onlyNames.map((n) => n.toLowerCase().trim()))
+      : opts.onlyNames && opts.onlyNames.length === 0
+        ? new Set<string>()
+        : null;
 
   if (uniqueIds.length === 0) {
     const list = await getOrCreateDefaultList(userId);
@@ -516,6 +526,24 @@ export async function pushMissingToDoordashBulk(
       totalAdded: 0,
       results: [],
       spokenReply: "No recipes selected.",
+    };
+  }
+
+  // Empty allow-list ([] explicitly passed) means "send none" — short-circuit
+  // before doing any DB work or building a draft. Mirrors the single-recipe
+  // pushMissingToDoordash semantics.
+  if (allow !== null && allow.size === 0) {
+    const list = await getOrCreateDefaultList(userId);
+    return {
+      status: "nothing_missing",
+      listId: list.id,
+      draftId: null,
+      itemCount: 0,
+      storeName: null,
+      deepLinkUrl: null,
+      totalAdded: 0,
+      results: [],
+      spokenReply: "Nothing selected — no DoorDash draft created.",
     };
   }
 
@@ -559,6 +587,7 @@ export async function pushMissingToDoordashBulk(
         recipeId: string;
         recipeName: string;
         missing: MissingIngredient[];
+        allowedMissing: MissingIngredient[];
         toInsert: MissingIngredient[];
       }
     | { kind: "not_found"; recipeId: string };
@@ -589,9 +618,18 @@ export async function pushMissingToDoordashBulk(
       const recipe = recipesById.get(id);
       if (!recipe) return { kind: "not_found", recipeId: id };
       const missing = diffIngredientsAgainstIndex(ingByRecipe.get(id) ?? [], pantryByNorm);
+      // Apply allow-list filter (if any) before dedupe + insert. The full
+      // `missing` set is still returned so callers can show "X missing"
+      // counts even when the user unchecked some of them.
+      const allowedMissing =
+        allow === null
+          ? missing
+          : missing.filter((m) => allow.has(m.name.toLowerCase().trim()));
       const stagedNames = stagedByRecipeName.get(recipe.name.toLowerCase()) ?? new Set<string>();
-      const toInsert = missing.filter((m) => !stagedNames.has(m.name.toLowerCase().trim()));
-      return { kind: "ok", recipeId: id, recipeName: recipe.name, missing, toInsert };
+      const toInsert = allowedMissing.filter(
+        (m) => !stagedNames.has(m.name.toLowerCase().trim()),
+      );
+      return { kind: "ok", recipeId: id, recipeName: recipe.name, missing, allowedMissing, toInsert };
     });
 
     const inserts: (typeof groceryItemsTable.$inferInsert)[] = [];
@@ -647,9 +685,11 @@ export async function pushMissingToDoordashBulk(
     }
     const itemIds = itemIdsByPlanIdx.get(idx) ?? [];
     totalAdded += itemIds.length;
-    totalMissing += p.missing.length;
+    // Use the filtered allow-list count so unchecked items don't inflate
+    // totals or misreport recipe status when the caller passed `onlyNames`.
+    totalMissing += p.allowedMissing.length;
     const status: BulkPushToDoordashRecipeResult["status"] =
-      p.missing.length === 0 ? "nothing_missing" : "added";
+      p.allowedMissing.length === 0 ? "nothing_missing" : "added";
     return {
       recipeId: p.recipeId,
       recipeName: p.recipeName,
@@ -722,19 +762,40 @@ export interface PushToDoordashResult {
 export async function pushMissingToDoordash(
   userId: string,
   recipeId: string,
-  opts: { deliveryAddress?: string | null; source?: "siri" | "web" | "mobile" } = {},
+  opts: {
+    deliveryAddress?: string | null;
+    source?: "siri" | "web" | "mobile";
+    onlyNames?: string[] | null;
+  } = {},
 ): Promise<PushToDoordashResult | null> {
   const data = await getMissingForRecipe(userId, recipeId);
   if (!data) return null;
-  if (data.missing.length === 0) {
+  // Optional allow-list filter: only stage items whose normalized name is in
+  // `onlyNames`. When omitted/null we stage all missing items (legacy / voice
+  // / Siri behavior). Empty array means "user unchecked everything".
+  const allow: Set<string> | null =
+    opts.onlyNames && opts.onlyNames.length > 0
+      ? new Set(opts.onlyNames.map((n) => n.toLowerCase().trim()))
+      : opts.onlyNames && opts.onlyNames.length === 0
+        ? new Set<string>()
+        : null;
+  const filteredMissing =
+    allow === null
+      ? data.missing
+      : data.missing.filter((m) => allow.has(m.name.toLowerCase().trim()));
+
+  if (filteredMissing.length === 0) {
     return {
       status: "nothing_missing",
       draftId: null,
       itemCount: 0,
       storeName: null,
       deepLinkUrl: null,
-      missing: [],
-      spokenReply: `You already have everything for ${data.recipe.name}.`,
+      missing: data.missing,
+      spokenReply:
+        allow === null
+          ? `You already have everything for ${data.recipe.name}.`
+          : `Nothing selected for ${data.recipe.name}.`,
     };
   }
 
@@ -742,7 +803,7 @@ export async function pushMissingToDoordash(
   // recipe so re-invocation does not pile up duplicates in the DoorDash draft.
   const list = await getOrCreateDefaultList(userId);
   const alreadyStaged = await findAlreadyStagedNames(userId, list.id, data.recipe.name);
-  for (const m of data.missing) {
+  for (const m of filteredMissing) {
     if (alreadyStaged.has(m.name.toLowerCase().trim())) continue;
     await createGroceryItem(userId, {
       listId: list.id,
@@ -775,7 +836,7 @@ export async function pushMissingToDoordash(
     missing: data.missing,
     spokenReply:
       draft.itemCount > 0
-        ? `Added ${data.missing.length} missing ingredient${data.missing.length === 1 ? "" : "s"} for ${data.recipe.name} to a DoorDash grocery draft.`
+        ? `Added ${filteredMissing.length} missing ingredient${filteredMissing.length === 1 ? "" : "s"} for ${data.recipe.name} to a DoorDash grocery draft.`
         : draft.spokenReply,
   };
 }

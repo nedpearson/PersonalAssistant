@@ -33,7 +33,6 @@ import {
   useSuggestMeals,
   usePushMissingToGroceries,
   usePushMissingToGroceriesBulk,
-  usePushMissingToDoordash,
   getListMealPlansQueryKey,
   getGetMealPlanQueryKey,
   getListMealPreferencesQueryKey,
@@ -504,21 +503,14 @@ export default function MealsPage() {
     return m;
   }, [cookable.data]);
 
-  const pushMissingDoordash = usePushMissingToDoordash({
-    mutation: {
-      onSuccess: (res) => toast({
-        title: res.itemCount > 0 ? "DoorDash draft created" : "Already cookable",
-        description: res.spokenReply || `${res.itemCount} item(s) added to ${res.storeName ?? "draft"}.`,
-      }),
-      onError: () => toast({ title: "Failed", description: "Could not create DoorDash draft", variant: "destructive" }),
-    },
-  });
   const pushMissing = usePushMissingToGroceries();
 
   // ----- Send-missing preview state -----
   type PreviewRecipe = { recipeId: string; recipeName: string; missing: MissingIngredient[] };
+  type PreviewDestination = "groceries" | "doordash";
   const [preview, setPreview] = useState<{
     scopeLabel: string;
+    destination: PreviewDestination;
     loading: boolean;
     submitting: boolean;
     recipes: PreviewRecipe[];
@@ -546,13 +538,17 @@ export default function MealsPage() {
     return stapleNameSet.has(normalizeIngredient(name));
   }
 
-  async function openSendPreview(recipeIds: string[], scopeLabel: string) {
+  async function openSendPreview(
+    recipeIds: string[],
+    scopeLabel: string,
+    destination: PreviewDestination = "groceries",
+  ) {
     const ids = Array.from(new Set(recipeIds));
     if (ids.length === 0) {
       toast({ title: "Nothing planned", description: `No recipes planned for ${scopeLabel}.` });
       return;
     }
-    setPreview({ scopeLabel, loading: true, submitting: false, recipes: [], failedCount: 0, selected: new Set() });
+    setPreview({ scopeLabel, destination, loading: true, submitting: false, recipes: [], failedCount: 0, selected: new Set() });
     // Refresh staples in parallel with missing-ingredients lookups so freshly-
     // learned staples are reflected on the next preview open.
     const staplesPromise = stapleNamesQuery.refetch();
@@ -583,7 +579,7 @@ export default function MealsPage() {
         selected.add(selectionKey(r.data.recipeId, m.name));
       }
     }
-    setPreview({ scopeLabel, loading: false, submitting: false, recipes: recipesOut, failedCount, selected });
+    setPreview({ scopeLabel, destination, loading: false, submitting: false, recipes: recipesOut, failedCount, selected });
   }
 
   function togglePreviewItem(recipeId: string, name: string) {
@@ -612,6 +608,49 @@ export default function MealsPage() {
   async function confirmPreviewSend() {
     if (!preview) return;
     setPreview({ ...preview, submitting: true });
+
+    if (preview.destination === "doordash") {
+      // Build a flat allow-list across all recipes and call the bulk DoorDash
+      // endpoint exactly once so the result is a single draft.
+      const recipeIds = preview.recipes.map((r) => r.recipeId);
+      const onlyNames: string[] = [];
+      for (const r of preview.recipes) {
+        for (const m of r.missing) {
+          if (preview.selected.has(selectionKey(r.recipeId, m.name))) {
+            onlyNames.push(m.name);
+          }
+        }
+      }
+      if (onlyNames.length === 0) {
+        setPreview(null);
+        toast({ title: "Nothing selected", description: "No items were checked." });
+        return;
+      }
+      try {
+        const res = await bulkPushDoordash({ data: { recipeIds, onlyNames } });
+        await qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+        cookable.mutate({ data: {} });
+        setPreview(null);
+        if (res.status === "nothing_missing" || res.itemCount === 0) {
+          toast({ title: "Nothing missing", description: "You can cook all of them now." });
+          return;
+        }
+        const recipeCount = res.results.filter((r) => r.status === "added").length;
+        toast({
+          title: `DoorDash draft ready (${res.itemCount} item${res.itemCount === 1 ? "" : "s"})`,
+          description: `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` · ${res.storeName}` : ""}.`,
+        });
+        if (res.deepLinkUrl) {
+          window.open(res.deepLinkUrl, "_blank", "noopener,noreferrer");
+        }
+      } catch {
+        setPreview(null);
+        toast({ title: "Failed", description: "Could not create DoorDash draft.", variant: "destructive" });
+      }
+      return;
+    }
+
+    // Groceries (default)
     let added = 0;
     let alreadyCookable = 0;
     let failed = 0;
@@ -690,13 +729,23 @@ export default function MealsPage() {
     );
   })();
 
+  function handleOrderWeekDoordash() {
+    if (!selectedPlanId) return;
+    const recipeIds = weekCandidates.map((c) => c.recipeId);
+    void openSendPreview(recipeIds, "this week", "doordash");
+  }
+
   function openBulk(target: BulkTarget) {
     if (!selectedPlanId) return;
     if (weekCandidates.length === 0) {
       toast({ title: "No planned recipes this week" });
       return;
     }
-    setBulkTarget(target);
+    if (target === "doordash") {
+      handleOrderWeekDoordash();
+    } else {
+      setBulkTarget(target);
+    }
   }
 
   async function handleSendWeekMissing(recipeIds: string[]) {
@@ -716,28 +765,6 @@ export default function MealsPage() {
       });
     } catch {
       toast({ title: "Failed to send missing ingredients", variant: "destructive" });
-    }
-  }
-
-  async function handleOrderWeekDoordash(recipeIds: string[]) {
-    if (!selectedPlanId || recipeIds.length === 0) return;
-    try {
-      const res = await bulkPushDoordash({ data: { recipeIds } });
-      await qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
-      const recipeCount = res.results.filter((r) => r.status === "added").length;
-      if (res.status === "nothing_missing" || res.itemCount === 0) {
-        toast({ title: "Nothing missing — you can cook all of them now" });
-        return;
-      }
-      toast({
-        title: `DoorDash draft ready (${res.itemCount} item${res.itemCount === 1 ? "" : "s"})`,
-        description: `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` · ${res.storeName}` : ""}.`,
-      });
-      if (res.deepLinkUrl) {
-        window.open(res.deepLinkUrl, "_blank", "noopener,noreferrer");
-      }
-    } catch {
-      toast({ title: "Failed to order week's missing on DoorDash", variant: "destructive" });
     }
   }
 
@@ -780,12 +807,13 @@ export default function MealsPage() {
             Preview week's missing
           </button>
           <button
-            onClick={() => openBulk("doordash")}
-            disabled={bulkPushDoordashPending}
+            onClick={() => handleOrderWeekDoordash()}
+            disabled={preview !== null || bulkPushDoordashPending || plannedRecipeIdsForWeek().length === 0}
             className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 transition-colors"
+            title="Preview missing ingredients for this week before creating a DoorDash draft"
           >
-            <ShoppingCart className="h-3.5 w-3.5" />
-            {bulkPushDoordashPending ? "Ordering…" : "Order week's missing on DoorDash…"}
+            <Truck className="h-3.5 w-3.5" />
+            Order week's missing on DoorDash
           </button>
           <button
             onClick={() => setActiveTab("planner")}
@@ -877,15 +905,28 @@ export default function MealsPage() {
                             {format(day, "d")}
                           </p>
                           {dayRecipeIds.length > 0 && (
-                            <button
-                              onClick={() => openSendPreview(dayRecipeIds, format(day, "EEE MMM d"))}
-                              disabled={preview !== null}
-                              className="mt-1 flex w-full items-center justify-center gap-0.5 rounded bg-green-50 px-1 py-0.5 text-[9px] font-semibold text-green-700 hover:bg-green-100 disabled:opacity-50"
-                              title={`Preview ${dayMissing} missing ingredient${dayMissing === 1 ? "" : "s"} before sending`}
-                            >
-                              <ShoppingCart className="h-2.5 w-2.5" />
-                              {!dayResolved ? "…" : dayMissing > 0 ? `+${dayMissing}` : "Ready"}
-                            </button>
+                            <div className="mt-1 flex flex-col gap-0.5">
+                              <button
+                                onClick={() => openSendPreview(dayRecipeIds, format(day, "EEE MMM d"))}
+                                disabled={preview !== null}
+                                className="flex w-full items-center justify-center gap-0.5 rounded bg-green-50 px-1 py-0.5 text-[9px] font-semibold text-green-700 hover:bg-green-100 disabled:opacity-50"
+                                title={`Preview ${dayMissing} missing ingredient${dayMissing === 1 ? "" : "s"} before sending to groceries`}
+                              >
+                                <ShoppingCart className="h-2.5 w-2.5" />
+                                {!dayResolved ? "…" : dayMissing > 0 ? `+${dayMissing}` : "Ready"}
+                              </button>
+                              {dayResolved && dayMissing > 0 && (
+                                <button
+                                  onClick={() => openSendPreview(dayRecipeIds, format(day, "EEE MMM d"), "doordash")}
+                                  disabled={preview !== null}
+                                  className="flex w-full items-center justify-center gap-0.5 rounded bg-red-50 px-1 py-0.5 text-[9px] font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                                  title="Preview missing ingredients before creating a DoorDash draft for this day"
+                                >
+                                  <Truck className="h-2.5 w-2.5" />
+                                  Order
+                                </button>
+                              )}
+                            </div>
                           )}
                         </div>
                       );
@@ -945,10 +986,10 @@ export default function MealsPage() {
                                           List
                                         </button>
                                         <button
-                                          onClick={() => pushMissingDoordash.mutate({ data: { recipeId: entry.recipeId! } })}
+                                          onClick={() => openSendPreview([entry.recipeId!], entry.recipeName ?? "this recipe", "doordash")}
                                           disabled={ready || preview !== null}
                                           className="flex items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 hover:bg-red-200 disabled:opacity-40"
-                                          title="Create DoorDash draft for missing ingredients"
+                                          title="Preview missing ingredients before creating a DoorDash draft"
                                         >
                                           <Truck className="h-2.5 w-2.5" />
                                           Order
@@ -1044,7 +1085,7 @@ export default function MealsPage() {
             if (bulkTarget === "groceries") {
               await handleSendWeekMissing(ids);
             } else {
-              await handleOrderWeekDoordash(ids);
+              void openSendPreview(ids, "this week", "doordash");
             }
             setBulkTarget(null);
           }}
@@ -1073,7 +1114,9 @@ export default function MealsPage() {
                   Review missing ingredients — {preview.scopeLabel}
                 </h3>
                 <p className="text-xs text-zinc-500">
-                  Uncheck anything you already have. Only checked items will be added.
+                  {preview.destination === "doordash"
+                    ? "Uncheck anything you already have. Only checked items will be put in the DoorDash draft."
+                    : "Uncheck anything you already have. Only checked items will be added to your grocery list."}
                 </p>
               </div>
               <button
@@ -1192,7 +1235,11 @@ export default function MealsPage() {
                   ) : (
                     <Check className="h-3 w-3" />
                   )}
-                  {preview.submitting ? "Sending…" : `Send ${preview.selected.size} to groceries`}
+                  {preview.submitting
+                    ? "Sending…"
+                    : preview.destination === "doordash"
+                    ? `Send ${preview.selected.size} to DoorDash`
+                    : `Send ${preview.selected.size} to groceries`}
                 </button>
               </div>
             </div>

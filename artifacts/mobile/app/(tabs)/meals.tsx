@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   TextInput,
   Alert,
+  Linking,
 } from "react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Feather } from "@expo/vector-icons";
@@ -24,7 +25,6 @@ import {
   useSuggestMeals,
   usePushMissingToGroceries,
   usePushMissingToGroceriesBulk,
-  usePushMissingToDoordash,
   usePushMissingToDoordashBulk,
   getListMealPlansQueryKey,
   getGetMealPlanQueryKey,
@@ -193,34 +193,7 @@ export default function MealsScreen() {
     },
   });
 
-  const pushMissingDoordash = usePushMissingToDoordash({
-    mutation: {
-      onSuccess: (res) => {
-        Alert.alert(
-          res.itemCount > 0 ? "DoorDash draft created" : "Already cookable",
-          res.spokenReply || `${res.itemCount} item(s) added to ${res.storeName ?? "draft"}.`,
-        );
-      },
-      onError: () => Alert.alert("Error", "Could not create DoorDash draft."),
-    },
-  });
-  const bulkPushDoordash = usePushMissingToDoordashBulk({
-    mutation: {
-      onSuccess: (res) => {
-        void qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
-        const recipeCount = (res.results ?? []).filter((r) => r.status === "added").length;
-        if (res.status === "nothing_missing" || res.itemCount === 0) {
-          Alert.alert("Already cookable", "Nothing was missing for this week — you can cook them all now!");
-          return;
-        }
-        Alert.alert(
-          "DoorDash draft ready",
-          `${res.itemCount} item${res.itemCount === 1 ? "" : "s"} across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` at ${res.storeName}` : ""}.`,
-        );
-      },
-      onError: () => Alert.alert("Error", "Could not order week's missing on DoorDash."),
-    },
-  });
+  const bulkPushDoordash = usePushMissingToDoordashBulk();
   const bulkPushMissing = usePushMissingToGroceriesBulk({
     mutation: {
       onSuccess: (res) => {
@@ -285,8 +258,10 @@ export default function MealsScreen() {
 
   // ----- Send-missing preview state (mirror of web) -----
   type PreviewRecipe = { recipeId: string; recipeName: string; missing: MissingIngredient[] };
+  type PreviewDestination = "groceries" | "doordash";
   const [preview, setPreview] = useState<{
     scopeLabel: string;
+    destination: PreviewDestination;
     loading: boolean;
     submitting: boolean;
     recipes: PreviewRecipe[];
@@ -329,13 +304,17 @@ export default function MealsScreen() {
     return weekRecipeIds;
   }
 
-  async function openSendPreview(recipeIds: string[], scopeLabel: string) {
+  async function openSendPreview(
+    recipeIds: string[],
+    scopeLabel: string,
+    destination: PreviewDestination = "groceries",
+  ) {
     const ids = Array.from(new Set(recipeIds));
     if (ids.length === 0) {
       Alert.alert("Nothing planned", `No recipes planned for ${scopeLabel}.`);
       return;
     }
-    setPreview({ scopeLabel, loading: true, submitting: false, recipes: [], failedCount: 0, selected: new Set() });
+    setPreview({ scopeLabel, destination, loading: true, submitting: false, recipes: [], failedCount: 0, selected: new Set() });
     const staplesPromise = stapleNamesQuery.refetch();
     const results = await Promise.all(
       ids.map(async (id) => {
@@ -363,7 +342,7 @@ export default function MealsScreen() {
         selected.add(selectionKey(r.data.recipeId, m.name));
       }
     }
-    setPreview({ scopeLabel, loading: false, submitting: false, recipes: recipesOut, failedCount, selected });
+    setPreview({ scopeLabel, destination, loading: false, submitting: false, recipes: recipesOut, failedCount, selected });
   }
 
   function togglePreviewItem(recipeId: string, name: string) {
@@ -391,6 +370,44 @@ export default function MealsScreen() {
   async function confirmPreviewSend() {
     if (!preview) return;
     setPreview({ ...preview, submitting: true });
+
+    if (preview.destination === "doordash") {
+      const recipeIds = preview.recipes.map((r) => r.recipeId);
+      const onlyNames: string[] = [];
+      for (const r of preview.recipes) {
+        for (const m of r.missing) {
+          if (preview.selected.has(selectionKey(r.recipeId, m.name))) onlyNames.push(m.name);
+        }
+      }
+      if (onlyNames.length === 0) {
+        setPreview(null);
+        Alert.alert("Nothing selected", "No items were checked.");
+        return;
+      }
+      try {
+        const res = await bulkPushDoordash.mutateAsync({ data: { recipeIds, onlyNames } });
+        await qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+        cookable.mutate({ data: {} });
+        setPreview(null);
+        if (res.status === "nothing_missing" || res.itemCount === 0) {
+          Alert.alert("Nothing missing", "You can cook all of them now.");
+          return;
+        }
+        const recipeCount = (res.results ?? []).filter((r) => r.status === "added").length;
+        Alert.alert(
+          `DoorDash draft ready (${res.itemCount} item${res.itemCount === 1 ? "" : "s"})`,
+          `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` at ${res.storeName}` : ""}.`,
+        );
+        if (res.deepLinkUrl) {
+          void Linking.openURL(res.deepLinkUrl);
+        }
+      } catch {
+        setPreview(null);
+        Alert.alert("Error", "Could not create DoorDash draft.");
+      }
+      return;
+    }
+
     let added = 0;
     let alreadyCookable = 0;
     let failed = 0;
@@ -489,15 +506,28 @@ export default function MealsScreen() {
         <Text style={styles.weekMissingBtnText}>Preview week's missing</Text>
       </TouchableOpacity>
 
-      {/* Order week's missing → DoorDash (bulk) */}
       <TouchableOpacity
-        onPress={() => openBulk("doordash")}
-        disabled={bulkPushDoordash.isPending}
+        onPress={() => {
+          const weekDates = new Set(days.map((d) => toIsoDate(d.date)));
+          const recipeIds = Array.from(
+            new Set(
+              entries
+                .filter((e) => weekDates.has(e.scheduledDate) && !!e.recipeId)
+                .map((e) => e.recipeId as string),
+            ),
+          );
+          if (recipeIds.length === 0) {
+            Alert.alert("No planned recipes", "Add a recipe to a slot this week first.");
+            return;
+          }
+          void openSendPreview(recipeIds, "this week", "doordash");
+        }}
+        disabled={preview !== null || bulkPushDoordash.isPending}
         style={[styles.suggestBtn, { borderColor: "#dc2626" }]}
       >
         <Feather name="shopping-bag" size={14} color="#dc2626" />
         <Text style={[styles.suggestBtnText, { color: "#dc2626" }]}>
-          {bulkPushDoordash.isPending ? "Ordering…" : "Order week's missing on DoorDash…"}
+          {bulkPushDoordash.isPending ? "Ordering…" : "Order week's missing on DoorDash"}
         </Text>
       </TouchableOpacity>
       {/* Week nav */}
@@ -535,20 +565,32 @@ export default function MealsScreen() {
                   0,
                 );
                 return (
-                  <TouchableOpacity
-                    onPress={() => openSendPreview(dayRecipeIds, `${d.label} ${d.date.getDate()}`)}
-                    disabled={preview !== null}
-                    style={styles.dayMissingBtn}
-                  >
-                    <Feather name="shopping-cart" size={11} color="#16a34a" />
-                    <Text style={styles.dayMissingBtnText}>
-                      {!dayResolved
-                        ? "Checking…"
-                        : dayMissing > 0
-                          ? `Preview ${dayMissing} missing`
-                          : "Ready to cook"}
-                    </Text>
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: "row", gap: 4 }}>
+                    <TouchableOpacity
+                      onPress={() => openSendPreview(dayRecipeIds, `${d.label} ${d.date.getDate()}`)}
+                      disabled={preview !== null}
+                      style={styles.dayMissingBtn}
+                    >
+                      <Feather name="shopping-cart" size={11} color="#16a34a" />
+                      <Text style={styles.dayMissingBtnText}>
+                        {!dayResolved
+                          ? "Checking…"
+                          : dayMissing > 0
+                            ? `Preview ${dayMissing} missing`
+                            : "Ready to cook"}
+                      </Text>
+                    </TouchableOpacity>
+                    {dayResolved && dayMissing > 0 ? (
+                      <TouchableOpacity
+                        onPress={() => openSendPreview(dayRecipeIds, `${d.label} ${d.date.getDate()}`, "doordash")}
+                        disabled={preview !== null}
+                        style={[styles.dayMissingBtn, { backgroundColor: "#fee2e2", borderColor: "#fecaca" }]}
+                      >
+                        <Feather name="truck" size={11} color="#dc2626" />
+                        <Text style={[styles.dayMissingBtnText, { color: "#dc2626" }]}>Order</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
                 );
               })()}
             </View>
@@ -623,7 +665,7 @@ export default function MealsScreen() {
                               <Text style={styles.pushBtnText}>List</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                              onPress={() => pushMissingDoordash.mutate({ data: { recipeId: entry.recipeId! } })}
+                              onPress={() => openSendPreview([entry.recipeId!], entryLabel(entry), "doordash")}
                               disabled={ready || preview !== null}
                               style={[styles.pushBtn, { backgroundColor: "#fee2e2" }, (ready || preview !== null) && { opacity: 0.4 }]}
                             >
@@ -802,7 +844,9 @@ export default function MealsScreen() {
                   Review missing — {preview?.scopeLabel ?? ""}
                 </Text>
                 <Text style={[styles.previewHint, { color: colors.mutedForeground }]}>
-                  Uncheck items you already have. Only checked items will be added.
+                  {preview?.destination === "doordash"
+                    ? "Uncheck items you already have. Only checked items go in the DoorDash draft."
+                    : "Uncheck items you already have. Only checked items will be added to your grocery list."}
                 </Text>
               </View>
               <TouchableOpacity
@@ -914,7 +958,7 @@ export default function MealsScreen() {
                       <ActivityIndicator color="#fff" size="small" />
                     ) : (
                       <Text style={{ color: "#fff", fontSize: 12, fontFamily: "Inter_600SemiBold" }}>
-                        Send {preview.selected.size}
+                        Send {preview.selected.size} to {preview.destination === "doordash" ? "DoorDash" : "groceries"}
                       </Text>
                     )}
                   </TouchableOpacity>
