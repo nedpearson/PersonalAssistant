@@ -112,6 +112,10 @@ export default function DoorDashOrderHistoryPage() {
                 o.vertical && VERTICAL_LABEL[o.vertical]
                   ? VERTICAL_LABEL[o.vertical]
                   : o.vertical ?? null;
+              const totalLabel =
+                typeof o.totalCents === "number"
+                  ? `$${(o.totalCents / 100).toFixed(2)}`
+                  : null;
               const placedAtLabel = (() => {
                 try {
                   return formatDistanceToNow(new Date(o.placedAt), {
@@ -139,11 +143,21 @@ export default function DoorDashOrderHistoryPage() {
                       )}
                     </div>
                   </div>
-                  {o.draftId && (
-                    <span className="shrink-0 text-xs font-medium text-red-500">
-                      View draft →
-                    </span>
-                  )}
+                  <div className="flex shrink-0 items-center gap-3">
+                    {totalLabel && (
+                      <span
+                        className="text-sm font-semibold text-zinc-900"
+                        data-testid={`order-history-total-${o.id}`}
+                      >
+                        {totalLabel}
+                      </span>
+                    )}
+                    {o.draftId && (
+                      <span className="text-xs font-medium text-red-500">
+                        View draft →
+                      </span>
+                    )}
+                  </div>
                 </div>
               );
 

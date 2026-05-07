@@ -125,6 +125,10 @@ export default function DoorDashHistoryScreen() {
               o.vertical && VERTICAL_LABEL[o.vertical]
                 ? VERTICAL_LABEL[o.vertical]
                 : o.vertical ?? null;
+            const totalLabel =
+              typeof o.totalCents === "number"
+                ? `$${(o.totalCents / 100).toFixed(2)}`
+                : null;
             const inner = (
               <View
                 style={[
@@ -139,6 +143,14 @@ export default function DoorDashHistoryScreen() {
                   >
                     {merchant}
                   </Text>
+                  {totalLabel && (
+                    <Text
+                      style={[styles.total, { color: colors.foreground }]}
+                      testID={`order-history-total-${o.id}`}
+                    >
+                      {totalLabel}
+                    </Text>
+                  )}
                   <Text style={[styles.time, { color: colors.mutedForeground }]}>
                     {timeAgo(o.placedAt)}
                   </Text>
@@ -211,6 +223,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   merchant: { flex: 1, fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  total: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   time: { fontSize: 11, fontFamily: "Inter_400Regular" },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
   badge: {
