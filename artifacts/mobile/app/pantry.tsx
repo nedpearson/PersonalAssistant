@@ -970,6 +970,23 @@ function ScanDetailModal({
   );
 }
 
+function assessPhotoQuality(asset: ImagePicker.ImagePickerAsset): string | null {
+  const w = asset.width ?? 0;
+  const h = asset.height ?? 0;
+  const minSide = Math.min(w, h);
+  if (minSide > 0 && minSide < 600) {
+    return "This photo looks low-resolution — try moving closer or using a better camera.";
+  }
+  const fileSize = asset.fileSize;
+  if (fileSize && w > 0 && h > 0) {
+    const bpp = fileSize / (w * h);
+    if (bpp < 0.05) {
+      return "This photo looks dark or blurry — consider retaking with more light.";
+    }
+  }
+  return null;
+}
+
 function ScansSection() {
   const colors = useColors();
   const qc = useQueryClient();
@@ -1084,6 +1101,8 @@ function ScansSection() {
     if (isScanning) return;
     setPendingAsset(null);
   }
+
+  const qualityWarning = pendingAsset ? assessPhotoQuality(pendingAsset) : null;
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -1273,6 +1292,33 @@ function ScansSection() {
                 />
               ) : null}
             </View>
+
+            {qualityWarning ? (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "flex-start",
+                  gap: 8,
+                  padding: 10,
+                  borderRadius: 10,
+                  backgroundColor: "#f59e0b18",
+                  borderWidth: 1,
+                  borderColor: "#f59e0b66",
+                }}
+              >
+                <Feather name="alert-triangle" size={14} color="#b45309" style={{ marginTop: 1 }} />
+                <Text
+                  style={{
+                    flex: 1,
+                    color: colors.foreground,
+                    fontSize: 12,
+                    lineHeight: 16,
+                  }}
+                >
+                  {qualityWarning}
+                </Text>
+              </View>
+            ) : null}
 
             <View style={{ flexDirection: "row", gap: 8 }}>
               <TouchableOpacity
