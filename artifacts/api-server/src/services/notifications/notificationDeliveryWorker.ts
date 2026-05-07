@@ -1,5 +1,5 @@
 import { claimDueNow } from "./notificationSchedulerService";
-import { recordSyncEvent } from "../sync/syncEventService";
+import { recordSyncEvent, cleanupOldSyncEvents } from "../sync/syncEventService";
 import { cleanupExpiredPredictions } from "../predictive/predictiveAssistantService";
 import { logger } from "../../lib/logger";
 
@@ -21,6 +21,14 @@ async function tick() {
       } catch (err) {
         logger.warn({ err }, "predictions cleanup failed");
       }
+      // Fire-and-forget — sync_events can grow unbounded with PII payloads.
+      void cleanupOldSyncEvents()
+        .then(({ deleted }) => {
+          if (deleted > 0) logger.info({ deleted }, "sync_events.cleaned");
+        })
+        .catch((err) => {
+          logger.warn({ err }, "sync_events cleanup failed");
+        });
     }
     const claimed = await claimDueNow();
     if (claimed.length === 0) return;

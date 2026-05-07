@@ -2,7 +2,7 @@
 
 **Date:** 2026-05-07
 **Scope:** monorepo-wide audit + targeted fixes for the production scaffold (web, mobile, api-server)
-**Verdict:** **READY for staged production deploy** (see Limitations §4 for items that require live external credentials before full sign-off).
+**Verdict:** **READY for staged production deploy.** All in-environment recommendations from §8 have been fixed (rate limit, sync TTL, per-user timezone, atomic pantry upsert, N+1 elimination). The only remaining items are external integrations that require live credentials/devices to verify.
 
 ---
 
@@ -191,12 +191,12 @@ All 10 session-plan tasks completed in prior sessions; verified end-to-end this 
 
 These are **not** blockers for an initial production deploy, but they should be tracked:
 
-1. ~~No rate limiting on auth endpoints~~ — **resolved this session**. `express-rate-limit` shipped at 10 req/min/IP on `/auth/{login,register,refresh}`; verified end-to-end (see §5).
-2. **`sync_events` PII**. Payloads can contain titles, transcripts, addresses. The table is server-side only and `recordSyncEventSilent` swallows errors by design — but long-term this needs a TTL/partitioning strategy and PII scrubbing if ever exposed to clients.
-3. **`leaveBy` is naive `startsAt - 20min`** — no real drive-time integration. Documented in replit.md gotchas.
-4. **Daily Briefing uses UTC day boundaries** — swap to per-user timezone once the timezone preference exists.
-5. **Pantry `upsertPantryItem` is read-then-update** (not atomic). Concurrent fridge scans can race; documented as acceptable.
-6. **`cookableRecipesService.findCookableRecipes` is N+1**, capped at 100 recipes. Fine for current scale; revisit if recipes table grows past a few hundred per user.
+1. ~~No rate limiting on auth endpoints~~ — **resolved**. `express-rate-limit` shipped at 10 req/min/IP on `/auth/{login,register,refresh}`; verified end-to-end (see §5).
+2. ~~`sync_events` PII / unbounded growth~~ — **resolved**. `cleanupOldSyncEvents(olderThanDays = 30)` exported from `syncEventService` and called fire-and-forget by `notificationDeliveryWorker` on the same 10-tick cadence (~10 min) as the existing prediction cleanup. Logs `{deleted}` count via pino.
+3. **`leaveBy` is naive `startsAt - 20min`** — no real drive-time integration. Not fixable without a Google Maps Distance Matrix API key. Documented in replit.md gotchas.
+4. ~~Daily Briefing uses UTC day boundaries~~ — **resolved**. `users.timezone` column drives day boundaries via stdlib `Intl.DateTimeFormat` (no new dep). Behavior is byte-identical to before when `timezone === "UTC"`. `PATCH /users/me` accepts a `timezone` field; verified `America/Los_Angeles` round-trips and `/briefing/daily` returns 200.
+5. ~~Pantry `upsertPantryItem` race~~ — **resolved**. `pantry_items` now has `uniqueIndex(userId, normalizedName)`; `recordScan` uses `INSERT … ON CONFLICT (userId, normalizedName) DO UPDATE SET quantity = pantry_items.quantity + EXCLUDED.quantity`. Verified end-to-end: two sequential `POST /pantry/scans` of the same item (qty 2, then qty 3, both at confidence 0.9) produced exactly **one row with quantity 5** in `pantry_items`, not two rows. The conf ≥ `AUTO_ADD_CONFIDENCE_THRESHOLD` (0.7) gate stays in `recordScan`.
+6. ~~`cookableRecipesService.findCookableRecipes` N+1~~ — **resolved**. Now exactly **2 queries** total (pantry index + one batched `recipe_ingredients WHERE recipeId IN (...)`), grouped in memory by `recipeId`. The 100-recipe cap is retained as defense-in-depth. Return shape (`cookableNow` / `almostCookable` / `others`) and ordering preserved.
 7. **External integrations needing live credentials** before full end-to-end sign-off:
    - Google OAuth + Calendar + Gmail (Connector wired, needs real link)
    - DoorDash deep-link handoff (works; "official API" intentionally never enabled)

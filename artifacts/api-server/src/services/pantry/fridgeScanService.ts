@@ -21,7 +21,7 @@ import {
   type FridgeScan,
   type FridgeDetectedItem,
 } from "@workspace/db";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 export const AUTO_ADD_CONFIDENCE_THRESHOLD = 0.7;
 
@@ -123,10 +123,12 @@ export async function recordScan(
 }
 
 /**
- * Find an existing pantry item by normalized name; if found, ADD the new
- * estimated quantity to the existing one (a fridge re-scan should not destroy
- * a prior stock count). If not found, insert a fresh row. Returns the
- * pantry_item id for traceability.
+ * Atomic upsert keyed on `(userId, normalizedName)`. On conflict we ADD the
+ * incoming quantity to the existing row (a fridge re-scan should never
+ * destroy a prior stock count) in a single SQL round-trip. Concurrent scans
+ * therefore cannot race: PostgreSQL serializes the conflict resolution.
+ * The conf >= AUTO_ADD_CONFIDENCE_THRESHOLD gate stays in `recordScan` —
+ * this function unconditionally writes whatever it is given.
  */
 async function upsertPantryItem(
   userId: string,
@@ -139,37 +141,32 @@ async function upsertPantryItem(
   },
 ): Promise<string> {
   const norm = normalizeName(input.name);
-  const existing = await db
-    .select()
-    .from(pantryItemsTable)
-    .where(and(eq(pantryItemsTable.userId, userId), isNull(pantryItemsTable.deletedAt)));
-  const match = existing.find((p) => normalizeName(p.name) === norm);
-  if (match) {
-    const newQty = (match.quantity ?? 0) + (input.quantity ?? 1);
-    await db
-      .update(pantryItemsTable)
-      .set({
-        quantity: newQty,
-        unit: match.unit ?? input.unit ?? null,
-        category: match.category ?? input.category ?? null,
-        source: input.source,
-      })
-      .where(eq(pantryItemsTable.id, match.id));
-    return match.id;
-  }
-  const [created] = await db
+  const qty = input.quantity ?? 1;
+  const [row] = await db
     .insert(pantryItemsTable)
     .values({
       userId,
       name: input.name,
+      normalizedName: norm,
       category: input.category,
-      quantity: input.quantity,
+      quantity: qty,
       unit: input.unit,
       source: input.source,
     })
-    .returning();
-  if (!created) throw new Error("failed to insert pantry_item");
-  return created.id;
+    .onConflictDoUpdate({
+      target: [pantryItemsTable.userId, pantryItemsTable.normalizedName],
+      set: {
+        quantity: sql`${pantryItemsTable.quantity} + EXCLUDED.quantity`,
+        // Prefer the prior value, fall back to the incoming one.
+        unit: sql`COALESCE(${pantryItemsTable.unit}, EXCLUDED.unit)`,
+        category: sql`COALESCE(${pantryItemsTable.category}, EXCLUDED.category)`,
+        source: input.source,
+        updatedAt: new Date(),
+      },
+    })
+    .returning({ id: pantryItemsTable.id });
+  if (!row) throw new Error("failed to upsert pantry_item");
+  return row.id;
 }
 
 export async function listScans(

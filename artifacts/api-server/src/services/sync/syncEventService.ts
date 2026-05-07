@@ -9,7 +9,7 @@ import {
   notificationsTable,
 } from "@workspace/db";
 import type { Source } from "@workspace/db";
-import { and, eq, desc, gt, sql, max } from "drizzle-orm";
+import { and, eq, desc, gt, lt, sql, max } from "drizzle-orm";
 import { logger } from "../../lib/logger";
 
 export interface RecordSyncEventInput {
@@ -50,6 +50,23 @@ export async function recordSyncEvent(input: RecordSyncEventInput) {
 /** Fire-and-forget — never throws to the caller. */
 export function recordSyncEventSilent(input: RecordSyncEventInput) {
   void recordSyncEvent(input).catch(() => undefined);
+}
+
+/**
+ * Hard-DELETE sync_events older than `olderThanDays`. The table is
+ * high-write and payloads can contain PII (titles, transcripts, addresses),
+ * so we cap retention at the server side rather than letting it grow
+ * unbounded. Returns the number of rows deleted.
+ */
+export async function cleanupOldSyncEvents(
+  olderThanDays = 30,
+): Promise<{ deleted: number }> {
+  const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000);
+  const rows = await db
+    .delete(syncEventsTable)
+    .where(lt(syncEventsTable.appliedAt, cutoff))
+    .returning({ id: syncEventsTable.id });
+  return { deleted: rows.length };
 }
 
 export interface ListActivityOptions {

@@ -24,6 +24,7 @@ import {
   familyMembersTable,
   doordashOrderDraftsTable,
   emailMessagesTable,
+  usersTable,
 } from "@workspace/db";
 
 import { listTasks } from "../taskService";
@@ -116,6 +117,82 @@ function endOfTodayUTC(now: Date = new Date()): Date {
   const d = new Date(now);
   d.setUTCHours(23, 59, 59, 999);
   return d;
+}
+
+/**
+ * Returns the offset (in ms) such that `utcInstant - offset` represents
+ * the same wall-clock moment in `tz`. For "UTC" this is always 0.
+ */
+function getTzOffsetMs(date: Date, tz: string): number {
+  const dtf = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+  const parts: Record<string, string> = {};
+  for (const p of dtf.formatToParts(date)) {
+    if (p.type !== "literal") parts[p.type] = p.value;
+  }
+  // Intl renders 24-hour "24" for midnight in some locales; normalize.
+  const hour = parts.hour === "24" ? "00" : parts.hour;
+  const asUTC = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    Number(hour),
+    Number(parts.minute),
+    Number(parts.second),
+  );
+  return asUTC - date.getTime();
+}
+
+function startOfTodayInTz(now: Date, tz: string): Date {
+  if (tz === "UTC") return startOfTodayUTC(now);
+  // Get year/month/day as observed in tz.
+  const dtf = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const parts: Record<string, string> = {};
+  for (const p of dtf.formatToParts(now)) {
+    if (p.type !== "literal") parts[p.type] = p.value;
+  }
+  const utcMidnight = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    0,
+    0,
+    0,
+    0,
+  );
+  // utcMidnight is the wall-clock midnight interpreted as UTC; subtract
+  // the tz offset at that instant to get the actual UTC instant.
+  const offset = getTzOffsetMs(new Date(utcMidnight), tz);
+  return new Date(utcMidnight - offset);
+}
+
+function endOfTodayInTz(now: Date, tz: string): Date {
+  if (tz === "UTC") return endOfTodayUTC(now);
+  const start = startOfTodayInTz(now, tz);
+  // 24h - 1ms after the local-midnight UTC instant.
+  return new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
+}
+
+async function loadUserTimezone(userId: string): Promise<string> {
+  const [row] = await db
+    .select({ timezone: usersTable.timezone })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+  return row?.timezone || "UTC";
 }
 
 function lifeflow(path: string): string {
@@ -284,8 +361,9 @@ export async function buildDailyBriefing(
 ): Promise<DailyBriefing> {
   const scope: BriefingScope = opts.scope ?? "full";
   const now = opts.now ?? new Date();
-  const start = startOfTodayUTC(now);
-  const end = endOfTodayUTC(now);
+  const tz = await loadUserTimezone(userId);
+  const start = startOfTodayInTz(now, tz);
+  const end = endOfTodayInTz(now, tz);
 
   const wantsAll = scope === "full";
   const wantsKids = wantsAll || scope === "kids";

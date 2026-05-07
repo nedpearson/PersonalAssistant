@@ -6,6 +6,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -21,6 +22,7 @@ export const pantryItemsTable = pgTable(
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    normalizedName: text("normalized_name").notNull().default(""),
     category: varchar("category", { length: 64 }),
     location: varchar("location", { length: 32 }).notNull().default("pantry"),
     quantity: doublePrecision("quantity").notNull().default(1),
@@ -30,6 +32,7 @@ export const pantryItemsTable = pgTable(
     ...softDeleteCol,
   },
   (t) => [
+    uniqueIndex("pantry_items_user_norm_unique").on(t.userId, t.normalizedName),
     index("pantry_items_user_idx").on(t.userId),
     index("pantry_items_category_idx").on(t.category),
     index("pantry_items_location_idx").on(t.location),
