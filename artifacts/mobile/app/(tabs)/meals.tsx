@@ -22,6 +22,7 @@ import {
   useDeleteMealPlanEntry,
   useListRecipes,
   useFindCookableRecipes,
+  useGetMissingCountsForRecipes,
   useSuggestMeals,
   usePushMissingToGroceries,
   usePushMissingToGroceriesBulk,
@@ -278,29 +279,34 @@ export default function MealsScreen() {
   const recipes: Recipe[] = (recipesQuery.data?.recipes ?? []) as Recipe[];
 
   const cookable = useFindCookableRecipes();
-  const plannedRecipeIdsKey = useMemo(
-    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))).sort().join(","),
+  const missingCounts = useGetMissingCountsForRecipes();
+  const weekRecipeIdList = useMemo(
+    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))).sort(),
     [entries],
   );
+  const plannedRecipeIdsKey = weekRecipeIdList.join(",");
   useEffect(() => {
+    // Keep `cookable` running so the recipe picker can flag "Cookable now" by name.
     cookable.mutate({ data: {} });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStartStr, plannedRecipeIdsKey]);
+  useEffect(() => {
+    if (weekRecipeIdList.length === 0) return;
+    missingCounts.mutate({ data: { recipeIds: weekRecipeIdList } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weekStartStr, plannedRecipeIdsKey]);
+  function refreshMissingCounts() {
+    if (weekRecipeIdList.length === 0) return;
+    missingCounts.mutate({ data: { recipeIds: weekRecipeIdList } });
+  }
   const cookableNames = new Set<string>(
     (cookable.data?.cookableNow ?? []).map((r: { name: string }) => r.name),
   );
   const missingByRecipeId = useMemo(() => {
     const m = new Map<string, number>();
-    const buckets = [
-      cookable.data?.cookableNow ?? [],
-      cookable.data?.almostCookable ?? [],
-      cookable.data?.others ?? [],
-    ];
-    for (const bucket of buckets) {
-      for (const r of bucket) m.set(r.recipeId, r.missingCount);
-    }
+    for (const r of missingCounts.data?.counts ?? []) m.set(r.recipeId, r.missingCount);
     return m;
-  }, [cookable.data]);
+  }, [missingCounts.data]);
 
   const invalidatePlan = () => {
     void qc.invalidateQueries({ queryKey: getListMealPlansQueryKey() });
@@ -619,7 +625,7 @@ export default function MealsScreen() {
         });
         await qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
         await qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
-        cookable.mutate({ data: {} });
+        refreshMissingCounts();
         setPreview(null);
         if (res.status === "nothing_missing" || res.itemCount === 0) {
           Alert.alert("Nothing missing", "You can cook all of them now.");
@@ -686,7 +692,7 @@ export default function MealsScreen() {
     }
     qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
     qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
-    cookable.mutate({ data: {} });
+    refreshMissingCounts();
     setPreview(null);
     if (failed && added === 0 && alreadyCookable === 0) {
       Alert.alert("Error", "Could not send missing ingredients.");
@@ -898,7 +904,12 @@ export default function MealsScreen() {
                       const ready = known && slotMissing === 0;
                       return (
                         <>
-                          <View
+                          <TouchableOpacity
+                            onPress={() => {
+                              if (ready || !known || preview !== null) return;
+                              openSendPreview([entry.recipeId!], entryLabel(entry));
+                            }}
+                            disabled={ready || !known || preview !== null}
                             style={[
                               styles.missingBadge,
                               ready
@@ -920,9 +931,9 @@ export default function MealsScreen() {
                                 },
                               ]}
                             >
-                              {ready ? "Ready" : known ? `${slotMissing} missing` : "…"}
+                              {ready ? "Cookable now" : known ? `Missing ${slotMissing}` : "…"}
                             </Text>
-                          </View>
+                          </TouchableOpacity>
                           <View style={{ flexDirection: "row", gap: 4, marginTop: 4 }}>
                             <TouchableOpacity
                               onPress={() => openSendPreview([entry.recipeId!], entryLabel(entry))}

@@ -29,7 +29,7 @@ import {
   useDeleteMealPreference,
   usePushMissingToDoordashBulk,
   useListRecipes,
-  useFindCookableRecipes,
+  useGetMissingCountsForRecipes,
   useSuggestMeals,
   usePushMissingToGroceries,
   usePushMissingToGroceriesBulk,
@@ -597,28 +597,28 @@ export default function MealsPage() {
   const recipesQuery = useListRecipes();
   const recipes: Recipe[] = (recipesQuery.data?.recipes ?? []) as Recipe[];
 
-  const cookable = useFindCookableRecipes();
-  const plannedRecipeIdsKey = useMemo(
-    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))).sort().join(","),
+  const missingCounts = useGetMissingCountsForRecipes();
+  const weekRecipeIds = useMemo(
+    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))).sort(),
     [entries],
   );
+  const plannedRecipeIdsKey = weekRecipeIds.join(",");
   useEffect(() => {
-    cookable.mutate({ data: {} });
+    if (weekRecipeIds.length === 0) return;
+    missingCounts.mutate({ data: { recipeIds: weekRecipeIds } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPlanId, plannedRecipeIdsKey]);
 
+  function refreshMissingCounts() {
+    if (weekRecipeIds.length === 0) return;
+    missingCounts.mutate({ data: { recipeIds: weekRecipeIds } });
+  }
+
   const missingByRecipeId = useMemo(() => {
     const m = new Map<string, number>();
-    const buckets = [
-      cookable.data?.cookableNow ?? [],
-      cookable.data?.almostCookable ?? [],
-      cookable.data?.others ?? [],
-    ];
-    for (const bucket of buckets) {
-      for (const r of bucket) m.set(r.recipeId, r.missingCount);
-    }
+    for (const r of missingCounts.data?.counts ?? []) m.set(r.recipeId, r.missingCount);
     return m;
-  }, [cookable.data]);
+  }, [missingCounts.data]);
 
   const pushMissing = usePushMissingToGroceries();
 
@@ -755,7 +755,7 @@ export default function MealsPage() {
         const res = await bulkPushDoordash({ data: { recipeIds, onlyNames, recordSkippedAsStaples: true } });
         await qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
         await qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
-        cookable.mutate({ data: {} });
+        refreshMissingCounts();
         setPreview(null);
         if (res.status === "nothing_missing" || res.itemCount === 0) {
           toast({ title: "Nothing missing", description: "You can cook all of them now." });
@@ -823,7 +823,7 @@ export default function MealsPage() {
     }
     qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
     qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
-    cookable.mutate({ data: {} });
+    refreshMissingCounts();
     setPreview(null);
     if (failed && added === 0 && alreadyCookable === 0) {
       toast({ title: "Failed", description: "Could not send missing ingredients.", variant: "destructive" });
@@ -1115,22 +1115,35 @@ export default function MealsPage() {
                                   return (
                                     <>
                                       <div className="mt-1">
-                                        <span
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (ready || !known || preview !== null) return;
+                                            openSendPreview([entry.recipeId!], entry.recipeName ?? "this recipe");
+                                          }}
+                                          disabled={ready || !known || preview !== null}
                                           className={cn(
-                                            "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold",
+                                            "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors",
                                             ready
-                                              ? "bg-green-100 text-green-700"
+                                              ? "bg-green-100 text-green-700 cursor-default"
                                               : known
-                                                ? "bg-amber-100 text-amber-700"
-                                                : "bg-zinc-100 text-zinc-500",
+                                                ? "bg-amber-100 text-amber-700 hover:bg-amber-200 cursor-pointer"
+                                                : "bg-zinc-100 text-zinc-500 cursor-default",
                                           )}
+                                          title={
+                                            ready
+                                              ? "All ingredients on hand"
+                                              : known
+                                                ? "Preview missing ingredients before sending to groceries"
+                                                : undefined
+                                          }
                                         >
                                           {ready
-                                            ? "Ready to cook"
+                                            ? "Cookable now"
                                             : known
-                                              ? `${slotMissing} missing`
+                                              ? `Missing ${slotMissing}`
                                               : "Checking…"}
-                                        </span>
+                                        </button>
                                       </div>
                                       <div className="mt-1 flex flex-wrap gap-1">
                                         <button
