@@ -668,6 +668,8 @@ export interface DoorDashDraftDetail {
   storeId?: string | null;
   storeName?: string | null;
   createdAt: string;
+  /** Names of learned 'pantry staples' that were silently filtered out when this draft was built from a meal-plan recipe. Empty for non-meal-plan drafts. Surfaces in the draft detail UI as a 'you usually have this — skipped: …' hint that links to the Memory page. */
+  skippedStaples: string[];
   items: DoorDashDraftItemDetail[];
 }
 
@@ -1046,6 +1048,8 @@ export interface DoorDashDraftWithLink {
   storeName?: string | null;
   createdAt: string;
   deepLinkUrl: string;
+  /** Names of learned 'pantry staples' that were silently filtered out when this draft was built from a meal-plan recipe. Empty for non-meal-plan drafts. */
+  skippedStaples: string[];
   items: DoorDashDraftItemDetail[];
 }
 
@@ -1885,6 +1889,8 @@ export interface BulkPushMissingToDoordashResponse {
   totalAdded: number;
   /** Total ingredients silently dropped because the user has previously marked them as learned pantry staples. Only non-zero when no `onlyNames` allow-list was supplied (legacy / no-preview flow). Surfaces in the client toast as a 'you usually have this — skipped N' hint. */
   skippedStapleCount: number;
+  /** Distinct names of staples silently filtered (same gating as `skippedStapleCount`). Persisted on the draft and surfaced on the draft detail UI so users can see which 'you usually have this' items were removed. */
+  skippedStapleNames: string[];
   spokenReply: string;
   results: BulkPushMissingToDoordashRecipeResult[];
 }
@@ -1907,6 +1913,8 @@ export interface PushMissingToDoordashResponse {
   missing: MissingIngredient[];
   /** Number of missing ingredients silently dropped because they're learned pantry staples. Only non-zero when no `onlyNames` allow-list was supplied. */
   skippedStapleCount: number;
+  /** Distinct names of staples silently filtered (same gating as `skippedStapleCount`). Persisted on the draft and surfaced on the draft detail UI. */
+  skippedStapleNames: string[];
 }
 
 export interface MealCookSuggestion {

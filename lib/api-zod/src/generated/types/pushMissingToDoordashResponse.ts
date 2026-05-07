@@ -18,4 +18,6 @@ export interface PushMissingToDoordashResponse {
   missing: MissingIngredient[];
   /** Number of missing ingredients silently dropped because they're learned pantry staples. Only non-zero when no `onlyNames` allow-list was supplied. */
   skippedStapleCount: number;
+  /** Distinct names of staples silently filtered (same gating as `skippedStapleCount`). Persisted on the draft and surfaced on the draft detail UI. */
+  skippedStapleNames: string[];
 }

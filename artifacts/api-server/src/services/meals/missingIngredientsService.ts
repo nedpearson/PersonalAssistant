@@ -502,6 +502,13 @@ export interface BulkPushToDoordashResult {
    * have this — skipped N" hint so the learning is visible.
    */
   skippedStapleCount: number;
+  /**
+   * Distinct (case-insensitive de-duped) names of the staples that were
+   * silently filtered. Same gating as `skippedStapleCount` — only non-empty
+   * when no `onlyNames` allow-list was supplied. Surfaces on the draft detail
+   * UI so the learning stays discoverable after the toast disappears.
+   */
+  skippedStapleNames: string[];
   results: BulkPushToDoordashRecipeResult[];
   spokenReply: string;
 }
@@ -551,6 +558,7 @@ export async function pushMissingToDoordashBulk(
       deepLinkUrl: null,
       totalAdded: 0,
       skippedStapleCount: 0,
+      skippedStapleNames: [],
       results: [],
       spokenReply: "No recipes selected.",
     };
@@ -624,6 +632,7 @@ export async function pushMissingToDoordashBulk(
       deepLinkUrl: null,
       totalAdded: 0,
       skippedStapleCount: 0,
+      skippedStapleNames: [],
       results: [],
       spokenReply: "Nothing selected — no DoorDash draft created.",
     };
@@ -673,6 +682,7 @@ export async function pushMissingToDoordashBulk(
         allowedMissing: MissingIngredient[];
         toInsert: MissingIngredient[];
         skippedStaples: number;
+        skippedStapleNames: string[];
       }
     | { kind: "not_found"; recipeId: string };
 
@@ -718,16 +728,27 @@ export async function pushMissingToDoordashBulk(
       // When they don't have a preview (legacy / bulk), we filter staples to avoid
       // re-ordering the same staples every week.
       let skippedStaples = 0;
+      const skippedStapleNames: string[] = [];
       const toInsert = allowedMissing.filter((m) => {
         if (stagedNames.has(m.name.toLowerCase().trim())) return false;
         if (allow === null && stapleSet.has(normalizeStapleName(m.name))) {
           skippedStaples += 1;
+          skippedStapleNames.push(m.name);
           return false;
         }
         return true;
       });
 
-      return { kind: "ok", recipeId: id, recipeName: recipe.name, missing, allowedMissing, toInsert, skippedStaples };
+      return {
+        kind: "ok",
+        recipeId: id,
+        recipeName: recipe.name,
+        missing,
+        allowedMissing,
+        toInsert,
+        skippedStaples,
+        skippedStapleNames,
+      };
     });
 
     const inserts: (typeof groceryItemsTable.$inferInsert)[] = [];
@@ -771,6 +792,8 @@ export async function pushMissingToDoordashBulk(
   let totalAdded = 0;
   let totalNeeded = 0;
   let skippedStapleCount = 0;
+  const skippedStapleNamesSeen = new Set<string>();
+  const skippedStapleNames: string[] = [];
   const results: BulkPushToDoordashRecipeResult[] = plans.map((p, idx) => {
     if (p.kind === "not_found") {
       return {
@@ -790,6 +813,12 @@ export async function pushMissingToDoordashBulk(
     // toward "needs to be ordered".
     totalNeeded += p.toInsert.length;
     skippedStapleCount += p.skippedStaples;
+    for (const name of p.skippedStapleNames) {
+      const norm = name.toLowerCase().trim();
+      if (skippedStapleNamesSeen.has(norm)) continue;
+      skippedStapleNamesSeen.add(norm);
+      skippedStapleNames.push(name);
+    }
     const status: BulkPushToDoordashRecipeResult["status"] =
       p.toInsert.length === 0 ? "nothing_missing" : "added";
     return {
@@ -838,6 +867,7 @@ export async function pushMissingToDoordashBulk(
       deepLinkUrl: null,
       totalAdded: 0,
       skippedStapleCount,
+      skippedStapleNames,
       results,
       spokenReply: "You already have everything for this week — nothing to order.",
     };
@@ -850,6 +880,7 @@ export async function pushMissingToDoordashBulk(
     deliveryAddress: opts.deliveryAddress ?? null,
     storePreference: null,
     source,
+    skippedStaples: skippedStapleNames,
   });
 
   const recipeCount = results.filter((r) => r.status === "added").length;
@@ -863,6 +894,7 @@ export async function pushMissingToDoordashBulk(
     deepLinkUrl: draft.deepLinkUrl ?? null,
     totalAdded,
     skippedStapleCount,
+    skippedStapleNames,
     results,
     spokenReply:
       draft.itemCount > 0
@@ -885,6 +917,13 @@ export interface PushToDoordashResult {
    * usually have this — skipped N" hint.
    */
   skippedStapleCount: number;
+  /**
+   * Distinct names of the staples silently filtered out (same gating as
+   * `skippedStapleCount`). Persisted on the draft and surfaced on the draft
+   * detail UI so users can see exactly which "you usually have this" items
+   * were removed and jump to Memory to manage them.
+   */
+  skippedStapleNames: string[];
   spokenReply: string;
 }
 
@@ -922,6 +961,7 @@ export async function pushMissingToDoordash(
 
   let toStage: MissingIngredient[];
   let skippedStapleCount = 0;
+  let skippedStapleNames: string[] = [];
   if (allow !== null) {
     toStage = data.missing.filter((m) => allow.has(m.name.toLowerCase().trim()));
     if (opts.recordSkippedAsStaples) {
@@ -937,10 +977,23 @@ export async function pushMissingToDoordash(
     }
   } else {
     const stapleSet = await loadStapleNameSet(userId);
-    toStage =
-      stapleSet.size === 0
-        ? data.missing
-        : data.missing.filter((m) => !stapleSet.has(normalizeStapleName(m.name)));
+    if (stapleSet.size === 0) {
+      toStage = data.missing;
+    } else {
+      toStage = [];
+      const seen = new Set<string>();
+      for (const m of data.missing) {
+        if (stapleSet.has(normalizeStapleName(m.name))) {
+          const norm = m.name.toLowerCase().trim();
+          if (!seen.has(norm)) {
+            seen.add(norm);
+            skippedStapleNames.push(m.name);
+          }
+        } else {
+          toStage.push(m);
+        }
+      }
+    }
     skippedStapleCount = data.missing.length - toStage.length;
   }
 
@@ -953,6 +1006,7 @@ export async function pushMissingToDoordash(
       deepLinkUrl: null,
       missing: data.missing,
       skippedStapleCount,
+      skippedStapleNames,
       spokenReply:
         data.missing.length === 0
           ? `You already have everything for ${data.recipe.name}.`
@@ -986,6 +1040,7 @@ export async function pushMissingToDoordash(
     deliveryAddress: opts.deliveryAddress ?? null,
     storePreference: null,
     source,
+    skippedStaples: skippedStapleNames,
   });
 
   return {
@@ -996,6 +1051,7 @@ export async function pushMissingToDoordash(
     deepLinkUrl: draft.deepLinkUrl ?? null,
     missing: data.missing,
     skippedStapleCount,
+    skippedStapleNames,
     spokenReply:
       draft.itemCount > 0
         ? `Added ${toStage.length} missing ingredient${toStage.length === 1 ? "" : "s"} for ${data.recipe.name} to a DoorDash grocery draft.`

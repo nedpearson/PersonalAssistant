@@ -18,6 +18,8 @@ export interface BulkPushMissingToDoordashResponse {
   totalAdded: number;
   /** Total ingredients silently dropped because the user has previously marked them as learned pantry staples. Only non-zero when no `onlyNames` allow-list was supplied (legacy / no-preview flow). Surfaces in the client toast as a 'you usually have this — skipped N' hint. */
   skippedStapleCount: number;
+  /** Distinct names of staples silently filtered (same gating as `skippedStapleCount`). Persisted on the draft and surfaced on the draft detail UI so users can see which 'you usually have this' items were removed. */
+  skippedStapleNames: string[];
   spokenReply: string;
   results: BulkPushMissingToDoordashRecipeResult[];
 }

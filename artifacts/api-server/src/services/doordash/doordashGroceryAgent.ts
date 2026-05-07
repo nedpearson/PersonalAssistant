@@ -54,6 +54,13 @@ export interface BuildGroceryDraftInput {
   handoffMode?: HandoffMode;
   notes?: string | null;
   source?: "siri" | "web" | "mobile";
+  /**
+   * Names of learned pantry staples that were silently filtered out before
+   * this draft was built (only set by meal-plan flows). Persisted on the draft
+   * so the draft detail UI can show a "you usually have this — skipped: …"
+   * hint long after the original toast/Alert is gone.
+   */
+  skippedStaples?: string[];
 }
 
 export interface GroceryDraftResult {
@@ -190,6 +197,10 @@ export async function buildDoorDashGroceryDraft(
       substitutionPolicy,
       handoffMode,
       source: input.source ?? "siri",
+      skippedStaples:
+        input.skippedStaples && input.skippedStaples.length > 0
+          ? input.skippedStaples
+          : null,
     })
     .returning();
 

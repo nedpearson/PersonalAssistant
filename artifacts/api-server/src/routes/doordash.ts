@@ -270,6 +270,7 @@ router.get("/doordash/drafts", requireAuth, async (req, res) => {
     storeId: d.storeId,
     storeName: d.storeName,
     createdAt: d.createdAt,
+    skippedStaples: d.skippedStaples ?? [],
     items: (itemsByDraft[d.id] ?? []).map((i) => ({
       id: i.id,
       name: i.name,
@@ -330,6 +331,7 @@ router.get("/doordash/drafts/:draftId", requireAuth, async (req, res) => {
     storeName: found.draft.storeName,
     createdAt: found.draft.createdAt,
     deepLinkUrl: buildDeepLink(found.draft.storeId, found.draft.storeName),
+    skippedStaples: found.draft.skippedStaples ?? [],
     items: found.items.map((i) => ({
       id: i.id,
       name: i.name,

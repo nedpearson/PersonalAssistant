@@ -71,6 +71,20 @@ export default function DoorDashScreen() {
     }
   }, [selectedIds.size, items]);
 
+  function openMemoryPage() {
+    const apiBase =
+      process.env.EXPO_PUBLIC_API_URL ||
+      (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "");
+    const webBase = apiBase.replace(/\/api\/?$/, "").replace(/\/$/, "");
+    const url = webBase ? `${webBase}/settings/memory` : "https://lifeflow.ai/settings/memory";
+    Linking.openURL(url).catch(() => {
+      Alert.alert(
+        "Memory page",
+        "Open LifeFlow on the web and go to Settings → Memory to manage learned pantry staples.",
+      );
+    });
+  }
+
   async function saveStore() {
     const trimmed = storeInput.trim();
     if (!trimmed) return;
@@ -301,16 +315,32 @@ export default function DoorDashScreen() {
                 ]}
               >
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.draftStore, { color: colors.foreground }]}>
-                    {draft.storeName ?? "DoorDash"}
-                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                    <Text style={[styles.draftStore, { color: colors.foreground }]}>
+                      {draft.storeName ?? "DoorDash"}
+                    </Text>
+                    <Text style={[styles.draftTime, { color: colors.mutedForeground }]}>
+                      {timeAgo(draft.createdAt)}
+                    </Text>
+                  </View>
                   <Text style={[styles.draftItems, { color: colors.mutedForeground }]} numberOfLines={1}>
                     {draft.items.map((i) => i.name).join(", ")}
                   </Text>
+                  {draft.skippedStaples && draft.skippedStaples.length > 0 && (
+                    <View
+                      style={styles.skippedStaplesBox}
+                      testID={`draft-skipped-staples-${draft.id}`}
+                    >
+                      <Feather name="star" size={12} color="#b45309" />
+                      <Text style={styles.skippedStaplesLabel}>
+                        You usually have this — skipped: {draft.skippedStaples.join(", ")}
+                      </Text>
+                      <Pressable onPress={() => openMemoryPage()} hitSlop={8}>
+                        <Text style={styles.skippedStaplesLink}>Manage</Text>
+                      </Pressable>
+                    </View>
+                  )}
                 </View>
-                <Text style={[styles.draftTime, { color: colors.mutedForeground }]}>
-                  {timeAgo(draft.createdAt)}
-                </Text>
               </View>
             ))}
           </View>
@@ -412,4 +442,29 @@ const styles = StyleSheet.create({
   draftStore: { fontSize: 13, fontFamily: "Inter_500Medium", marginBottom: 2 },
   draftItems: { fontSize: 11, fontFamily: "Inter_400Regular" },
   draftTime: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  skippedStaplesBox: {
+    marginTop: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+    backgroundColor: "#fffbeb",
+    borderColor: "#fde68a",
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  skippedStaplesLabel: {
+    flex: 1,
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    color: "#92400e",
+  },
+  skippedStaplesLink: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    color: "#b45309",
+    textDecorationLine: "underline",
+  },
 });

@@ -12,5 +12,7 @@ export interface DoorDashDraftDetail {
   storeId?: string | null;
   storeName?: string | null;
   createdAt: Date;
+  /** Names of learned 'pantry staples' that were silently filtered out when this draft was built from a meal-plan recipe. Empty for non-meal-plan drafts. Surfaces in the draft detail UI as a 'you usually have this — skipped: …' hint that links to the Memory page. */
+  skippedStaples: string[];
   items: DoorDashDraftItemDetail[];
 }

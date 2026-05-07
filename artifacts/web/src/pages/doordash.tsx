@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { Truck, ExternalLink, ShoppingCart, Store, Clock, Check, Pencil } from "lucide-react";
+import { Truck, ExternalLink, ShoppingCart, Store, Clock, Check, Pencil, Sparkles } from "lucide-react";
+import { Link } from "wouter";
 import { useGetDoorDashGroceryItems, useGetDoorDashPreferredStore, useSetDoorDashPreferredStore, useCreateDoorDashHandoff, useListDoorDashDrafts } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
@@ -258,6 +259,31 @@ export default function DoorDashPage() {
                   <p className="mt-0.5 text-xs text-zinc-500">
                     {draft.items.map((i) => i.name).join(", ")}
                   </p>
+                  {draft.skippedStaples && draft.skippedStaples.length > 0 && (
+                    <div
+                      className="mt-2 flex flex-wrap items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5"
+                      data-testid={`draft-skipped-staples-${draft.id}`}
+                    >
+                      <Sparkles className="h-3 w-3 text-amber-600" />
+                      <span className="text-[11px] font-medium text-amber-800">
+                        You usually have this — skipped:
+                      </span>
+                      {draft.skippedStaples.map((name) => (
+                        <span
+                          key={name}
+                          className="rounded-full bg-white px-2 py-0.5 text-[11px] text-amber-800 ring-1 ring-amber-200"
+                        >
+                          {name}
+                        </span>
+                      ))}
+                      <Link
+                        href="/settings/memory"
+                        className="ml-auto text-[11px] font-medium text-amber-700 underline hover:text-amber-900"
+                      >
+                        Manage in Memory
+                      </Link>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

@@ -13,5 +13,7 @@ export interface DoorDashDraftWithLink {
   storeName?: string | null;
   createdAt: Date;
   deepLinkUrl: string;
+  /** Names of learned 'pantry staples' that were silently filtered out when this draft was built from a meal-plan recipe. Empty for non-meal-plan drafts. */
+  skippedStaples: string[];
   items: DoorDashDraftItemDetail[];
 }

@@ -5142,11 +5142,15 @@ components:
         createdAt:
           type: string
           format: date-time
+        skippedStaples:
+          type: array
+          description: "Names of learned 'pantry staples' that were silently filtered out when this draft was built from a meal-plan recipe. Empty for non-meal-plan drafts. Surfaces in the draft detail UI as a 'you usually have this — skipped: …' hint that links to the Memory page."
+          items: { type: string }
         items:
           type: array
           items:
             $ref: "#/components/schemas/DoorDashDraftItemDetail"
-      required: [id, createdAt, items]
+      required: [id, createdAt, items, skippedStaples]
 
     DoorDashDraftListResponse:
       type: object
@@ -5880,11 +5884,15 @@ components:
           format: date-time
         deepLinkUrl:
           type: string
+        skippedStaples:
+          type: array
+          description: "Names of learned 'pantry staples' that were silently filtered out when this draft was built from a meal-plan recipe. Empty for non-meal-plan drafts."
+          items: { type: string }
         items:
           type: array
           items:
             $ref: "#/components/schemas/DoorDashDraftItemDetail"
-      required: [id, createdAt, items, deepLinkUrl]
+      required: [id, createdAt, items, deepLinkUrl, skippedStaples]
 
     # ─── DoorDash Phase 11 schemas ─────────────────────────────────────────────
     DoorDashAddressInput:
@@ -6763,11 +6771,15 @@ components:
         skippedStapleCount:
           type: integer
           description: "Total ingredients silently dropped because the user has previously marked them as learned pantry staples. Only non-zero when no `onlyNames` allow-list was supplied (legacy / no-preview flow). Surfaces in the client toast as a 'you usually have this — skipped N' hint."
+        skippedStapleNames:
+          type: array
+          description: "Distinct names of staples silently filtered (same gating as `skippedStapleCount`). Persisted on the draft and surfaced on the draft detail UI so users can see which 'you usually have this' items were removed."
+          items: { type: string }
         spokenReply: { type: string }
         results:
           type: array
           items: { $ref: "#/components/schemas/BulkPushMissingToDoordashRecipeResult" }
-      required: [status, listId, itemCount, totalAdded, skippedStapleCount, spokenReply, results]
+      required: [status, listId, itemCount, totalAdded, skippedStapleCount, skippedStapleNames, spokenReply, results]
     PushMissingToDoordashResponse:
       type: object
       properties:
@@ -6783,7 +6795,11 @@ components:
         skippedStapleCount:
           type: integer
           description: "Number of missing ingredients silently dropped because they're learned pantry staples. Only non-zero when no `onlyNames` allow-list was supplied."
-      required: [status, itemCount, spokenReply, missing, skippedStapleCount]
+        skippedStapleNames:
+          type: array
+          description: "Distinct names of staples silently filtered (same gating as `skippedStapleCount`). Persisted on the draft and surfaced on the draft detail UI."
+          items: { type: string }
+      required: [status, itemCount, spokenReply, missing, skippedStapleCount, skippedStapleNames]
     MealCookSuggestion:
       type: object
       properties:

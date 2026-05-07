@@ -112,6 +112,14 @@ export const doordashOrderDraftsTable = pgTable(
       .default("deeplink"),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
     handoffAt: timestamp("handoff_at", { withTimezone: true }),
+    /**
+     * Names of learned "pantry staple" ingredients that were silently filtered
+     * out when this draft was built from a meal-plan recipe. Persisted so the
+     * draft detail UI can show a "you usually have this — skipped: …" hint long
+     * after the original toast/Alert is gone. Empty/null for non-meal-plan
+     * drafts.
+     */
+    skippedStaples: jsonb("skipped_staples").$type<string[]>(),
     ...syncCols,
     ...softDeleteCol,
   },

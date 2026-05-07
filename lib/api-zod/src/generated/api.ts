@@ -1173,6 +1173,11 @@ export const ListDoorDashDraftsResponse = zod.object({
       storeId: zod.string().nullish(),
       storeName: zod.string().nullish(),
       createdAt: zod.coerce.date(),
+      skippedStaples: zod
+        .array(zod.string())
+        .describe(
+          "Names of learned 'pantry staples' that were silently filtered out when this draft was built from a meal-plan recipe. Empty for non-meal-plan drafts. Surfaces in the draft detail UI as a 'you usually have this — skipped: …' hint that links to the Memory page.",
+        ),
       items: zod.array(
         zod.object({
           id: zod.string().uuid(),
@@ -2146,6 +2151,11 @@ export const GetDoorDashDraftResponse = zod.object({
   storeName: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   deepLinkUrl: zod.string(),
+  skippedStaples: zod
+    .array(zod.string())
+    .describe(
+      "Names of learned 'pantry staples' that were silently filtered out when this draft was built from a meal-plan recipe. Empty for non-meal-plan drafts.",
+    ),
   items: zod.array(
     zod.object({
       id: zod.string().uuid(),
