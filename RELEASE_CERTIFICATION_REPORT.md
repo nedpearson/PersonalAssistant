@@ -144,7 +144,7 @@ Drizzle schema validates and pushes cleanly (no migrations pending). Replit Publ
 | DoorDash `official_api` | ✅ Always returns `not_configured` (no payment/scraping path) |
 | Deep-link allowlist | ✅ Only `doordash.com`, `waze.com`, `google.com/maps`, `maps.apple.com`; `lifeflow://` for app deep links |
 | Token storage | Web: localStorage; Mobile: Expo SecureStore (per threat model) |
-| **Rate limiting on `/auth/*`** | ⚠️ **Not present** — see Recommendations §8 |
+| **Rate limiting on `/auth/*`** | ✅ `express-rate-limit` — 10 req/min/IP on `/auth/{login,register,refresh}`. Verified: burst of 15 → first 10 return 401, requests 11–15 return 429; other routes unaffected. `app.set("trust proxy", 1)` set so the limiter keys on the real client IP behind the Replit shared proxy. |
 
 ---
 
@@ -191,7 +191,7 @@ All 10 session-plan tasks completed in prior sessions; verified end-to-end this 
 
 These are **not** blockers for an initial production deploy, but they should be tracked:
 
-1. **No rate limiting on auth endpoints.** `/auth/login`, `/auth/register`, `/auth/refresh` are public and do bcrypt work. Recommend adding `express-rate-limit` (10 req/min per IP on `/auth/*`) before broader public exposure.
+1. ~~No rate limiting on auth endpoints~~ — **resolved this session**. `express-rate-limit` shipped at 10 req/min/IP on `/auth/{login,register,refresh}`; verified end-to-end (see §5).
 2. **`sync_events` PII**. Payloads can contain titles, transcripts, addresses. The table is server-side only and `recordSyncEventSilent` swallows errors by design — but long-term this needs a TTL/partitioning strategy and PII scrubbing if ever exposed to clients.
 3. **`leaveBy` is naive `startsAt - 20min`** — no real drive-time integration. Documented in replit.md gotchas.
 4. **Daily Briefing uses UTC day boundaries** — swap to per-user timezone once the timezone preference exists.
@@ -222,7 +222,6 @@ This repo deploys via **Replit Publish**. The platform handles:
 - [x] All public surfaces explicitly enumerated and reviewed
 - [ ] **Set production env vars** in the Publish dashboard: `DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_KEY`, `SESSION_SECRET`, Google OAuth credentials, AI keys, `APP_URL`, `API_URL`, `MOBILE_DEEP_LINK_SCHEME`, `EXPO_PUBLIC_API_URL`, `PUSH_NOTIFICATION_KEY`
 - [ ] **Connect Google Calendar** in Replit Connectors (post-deploy, in the live env)
-- [ ] **Optional**: add `express-rate-limit` to `/auth/*` (Recommendation §8.1)
 
 Then click **Publish** in the Replit workspace.
 
