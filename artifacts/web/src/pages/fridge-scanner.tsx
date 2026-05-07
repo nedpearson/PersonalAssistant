@@ -31,6 +31,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
 import { ErrorState } from "@/components/ErrorState";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { AuthImage } from "@/components/AuthImage";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
@@ -600,6 +601,22 @@ function ScanDetailDrawer({
           />
         ) : (
           <>
+            {data.scan.imageUrl ? (
+              <div className="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
+                <AuthImage
+                  src={data.scan.imageUrl}
+                  alt="Fridge scan photo"
+                  className="block w-full max-h-80 object-contain"
+                  fallback={
+                    <div className="flex aspect-[4/3] flex-col items-center justify-center text-zinc-400">
+                      <Camera className="h-8 w-8" />
+                      <p className="mt-2 text-xs">Photo unavailable</p>
+                    </div>
+                  }
+                />
+              </div>
+            ) : null}
+
             {data.scan.summary ? (
               <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
                 {data.scan.summary}
@@ -789,9 +806,22 @@ export default function FridgeScannerPage() {
                     onClick={() => setOpenScanId(scan.id)}
                     className="flex w-full items-center gap-3 px-5 py-3.5 border-b border-zinc-50 last:border-0 text-left hover:bg-zinc-50 transition-colors"
                   >
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50">
-                      <Camera className="h-4 w-4 text-teal-500" />
-                    </div>
+                    {scan.imageUrl ? (
+                      <AuthImage
+                        src={scan.imageUrl}
+                        alt="Fridge scan photo"
+                        className="h-12 w-12 shrink-0 rounded-lg object-cover border border-zinc-200 bg-zinc-50"
+                        fallback={
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-teal-50 border border-zinc-200">
+                            <Camera className="h-4 w-4 text-teal-500" />
+                          </div>
+                        }
+                      />
+                    ) : (
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-teal-50 border border-zinc-200">
+                        <Camera className="h-4 w-4 text-teal-500" />
+                      </div>
+                    )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-zinc-800">
                         {scan.summary || `Fridge scan · ${scan.detectedCount} item${scan.detectedCount === 1 ? "" : "s"}`}

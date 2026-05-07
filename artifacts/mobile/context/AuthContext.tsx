@@ -24,6 +24,10 @@ const ACCESS_KEY = "lf_access";
 const REFRESH_KEY = "lf_refresh";
 const DEVICE_ID_KEY = "lf_device_id";
 
+export async function getStoredAccessToken(): Promise<string | null> {
+  return SecureStore.getItemAsync(ACCESS_KEY);
+}
+
 async function getStoredTokens() {
   const [at, rt] = await Promise.all([
     SecureStore.getItemAsync(ACCESS_KEY),

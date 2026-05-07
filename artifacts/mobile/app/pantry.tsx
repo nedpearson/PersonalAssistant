@@ -45,6 +45,7 @@ import type {
 } from "@workspace/api-client-react";
 
 import { useColors } from "@/hooks/useColors";
+import { AuthImage } from "@/components/AuthImage";
 
 const LOCATIONS = ["pantry", "fridge", "freezer"] as const;
 type Location = (typeof LOCATIONS)[number];
@@ -943,6 +944,45 @@ function ScanDetailModal({
             </Text>
           ) : (
             <>
+              {data.scan.imageUrl ? (
+                <View
+                  style={{
+                    width: "100%",
+                    aspectRatio: 4 / 3,
+                    borderRadius: 12,
+                    overflow: "hidden",
+                    backgroundColor: colors.muted,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  }}
+                >
+                  <AuthImage
+                    src={data.scan.imageUrl}
+                    style={{ width: "100%", height: "100%" }}
+                    resizeMode="cover"
+                    fallback={
+                      <View
+                        style={{
+                          flex: 1,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Feather name="image" size={28} color={colors.mutedForeground} />
+                        <Text
+                          style={{
+                            color: colors.mutedForeground,
+                            fontSize: 11,
+                            marginTop: 6,
+                          }}
+                        >
+                          Photo unavailable
+                        </Text>
+                      </View>
+                    }
+                  />
+                </View>
+              ) : null}
               {data.scan.summary ? (
                 <View
                   style={[
