@@ -2406,3 +2406,240 @@ export const MatchDoorDashMenuItemResponse = zod.object({
   confidence: zod.number(),
   source: zod.enum(["menu_cache", "match_cache", "none"]),
 });
+
+/**
+ * @summary List the user's saved navigation locations
+ */
+export const ListSavedLocationsResponse = zod.object({
+  locations: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      label: zod.string(),
+      address: zod.string(),
+      latitude: zod.number().nullish(),
+      longitude: zod.number().nullish(),
+      category: zod.string().nullish(),
+      isFavorite: zod.number(),
+      notes: zod.string().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a saved navigation location
+ */
+export const CreateSavedLocationBody = zod.object({
+  label: zod.string(),
+  address: zod.string(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
+  category: zod.string().nullish(),
+  isFavorite: zod.boolean().optional(),
+  notes: zod.string().nullish(),
+});
+
+/**
+ * @summary Update a saved navigation location
+ */
+export const UpdateSavedLocationParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateSavedLocationBody = zod.object({
+  label: zod.string(),
+  address: zod.string(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
+  category: zod.string().nullish(),
+  isFavorite: zod.boolean().optional(),
+  notes: zod.string().nullish(),
+});
+
+export const UpdateSavedLocationResponse = zod.object({
+  location: zod.object({
+    id: zod.string().uuid(),
+    label: zod.string(),
+    address: zod.string(),
+    latitude: zod.number().nullish(),
+    longitude: zod.number().nullish(),
+    category: zod.string().nullish(),
+    isFavorite: zod.number(),
+    notes: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Delete a saved navigation location
+ */
+export const DeleteSavedLocationParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteSavedLocationResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary List the user's location aliases
+ */
+export const ListLocationAliasesResponse = zod.object({
+  aliases: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      alias: zod.string(),
+      aliasNormalized: zod.string(),
+      savedLocationId: zod.string().uuid().nullish(),
+      address: zod.string().nullish(),
+      latitude: zod.number().nullish(),
+      longitude: zod.number().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a location alias
+ */
+export const CreateLocationAliasBody = zod.object({
+  alias: zod.string(),
+  savedLocationId: zod.string().uuid().nullish(),
+  address: zod.string().nullish(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
+});
+
+/**
+ * @summary Update a location alias
+ */
+export const UpdateLocationAliasParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateLocationAliasBody = zod.object({
+  alias: zod.string(),
+  savedLocationId: zod.string().uuid().nullish(),
+  address: zod.string().nullish(),
+  latitude: zod.number().nullish(),
+  longitude: zod.number().nullish(),
+});
+
+export const UpdateLocationAliasResponse = zod.object({
+  alias: zod.object({
+    id: zod.string().uuid(),
+    alias: zod.string(),
+    aliasNormalized: zod.string(),
+    savedLocationId: zod.string().uuid().nullish(),
+    address: zod.string().nullish(),
+    latitude: zod.number().nullish(),
+    longitude: zod.number().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+/**
+ * @summary Delete a location alias
+ */
+export const DeleteLocationAliasParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteLocationAliasResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Get the current user's navigation preferences
+ */
+export const GetNavigationPreferenceResponse = zod.object({
+  preference: zod.object({
+    preferredProvider: zod.enum(["waze", "google_maps", "apple_maps"]),
+    fallbackProvider: zod.enum(["waze", "google_maps", "apple_maps"]),
+    travelMode: zod.enum(["driving", "walking", "bicycling", "transit"]),
+  }),
+});
+
+/**
+ * @summary Update the current user's navigation preferences
+ */
+export const UpdateNavigationPreferenceBody = zod.object({
+  preferredProvider: zod.enum(["waze", "google_maps", "apple_maps"]).optional(),
+  fallbackProvider: zod.enum(["waze", "google_maps", "apple_maps"]).optional(),
+  travelMode: zod
+    .enum(["driving", "walking", "bicycling", "transit"])
+    .optional(),
+});
+
+export const UpdateNavigationPreferenceResponse = zod.object({
+  preference: zod.object({
+    preferredProvider: zod.enum(["waze", "google_maps", "apple_maps"]),
+    fallbackProvider: zod.enum(["waze", "google_maps", "apple_maps"]),
+    travelMode: zod.enum(["driving", "walking", "bicycling", "transit"]),
+  }),
+});
+
+/**
+ * @summary List recent navigation hand-offs
+ */
+export const listNavigationHistoryQueryLimitMax = 200;
+
+export const ListNavigationHistoryQueryParams = zod.object({
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listNavigationHistoryQueryLimitMax)
+    .optional(),
+});
+
+export const ListNavigationHistoryResponse = zod.object({
+  history: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      destinationLabel: zod.string().nullish(),
+      address: zod.string(),
+      provider: zod.enum(["waze", "google_maps", "apple_maps"]),
+      deepLinkUrl: zod.string(),
+      resolvedFrom: zod.string(),
+      sourceObjectType: zod.string().nullish(),
+      sourceObjectId: zod.string().nullish(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Resolve a destination and return a deep link to the user's preferred map app
+ */
+export const NavigateToDestinationBody = zod.object({
+  address: zod.string().nullish(),
+  savedLocationId: zod.string().uuid().nullish(),
+  alias: zod.string().nullish(),
+  useNextEvent: zod.boolean().optional(),
+  useFamilyPickup: zod.boolean().optional(),
+  useDoordashPickup: zod.boolean().optional(),
+  filterTitle: zod.string().nullish(),
+  providerOverride: zod.enum(["waze", "google_maps", "apple_maps"]).nullish(),
+});
+
+export const NavigateToDestinationResponse = zod.object({
+  status: zod.enum(["ok", "no_destination", "no_link"]),
+  provider: zod.enum(["waze", "google_maps", "apple_maps"]).nullish(),
+  deepLinkUrl: zod.string().nullish(),
+  destination: zod
+    .object({
+      address: zod.string(),
+      latitude: zod.number().nullish(),
+      longitude: zod.number().nullish(),
+      label: zod.string().nullish(),
+      resolvedFrom: zod.string(),
+      sourceObjectType: zod.string().nullish(),
+      sourceObjectId: zod.string().nullish(),
+    })
+    .nullish(),
+  spokenReply: zod.string(),
+});

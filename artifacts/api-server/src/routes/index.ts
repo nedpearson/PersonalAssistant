@@ -15,6 +15,7 @@ import doordashRouter from "./doordash";
 import voiceRouter from "./voice";
 import commandsRouter from "./commands";
 import alarmsRouter from "./alarms";
+import navigationRouter from "./navigation";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(doordashRouter);
 router.use(voiceRouter);
 router.use(commandsRouter);
 router.use(alarmsRouter);
+router.use(navigationRouter);
 
 export default router;

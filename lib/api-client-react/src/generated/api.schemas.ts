@@ -1343,6 +1343,152 @@ export interface GroceryDraftResult {
   spokenReply: string;
 }
 
+export type NavProvider = (typeof NavProvider)[keyof typeof NavProvider];
+
+export const NavProvider = {
+  waze: "waze",
+  google_maps: "google_maps",
+  apple_maps: "apple_maps",
+} as const;
+
+export type NavTravelMode = (typeof NavTravelMode)[keyof typeof NavTravelMode];
+
+export const NavTravelMode = {
+  driving: "driving",
+  walking: "walking",
+  bicycling: "bicycling",
+  transit: "transit",
+} as const;
+
+export interface SavedLocationInput {
+  label: string;
+  address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  category?: string | null;
+  isFavorite?: boolean;
+  notes?: string | null;
+}
+
+export interface SavedLocation {
+  id: string;
+  label: string;
+  address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  category?: string | null;
+  isFavorite: number;
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SavedLocationResponse {
+  location: SavedLocation;
+}
+
+export interface SavedLocationListResponse {
+  locations: SavedLocation[];
+}
+
+export interface LocationAliasInput {
+  alias: string;
+  savedLocationId?: string | null;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface LocationAlias {
+  id: string;
+  alias: string;
+  aliasNormalized: string;
+  savedLocationId?: string | null;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LocationAliasResponse {
+  alias: LocationAlias;
+}
+
+export interface LocationAliasListResponse {
+  aliases: LocationAlias[];
+}
+
+export interface NavigationPreferenceInput {
+  preferredProvider?: NavProvider;
+  fallbackProvider?: NavProvider;
+  travelMode?: NavTravelMode;
+}
+
+export interface NavigationPreference {
+  preferredProvider: NavProvider;
+  fallbackProvider: NavProvider;
+  travelMode: NavTravelMode;
+}
+
+export interface NavigationPreferenceResponse {
+  preference: NavigationPreference;
+}
+
+export interface NavigationHistoryItem {
+  id: string;
+  destinationLabel?: string | null;
+  address: string;
+  provider: NavProvider;
+  deepLinkUrl: string;
+  resolvedFrom: string;
+  sourceObjectType?: string | null;
+  sourceObjectId?: string | null;
+  createdAt: string;
+}
+
+export interface NavigationHistoryResponse {
+  history: NavigationHistoryItem[];
+}
+
+export interface NavigateInput {
+  address?: string | null;
+  savedLocationId?: string | null;
+  alias?: string | null;
+  useNextEvent?: boolean;
+  useFamilyPickup?: boolean;
+  useDoordashPickup?: boolean;
+  filterTitle?: string | null;
+  providerOverride?: NavProvider | null;
+}
+
+export interface ResolvedDestination {
+  address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  label?: string | null;
+  resolvedFrom: string;
+  sourceObjectType?: string | null;
+  sourceObjectId?: string | null;
+}
+
+export type NavigateResponseStatus =
+  (typeof NavigateResponseStatus)[keyof typeof NavigateResponseStatus];
+
+export const NavigateResponseStatus = {
+  ok: "ok",
+  no_destination: "no_destination",
+  no_link: "no_link",
+} as const;
+
+export interface NavigateResponse {
+  status: NavigateResponseStatus;
+  provider?: NavProvider | null;
+  deepLinkUrl?: string | null;
+  destination?: ResolvedDestination | null;
+  spokenReply: string;
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;
@@ -1417,6 +1563,14 @@ export type ListVoiceCapturesParams = {
 };
 
 export type ListDoorDashOrderHistoryParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: number;
+};
+
+export type ListNavigationHistoryParams = {
   /**
    * @minimum 1
    * @maximum 200

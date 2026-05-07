@@ -29,6 +29,14 @@ export const SUPPORTED_INTENTS = [
   "waze_navigate",
   "waze_next_event",
   "waze_family_pickup",
+  "navigate_to",
+  "navigate_to_alias",
+  "navigate_next_event",
+  "navigate_family_pickup",
+  "navigate_doordash_pickup",
+  "save_location",
+  "save_location_alias",
+  "set_navigation_preference",
   "ask_today",
   "set_alarm",
   "set_timer",
@@ -90,9 +98,26 @@ Slot guidance:
     ("favorite Canes", "save Chick-fil-A to my favorites")
 - save_doordash_template: { "name"?: string }
     ("save this as my usual Canes order", "remember this DoorDash order as 'Friday pizza'")
-- waze_navigate: { "destination": string (address or place name) }
-- waze_next_event: { "filterTitle"?: string (e.g. a person's name to disambiguate) }
-- waze_family_pickup: { "filterTitle"?: string }
+- waze_navigate: { "destination": string (address or place name) } [legacy — prefer navigate_to with provider:"waze"]
+- waze_next_event: { "filterTitle"?: string (e.g. a person's name to disambiguate) } [legacy]
+- waze_family_pickup: { "filterTitle"?: string } [legacy]
+- navigate_to: { "destination": string (address or place name), "provider"?: "waze"|"google_maps"|"apple_maps" }
+    ("navigate to 8792 West Fairway Dr", "open Google Maps to 100 Main St")
+- navigate_to_alias: { "alias": string, "provider"?: "waze"|"google_maps"|"apple_maps" }
+    ("navigate to Jack's practice", "directions home", "go to school", "open Waze to the doctor")
+- navigate_next_event: { "filterTitle"?: string, "provider"?: "waze"|"google_maps"|"apple_maps" }
+    ("open Waze to my next event", "directions to my next meeting", "open Google Maps to my next event")
+- navigate_family_pickup: { "filterTitle"?: string, "provider"?: "waze"|"google_maps"|"apple_maps" }
+    ("navigate to pickup", "open Waze to the kids' pickup")
+- navigate_doordash_pickup: { "provider"?: "waze"|"google_maps"|"apple_maps" }
+    ("show directions to my DoorDash pickup", "navigate to the DoorDash store")
+- save_location: { "label": string, "address": string, "category"?: string, "isFavorite"?: boolean }
+    ("save 8792 West Fairway Dr as Home", "remember 100 Main St as Office")
+- save_location_alias: { "alias": string, "address"?: string, "savedLocationId"?: uuid }
+    ("alias school as Magnet Academy", "call this place 'Jack's practice'")
+- set_navigation_preference: { "preferredProvider"?: "waze"|"google_maps"|"apple_maps",
+    "fallbackProvider"?: "waze"|"google_maps"|"apple_maps", "travelMode"?: "driving"|"walking"|"bicycling"|"transit" }
+    ("always use Google Maps", "set Waze as my default navigation")
 - ask_today: {} (returns daily briefing)
 - set_alarm: { "label"?: string, "at": ISO8601 } (e.g. "wake me up at 6:30 am" → at: tomorrow 06:30)
 - set_timer: { "label"?: string, "durationSeconds": integer } (e.g. "set timer for 20 minutes" → 1200)

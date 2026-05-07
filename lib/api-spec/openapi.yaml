@@ -32,6 +32,8 @@ tags:
     description: DoorDash grocery cart handoff and order management
   - name: voice
     description: Global voice master — Siri intent classification and command routing
+  - name: navigation
+    description: Saved locations, aliases, preferences, and Waze/Google Maps/Apple Maps deep links
 paths:
   /healthz:
     get:
@@ -2550,6 +2552,157 @@ paths:
                 $ref: "#/components/schemas/MenuMatchResponse"
 
 
+  # ─── Navigation Phase 12 ────────────────────────────────────────────────────
+  /navigation/saved-locations:
+    get:
+      operationId: listSavedLocations
+      tags: [navigation]
+      summary: List the user's saved navigation locations
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: List
+          content: { application/json: { schema: { $ref: "#/components/schemas/SavedLocationListResponse" } } }
+    post:
+      operationId: createSavedLocation
+      tags: [navigation]
+      summary: Create a saved navigation location
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SavedLocationInput" } } }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/SavedLocationResponse" } } }
+
+  /navigation/saved-locations/{id}:
+    put:
+      operationId: updateSavedLocation
+      tags: [navigation]
+      summary: Update a saved navigation location
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SavedLocationInput" } } }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/SavedLocationResponse" } } }
+    delete:
+      operationId: deleteSavedLocation
+      tags: [navigation]
+      summary: Delete a saved navigation location
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Deleted
+          content: { application/json: { schema: { $ref: "#/components/schemas/OkResponse" } } }
+
+  /navigation/aliases:
+    get:
+      operationId: listLocationAliases
+      tags: [navigation]
+      summary: List the user's location aliases
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: List
+          content: { application/json: { schema: { $ref: "#/components/schemas/LocationAliasListResponse" } } }
+    post:
+      operationId: createLocationAlias
+      tags: [navigation]
+      summary: Create a location alias
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/LocationAliasInput" } } }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/LocationAliasResponse" } } }
+
+  /navigation/aliases/{id}:
+    put:
+      operationId: updateLocationAlias
+      tags: [navigation]
+      summary: Update a location alias
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/LocationAliasInput" } } }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/LocationAliasResponse" } } }
+    delete:
+      operationId: deleteLocationAlias
+      tags: [navigation]
+      summary: Delete a location alias
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Deleted
+          content: { application/json: { schema: { $ref: "#/components/schemas/OkResponse" } } }
+
+  /navigation/preference:
+    get:
+      operationId: getNavigationPreference
+      tags: [navigation]
+      summary: Get the current user's navigation preferences
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/NavigationPreferenceResponse" } } }
+    put:
+      operationId: updateNavigationPreference
+      tags: [navigation]
+      summary: Update the current user's navigation preferences
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NavigationPreferenceInput" } } }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/NavigationPreferenceResponse" } } }
+
+  /navigation/history:
+    get:
+      operationId: listNavigationHistory
+      tags: [navigation]
+      summary: List recent navigation hand-offs
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        "200":
+          description: History
+          content: { application/json: { schema: { $ref: "#/components/schemas/NavigationHistoryResponse" } } }
+
+  /navigation/navigate:
+    post:
+      operationId: navigateToDestination
+      tags: [navigation]
+      summary: Resolve a destination and return a deep link to the user's preferred map app
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NavigateInput" } } }
+      responses:
+        "200":
+          description: Result (status may be ok | no_destination | no_link)
+          content: { application/json: { schema: { $ref: "#/components/schemas/NavigateResponse" } } }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -4919,3 +5072,150 @@ components:
         spokenReply:
           type: string
       required: [status, storeName, storeId, itemCount, handoffMode, spokenReply]
+
+    # ─── Navigation Phase 12 schemas ───────────────────────────────────────────
+    NavProvider:
+      type: string
+      enum: [waze, google_maps, apple_maps]
+    NavTravelMode:
+      type: string
+      enum: [driving, walking, bicycling, transit]
+    SavedLocationInput:
+      type: object
+      properties:
+        label: { type: string }
+        address: { type: string }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+        category: { type: string, nullable: true }
+        isFavorite: { type: boolean }
+        notes: { type: string, nullable: true }
+      required: [label, address]
+    SavedLocation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        address: { type: string }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+        category: { type: string, nullable: true }
+        isFavorite: { type: integer }
+        notes: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, label, address, isFavorite, createdAt, updatedAt]
+    SavedLocationResponse:
+      type: object
+      properties: { location: { $ref: "#/components/schemas/SavedLocation" } }
+      required: [location]
+    SavedLocationListResponse:
+      type: object
+      properties:
+        locations:
+          type: array
+          items: { $ref: "#/components/schemas/SavedLocation" }
+      required: [locations]
+    LocationAliasInput:
+      type: object
+      properties:
+        alias: { type: string }
+        savedLocationId: { type: string, format: uuid, nullable: true }
+        address: { type: string, nullable: true }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+      required: [alias]
+    LocationAlias:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        alias: { type: string }
+        aliasNormalized: { type: string }
+        savedLocationId: { type: string, format: uuid, nullable: true }
+        address: { type: string, nullable: true }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, alias, aliasNormalized, createdAt, updatedAt]
+    LocationAliasResponse:
+      type: object
+      properties: { alias: { $ref: "#/components/schemas/LocationAlias" } }
+      required: [alias]
+    LocationAliasListResponse:
+      type: object
+      properties:
+        aliases:
+          type: array
+          items: { $ref: "#/components/schemas/LocationAlias" }
+      required: [aliases]
+    NavigationPreferenceInput:
+      type: object
+      properties:
+        preferredProvider: { $ref: "#/components/schemas/NavProvider" }
+        fallbackProvider: { $ref: "#/components/schemas/NavProvider" }
+        travelMode: { $ref: "#/components/schemas/NavTravelMode" }
+    NavigationPreference:
+      type: object
+      properties:
+        preferredProvider: { $ref: "#/components/schemas/NavProvider" }
+        fallbackProvider: { $ref: "#/components/schemas/NavProvider" }
+        travelMode: { $ref: "#/components/schemas/NavTravelMode" }
+      required: [preferredProvider, fallbackProvider, travelMode]
+    NavigationPreferenceResponse:
+      type: object
+      properties: { preference: { $ref: "#/components/schemas/NavigationPreference" } }
+      required: [preference]
+    NavigationHistoryItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        destinationLabel: { type: string, nullable: true }
+        address: { type: string }
+        provider: { $ref: "#/components/schemas/NavProvider" }
+        deepLinkUrl: { type: string }
+        resolvedFrom: { type: string }
+        sourceObjectType: { type: string, nullable: true }
+        sourceObjectId: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+      required: [id, address, provider, deepLinkUrl, resolvedFrom, createdAt]
+    NavigationHistoryResponse:
+      type: object
+      properties:
+        history:
+          type: array
+          items: { $ref: "#/components/schemas/NavigationHistoryItem" }
+      required: [history]
+    NavigateInput:
+      type: object
+      properties:
+        address: { type: string, nullable: true }
+        savedLocationId: { type: string, format: uuid, nullable: true }
+        alias: { type: string, nullable: true }
+        useNextEvent: { type: boolean }
+        useFamilyPickup: { type: boolean }
+        useDoordashPickup: { type: boolean }
+        filterTitle: { type: string, nullable: true }
+        providerOverride: { $ref: "#/components/schemas/NavProvider", nullable: true }
+    ResolvedDestination:
+      type: object
+      properties:
+        address: { type: string }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+        label: { type: string, nullable: true }
+        resolvedFrom: { type: string }
+        sourceObjectType: { type: string, nullable: true }
+        sourceObjectId: { type: string, nullable: true }
+      required: [address, resolvedFrom]
+    NavigateResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, no_destination, no_link]
+        provider: { $ref: "#/components/schemas/NavProvider", nullable: true }
+        deepLinkUrl: { type: string, nullable: true }
+        destination: { $ref: "#/components/schemas/ResolvedDestination", nullable: true }
+        spokenReply: { type: string }
+      required: [status, spokenReply]

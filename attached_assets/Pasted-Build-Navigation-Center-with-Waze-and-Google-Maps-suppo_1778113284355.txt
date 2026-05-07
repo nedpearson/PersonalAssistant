@@ -1,0 +1,96 @@
+Build Navigation Center with Waze and Google Maps support.
+
+Use official Waze Deep Links:
+Base URL:
+https://waze.com/ul
+
+Use Google Maps URLs:
+Base URL:
+https://www.google.com/maps/dir/?api=1
+
+Navigation sources:
+- calendar event locations
+- family pickup/dropoff locations
+- school locations
+- sports locations
+- medical appointments
+- errands
+- DoorDash pickup locations if pickup is selected
+- saved addresses
+- recent destinations
+
+Commands:
+“Siri, open Waze to my next event”
+“Siri, navigate to Jack’s practice”
+“Siri, get directions to school”
+“Siri, open Google Maps to my next event”
+“Siri, navigate to 8792 West Fairway Dr Baton Rouge LA 70809”
+“Siri, open Waze to pickup location”
+“Siri, show directions to my DoorDash pickup”
+
+Create models:
+- SavedLocation
+- NavigationPreference
+- NavigationRequest
+- NavigationHistory
+- LocationAlias
+- RouteHandoffLog
+
+Services:
+- navigationService
+- wazeDeepLinkService
+- googleMapsLinkService
+- locationResolverService
+- geocodingService
+- savedLocationService
+
+Features:
+- choose preferred navigation provider: Waze, Google Maps, Apple Maps fallback
+- generate Waze deep link
+- generate Google Maps URL
+- resolve address from calendar/family/merchant/event
+- save common locations
+- alias locations:
+  school
+  Jack’s practice
+  home
+  work
+  doctor
+  grocery store
+- navigate from event detail
+- navigate from family profile
+- navigate from daily briefing
+- navigate from DoorDash pickup draft
+- show navigation history
+
+Mobile:
+- Navigation screen
+- preferred app setting
+- one-tap “Navigate”
+- event location navigate buttons
+- family pickup navigate buttons
+- DoorDash pickup navigate buttons
+
+Desktop:
+- navigation history
+- saved locations
+- link generator
+- map provider settings
+
+Waze link behavior:
+- if lat/lng available, use coordinates
+- if only address available, use query
+- include navigate=yes
+- include utm_source=lifeflow_ai
+
+Google Maps link behavior:
+- use directions URL
+- travelmode=driving
+- destination encoded address or coordinates
+
+Test:
+“Siri, open Waze to my next event”
+“Siri, open Google Maps to my next event”
+“Siri, navigate to Jack’s practice”
+“Siri, navigate home”
+“Siri, directions to 8792 West Fairway Dr Baton Rouge LA 70809”

@@ -38,6 +38,13 @@ import {
 import type { DoorDashVertical } from "../doordash/doordashOrderParserService";
 import { buildWazeLink, findNextEventWithLocation } from "./wazeService";
 import {
+  navigate as runNavigation,
+  upsertPreference as upsertNavPreference,
+  type NavProvider,
+} from "../navigation/navigationService";
+import { createSavedLocation } from "../navigation/savedLocationService";
+import { createAlias } from "../navigation/locationAliasService";
+import {
   createEventFromSlots,
   createFamilyCalendar,
   type CreateEventSlots,
@@ -338,6 +345,181 @@ export async function executeIntent(
           objectId: next.eventId,
           deepLink: next.wazeUrl,
           data: { eventTitle: next.title, location: next.location, lifeflowLink: lifeflowLink(`family/${next.eventId}`) },
+        };
+      }
+
+      case "navigate_to": {
+        const destination = asString(slots.destination) ?? asString(slots.address);
+        const provider = asString(slots.provider) as NavProvider | undefined;
+        if (!destination) {
+          return { status: "needs_confirmation", spokenReply: "Where would you like to navigate?" };
+        }
+        const r = await runNavigation(userId, { address: destination, providerOverride: provider ?? null }, "siri");
+        return r.status === "ok"
+          ? { status: "executed", spokenReply: classified.reply ?? r.spokenReply, deepLink: r.deepLinkUrl ?? undefined, data: { provider: r.provider, resolvedFrom: r.destination?.resolvedFrom } }
+          : { status: "needs_confirmation", spokenReply: r.spokenReply };
+      }
+
+      case "navigate_to_alias": {
+        const alias = asString(slots.alias);
+        const provider = asString(slots.provider) as NavProvider | undefined;
+        if (!alias) {
+          return { status: "needs_confirmation", spokenReply: "Which place do you want to navigate to?" };
+        }
+        const r = await runNavigation(userId, { alias, providerOverride: provider ?? null }, "siri");
+        if (r.status !== "ok") {
+          return { status: "needs_confirmation", spokenReply: `I don't have a place saved as "${alias}" yet. Want to save one?` };
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? r.spokenReply,
+          deepLink: r.deepLinkUrl ?? undefined,
+          data: { provider: r.provider, resolvedFrom: r.destination?.resolvedFrom },
+        };
+      }
+
+      case "navigate_next_event": {
+        const filter = asString(slots.filterTitle);
+        const provider = asString(slots.provider) as NavProvider | undefined;
+        const r = await runNavigation(
+          userId,
+          { useNextEvent: true, filterTitle: filter ?? null, providerOverride: provider ?? null },
+          "siri",
+        );
+        if (r.status !== "ok") {
+          return {
+            status: "executed",
+            spokenReply: filter
+              ? `I couldn't find an upcoming event matching ${filter}.`
+              : "I couldn't find an upcoming event with a location.",
+          };
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? r.spokenReply,
+          objectType: r.destination?.sourceObjectType ?? undefined,
+          objectId: r.destination?.sourceObjectId ?? undefined,
+          deepLink: r.deepLinkUrl ?? undefined,
+          data: { provider: r.provider, eventTitle: r.destination?.label, location: r.destination?.address },
+        };
+      }
+
+      case "navigate_family_pickup": {
+        const filter = asString(slots.filterTitle);
+        const provider = asString(slots.provider) as NavProvider | undefined;
+        const r = await runNavigation(
+          userId,
+          { useFamilyPickup: true, filterTitle: filter ?? null, providerOverride: provider ?? null },
+          "siri",
+        );
+        if (r.status !== "ok") {
+          return { status: "executed", spokenReply: "I couldn't find a pickup location on your calendar." };
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? r.spokenReply,
+          objectType: r.destination?.sourceObjectType ?? undefined,
+          objectId: r.destination?.sourceObjectId ?? undefined,
+          deepLink: r.deepLinkUrl ?? undefined,
+          data: { provider: r.provider, eventTitle: r.destination?.label, location: r.destination?.address },
+        };
+      }
+
+      case "navigate_doordash_pickup": {
+        const provider = asString(slots.provider) as NavProvider | undefined;
+        const r = await runNavigation(userId, { useDoordashPickup: true, providerOverride: provider ?? null }, "siri");
+        if (r.status !== "ok") {
+          return { status: "executed", spokenReply: "I couldn't find a recent DoorDash pickup address." };
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? r.spokenReply,
+          objectType: r.destination?.sourceObjectType ?? undefined,
+          objectId: r.destination?.sourceObjectId ?? undefined,
+          deepLink: r.deepLinkUrl ?? undefined,
+          data: { provider: r.provider, location: r.destination?.address },
+        };
+      }
+
+      case "save_location": {
+        const label = asString(slots.label);
+        const address = asString(slots.address);
+        if (!label || !address) {
+          return { status: "needs_confirmation", spokenReply: "I need a label and an address to save." };
+        }
+        const row = await createSavedLocation(
+          userId,
+          {
+            label,
+            address,
+            category: asString(slots.category) ?? null,
+            isFavorite: slots.isFavorite === true,
+          },
+          "siri",
+        );
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Saved ${label}.`,
+          objectType: "saved_location",
+          objectId: row.id,
+          deepLink: lifeflowLink("settings/locations"),
+        };
+      }
+
+      case "save_location_alias": {
+        const alias = asString(slots.alias);
+        if (!alias) {
+          return { status: "needs_confirmation", spokenReply: "What should I call this place?" };
+        }
+        const savedLocationId = asString(slots.savedLocationId);
+        const address = asString(slots.address);
+        if (!savedLocationId && !address) {
+          return { status: "needs_confirmation", spokenReply: "Which place should this alias point to?" };
+        }
+        try {
+          const row = await createAlias(
+            userId,
+            { alias, savedLocationId: savedLocationId ?? null, address: address ?? null },
+            "siri",
+          );
+          return {
+            status: "executed",
+            spokenReply: classified.reply ?? `Got it — "${alias}" is saved.`,
+            objectType: "location_alias",
+            objectId: row.id,
+            deepLink: lifeflowLink("settings/locations"),
+          };
+        } catch (err) {
+          const direct = typeof err === "object" && err !== null ? (err as { code?: unknown }).code : undefined;
+          const cause = typeof err === "object" && err !== null ? (err as { cause?: unknown }).cause : undefined;
+          const causeCode =
+            cause && typeof cause === "object" ? (cause as { code?: unknown }).code : undefined;
+          if (direct === "23505" || causeCode === "23505") {
+            return { status: "needs_confirmation", spokenReply: `You already have an alias called "${alias}".` };
+          }
+          return { status: "error", spokenReply: "I couldn't save that alias. Please try again." };
+        }
+      }
+
+      case "set_navigation_preference": {
+        const allowed = ["waze", "google_maps", "apple_maps"] as const;
+        const travel = ["driving", "walking", "bicycling", "transit"] as const;
+        const preferred = asString(slots.preferredProvider);
+        const fallback = asString(slots.fallbackProvider);
+        const travelMode = asString(slots.travelMode);
+        const patch: Record<string, string> = {};
+        if (preferred && (allowed as readonly string[]).includes(preferred)) patch.preferredProvider = preferred;
+        if (fallback && (allowed as readonly string[]).includes(fallback)) patch.fallbackProvider = fallback;
+        if (travelMode && (travel as readonly string[]).includes(travelMode)) patch.travelMode = travelMode;
+        if (Object.keys(patch).length === 0) {
+          return { status: "needs_confirmation", spokenReply: "What navigation preference should I update?" };
+        }
+        const pref = await upsertNavPreference(userId, patch as Partial<{ preferredProvider: NavProvider; fallbackProvider: NavProvider; travelMode: "driving" | "walking" | "bicycling" | "transit" }>, "siri");
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Navigation preference updated.`,
+          deepLink: lifeflowLink("settings/navigation"),
+          data: { preference: pref },
         };
       }
 

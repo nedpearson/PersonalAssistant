@@ -87,15 +87,24 @@ import type {
   ListEmailThreadsParams,
   ListFrequentGroceryItemsParams,
   ListGroceryItemsParams,
+  ListNavigationHistoryParams,
   ListNotesParams,
   ListRemindersParams,
   ListTasksParams,
   ListVoiceCapturesParams,
+  LocationAliasInput,
+  LocationAliasListResponse,
+  LocationAliasResponse,
   LoginRequest,
   LogoutRequest,
   MarkEmailThreadRead200,
   MenuMatchRequest,
   MenuMatchResponse,
+  NavigateInput,
+  NavigateResponse,
+  NavigationHistoryResponse,
+  NavigationPreferenceInput,
+  NavigationPreferenceResponse,
   NoteListResponse,
   NoteResponse,
   OkResponse,
@@ -118,6 +127,9 @@ import type {
   RepeatLastWeekResponse,
   RestaurantDraftRequest,
   RestaurantDraftResponse,
+  SavedLocationInput,
+  SavedLocationListResponse,
+  SavedLocationResponse,
   SendEmailRequest,
   SendEmailResponse,
   SetDoorDashPreferredStoreRequest,
@@ -9717,4 +9729,1026 @@ export const useMatchDoorDashMenuItem = <
   TContext
 > => {
   return useMutation(getMatchDoorDashMenuItemMutationOptions(options));
+};
+
+/**
+ * @summary List the user's saved navigation locations
+ */
+export const getListSavedLocationsUrl = () => {
+  return `/api/navigation/saved-locations`;
+};
+
+export const listSavedLocations = async (
+  options?: RequestInit,
+): Promise<SavedLocationListResponse> => {
+  return customFetch<SavedLocationListResponse>(getListSavedLocationsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListSavedLocationsQueryKey = () => {
+  return [`/api/navigation/saved-locations`] as const;
+};
+
+export const getListSavedLocationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSavedLocations>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listSavedLocations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSavedLocationsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listSavedLocations>>
+  > = ({ signal }) => listSavedLocations({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSavedLocations>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListSavedLocationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSavedLocations>>
+>;
+export type ListSavedLocationsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List the user's saved navigation locations
+ */
+
+export function useListSavedLocations<
+  TData = Awaited<ReturnType<typeof listSavedLocations>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listSavedLocations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSavedLocationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a saved navigation location
+ */
+export const getCreateSavedLocationUrl = () => {
+  return `/api/navigation/saved-locations`;
+};
+
+export const createSavedLocation = async (
+  savedLocationInput: SavedLocationInput,
+  options?: RequestInit,
+): Promise<SavedLocationResponse> => {
+  return customFetch<SavedLocationResponse>(getCreateSavedLocationUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(savedLocationInput),
+  });
+};
+
+export const getCreateSavedLocationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSavedLocation>>,
+    TError,
+    { data: BodyType<SavedLocationInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createSavedLocation>>,
+  TError,
+  { data: BodyType<SavedLocationInput> },
+  TContext
+> => {
+  const mutationKey = ["createSavedLocation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createSavedLocation>>,
+    { data: BodyType<SavedLocationInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createSavedLocation(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateSavedLocationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createSavedLocation>>
+>;
+export type CreateSavedLocationMutationBody = BodyType<SavedLocationInput>;
+export type CreateSavedLocationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a saved navigation location
+ */
+export const useCreateSavedLocation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSavedLocation>>,
+    TError,
+    { data: BodyType<SavedLocationInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createSavedLocation>>,
+  TError,
+  { data: BodyType<SavedLocationInput> },
+  TContext
+> => {
+  return useMutation(getCreateSavedLocationMutationOptions(options));
+};
+
+/**
+ * @summary Update a saved navigation location
+ */
+export const getUpdateSavedLocationUrl = (id: string) => {
+  return `/api/navigation/saved-locations/${id}`;
+};
+
+export const updateSavedLocation = async (
+  id: string,
+  savedLocationInput: SavedLocationInput,
+  options?: RequestInit,
+): Promise<SavedLocationResponse> => {
+  return customFetch<SavedLocationResponse>(getUpdateSavedLocationUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(savedLocationInput),
+  });
+};
+
+export const getUpdateSavedLocationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSavedLocation>>,
+    TError,
+    { id: string; data: BodyType<SavedLocationInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateSavedLocation>>,
+  TError,
+  { id: string; data: BodyType<SavedLocationInput> },
+  TContext
+> => {
+  const mutationKey = ["updateSavedLocation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateSavedLocation>>,
+    { id: string; data: BodyType<SavedLocationInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateSavedLocation(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateSavedLocationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateSavedLocation>>
+>;
+export type UpdateSavedLocationMutationBody = BodyType<SavedLocationInput>;
+export type UpdateSavedLocationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a saved navigation location
+ */
+export const useUpdateSavedLocation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSavedLocation>>,
+    TError,
+    { id: string; data: BodyType<SavedLocationInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateSavedLocation>>,
+  TError,
+  { id: string; data: BodyType<SavedLocationInput> },
+  TContext
+> => {
+  return useMutation(getUpdateSavedLocationMutationOptions(options));
+};
+
+/**
+ * @summary Delete a saved navigation location
+ */
+export const getDeleteSavedLocationUrl = (id: string) => {
+  return `/api/navigation/saved-locations/${id}`;
+};
+
+export const deleteSavedLocation = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteSavedLocationUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteSavedLocationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSavedLocation>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteSavedLocation>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteSavedLocation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteSavedLocation>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteSavedLocation(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteSavedLocationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteSavedLocation>>
+>;
+
+export type DeleteSavedLocationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a saved navigation location
+ */
+export const useDeleteSavedLocation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSavedLocation>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteSavedLocation>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteSavedLocationMutationOptions(options));
+};
+
+/**
+ * @summary List the user's location aliases
+ */
+export const getListLocationAliasesUrl = () => {
+  return `/api/navigation/aliases`;
+};
+
+export const listLocationAliases = async (
+  options?: RequestInit,
+): Promise<LocationAliasListResponse> => {
+  return customFetch<LocationAliasListResponse>(getListLocationAliasesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListLocationAliasesQueryKey = () => {
+  return [`/api/navigation/aliases`] as const;
+};
+
+export const getListLocationAliasesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listLocationAliases>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listLocationAliases>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListLocationAliasesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listLocationAliases>>
+  > = ({ signal }) => listLocationAliases({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listLocationAliases>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListLocationAliasesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listLocationAliases>>
+>;
+export type ListLocationAliasesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List the user's location aliases
+ */
+
+export function useListLocationAliases<
+  TData = Awaited<ReturnType<typeof listLocationAliases>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listLocationAliases>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListLocationAliasesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a location alias
+ */
+export const getCreateLocationAliasUrl = () => {
+  return `/api/navigation/aliases`;
+};
+
+export const createLocationAlias = async (
+  locationAliasInput: LocationAliasInput,
+  options?: RequestInit,
+): Promise<LocationAliasResponse> => {
+  return customFetch<LocationAliasResponse>(getCreateLocationAliasUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(locationAliasInput),
+  });
+};
+
+export const getCreateLocationAliasMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createLocationAlias>>,
+    TError,
+    { data: BodyType<LocationAliasInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createLocationAlias>>,
+  TError,
+  { data: BodyType<LocationAliasInput> },
+  TContext
+> => {
+  const mutationKey = ["createLocationAlias"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createLocationAlias>>,
+    { data: BodyType<LocationAliasInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createLocationAlias(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateLocationAliasMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createLocationAlias>>
+>;
+export type CreateLocationAliasMutationBody = BodyType<LocationAliasInput>;
+export type CreateLocationAliasMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a location alias
+ */
+export const useCreateLocationAlias = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createLocationAlias>>,
+    TError,
+    { data: BodyType<LocationAliasInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createLocationAlias>>,
+  TError,
+  { data: BodyType<LocationAliasInput> },
+  TContext
+> => {
+  return useMutation(getCreateLocationAliasMutationOptions(options));
+};
+
+/**
+ * @summary Update a location alias
+ */
+export const getUpdateLocationAliasUrl = (id: string) => {
+  return `/api/navigation/aliases/${id}`;
+};
+
+export const updateLocationAlias = async (
+  id: string,
+  locationAliasInput: LocationAliasInput,
+  options?: RequestInit,
+): Promise<LocationAliasResponse> => {
+  return customFetch<LocationAliasResponse>(getUpdateLocationAliasUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(locationAliasInput),
+  });
+};
+
+export const getUpdateLocationAliasMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateLocationAlias>>,
+    TError,
+    { id: string; data: BodyType<LocationAliasInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateLocationAlias>>,
+  TError,
+  { id: string; data: BodyType<LocationAliasInput> },
+  TContext
+> => {
+  const mutationKey = ["updateLocationAlias"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateLocationAlias>>,
+    { id: string; data: BodyType<LocationAliasInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateLocationAlias(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateLocationAliasMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateLocationAlias>>
+>;
+export type UpdateLocationAliasMutationBody = BodyType<LocationAliasInput>;
+export type UpdateLocationAliasMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a location alias
+ */
+export const useUpdateLocationAlias = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateLocationAlias>>,
+    TError,
+    { id: string; data: BodyType<LocationAliasInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateLocationAlias>>,
+  TError,
+  { id: string; data: BodyType<LocationAliasInput> },
+  TContext
+> => {
+  return useMutation(getUpdateLocationAliasMutationOptions(options));
+};
+
+/**
+ * @summary Delete a location alias
+ */
+export const getDeleteLocationAliasUrl = (id: string) => {
+  return `/api/navigation/aliases/${id}`;
+};
+
+export const deleteLocationAlias = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteLocationAliasUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteLocationAliasMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLocationAlias>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteLocationAlias>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteLocationAlias"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteLocationAlias>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteLocationAlias(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteLocationAliasMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteLocationAlias>>
+>;
+
+export type DeleteLocationAliasMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a location alias
+ */
+export const useDeleteLocationAlias = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLocationAlias>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteLocationAlias>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteLocationAliasMutationOptions(options));
+};
+
+/**
+ * @summary Get the current user's navigation preferences
+ */
+export const getGetNavigationPreferenceUrl = () => {
+  return `/api/navigation/preference`;
+};
+
+export const getNavigationPreference = async (
+  options?: RequestInit,
+): Promise<NavigationPreferenceResponse> => {
+  return customFetch<NavigationPreferenceResponse>(
+    getGetNavigationPreferenceUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetNavigationPreferenceQueryKey = () => {
+  return [`/api/navigation/preference`] as const;
+};
+
+export const getGetNavigationPreferenceQueryOptions = <
+  TData = Awaited<ReturnType<typeof getNavigationPreference>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getNavigationPreference>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetNavigationPreferenceQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getNavigationPreference>>
+  > = ({ signal }) => getNavigationPreference({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getNavigationPreference>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetNavigationPreferenceQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getNavigationPreference>>
+>;
+export type GetNavigationPreferenceQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get the current user's navigation preferences
+ */
+
+export function useGetNavigationPreference<
+  TData = Awaited<ReturnType<typeof getNavigationPreference>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getNavigationPreference>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetNavigationPreferenceQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update the current user's navigation preferences
+ */
+export const getUpdateNavigationPreferenceUrl = () => {
+  return `/api/navigation/preference`;
+};
+
+export const updateNavigationPreference = async (
+  navigationPreferenceInput: NavigationPreferenceInput,
+  options?: RequestInit,
+): Promise<NavigationPreferenceResponse> => {
+  return customFetch<NavigationPreferenceResponse>(
+    getUpdateNavigationPreferenceUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(navigationPreferenceInput),
+    },
+  );
+};
+
+export const getUpdateNavigationPreferenceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateNavigationPreference>>,
+    TError,
+    { data: BodyType<NavigationPreferenceInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateNavigationPreference>>,
+  TError,
+  { data: BodyType<NavigationPreferenceInput> },
+  TContext
+> => {
+  const mutationKey = ["updateNavigationPreference"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateNavigationPreference>>,
+    { data: BodyType<NavigationPreferenceInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateNavigationPreference(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateNavigationPreferenceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateNavigationPreference>>
+>;
+export type UpdateNavigationPreferenceMutationBody =
+  BodyType<NavigationPreferenceInput>;
+export type UpdateNavigationPreferenceMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update the current user's navigation preferences
+ */
+export const useUpdateNavigationPreference = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateNavigationPreference>>,
+    TError,
+    { data: BodyType<NavigationPreferenceInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateNavigationPreference>>,
+  TError,
+  { data: BodyType<NavigationPreferenceInput> },
+  TContext
+> => {
+  return useMutation(getUpdateNavigationPreferenceMutationOptions(options));
+};
+
+/**
+ * @summary List recent navigation hand-offs
+ */
+export const getListNavigationHistoryUrl = (
+  params?: ListNavigationHistoryParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/navigation/history?${stringifiedParams}`
+    : `/api/navigation/history`;
+};
+
+export const listNavigationHistory = async (
+  params?: ListNavigationHistoryParams,
+  options?: RequestInit,
+): Promise<NavigationHistoryResponse> => {
+  return customFetch<NavigationHistoryResponse>(
+    getListNavigationHistoryUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListNavigationHistoryQueryKey = (
+  params?: ListNavigationHistoryParams,
+) => {
+  return [`/api/navigation/history`, ...(params ? [params] : [])] as const;
+};
+
+export const getListNavigationHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof listNavigationHistory>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListNavigationHistoryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listNavigationHistory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListNavigationHistoryQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listNavigationHistory>>
+  > = ({ signal }) =>
+    listNavigationHistory(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listNavigationHistory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListNavigationHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listNavigationHistory>>
+>;
+export type ListNavigationHistoryQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List recent navigation hand-offs
+ */
+
+export function useListNavigationHistory<
+  TData = Awaited<ReturnType<typeof listNavigationHistory>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListNavigationHistoryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listNavigationHistory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListNavigationHistoryQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Resolve a destination and return a deep link to the user's preferred map app
+ */
+export const getNavigateToDestinationUrl = () => {
+  return `/api/navigation/navigate`;
+};
+
+export const navigateToDestination = async (
+  navigateInput: NavigateInput,
+  options?: RequestInit,
+): Promise<NavigateResponse> => {
+  return customFetch<NavigateResponse>(getNavigateToDestinationUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(navigateInput),
+  });
+};
+
+export const getNavigateToDestinationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof navigateToDestination>>,
+    TError,
+    { data: BodyType<NavigateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof navigateToDestination>>,
+  TError,
+  { data: BodyType<NavigateInput> },
+  TContext
+> => {
+  const mutationKey = ["navigateToDestination"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof navigateToDestination>>,
+    { data: BodyType<NavigateInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return navigateToDestination(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type NavigateToDestinationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof navigateToDestination>>
+>;
+export type NavigateToDestinationMutationBody = BodyType<NavigateInput>;
+export type NavigateToDestinationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Resolve a destination and return a deep link to the user's preferred map app
+ */
+export const useNavigateToDestination = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof navigateToDestination>>,
+    TError,
+    { data: BodyType<NavigateInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof navigateToDestination>>,
+  TError,
+  { data: BodyType<NavigateInput> },
+  TContext
+> => {
+  return useMutation(getNavigateToDestinationMutationOptions(options));
 };
