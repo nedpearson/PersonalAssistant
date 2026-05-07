@@ -64,20 +64,24 @@ const SECTIONS = [
   {
     id: "email",
     label: "Gmail",
-    desc: "Inbox & messages",
+    desc: "Open Gmail app",
     icon: "mail" as FeatherIconName,
     sfSymbol: "envelope",
     route: "/(tabs)/email",
+    externalUrl: "https://mail.google.com/",
+    externalAppScheme: "googlegmail://",
     color: "#3b82f6",
     comingSoon: false,
   },
   {
     id: "notes",
     label: "Notes",
-    desc: "AI summaries & notes",
+    desc: "Open Notes app",
     icon: "file-text" as FeatherIconName,
     sfSymbol: "note.text",
     route: "/(tabs)/notes",
+    externalUrl: "https://www.icloud.com/notes",
+    externalAppScheme: "mobilenotes://",
     color: "#6b7280",
     comingSoon: false,
   },
@@ -204,19 +208,19 @@ export default function MoreScreen() {
                 }
                 if (externalAppScheme) {
                   try {
-                    const supported = await Linking.canOpenURL(externalAppScheme);
-                    if (supported) {
-                      await Linking.openURL(externalAppScheme);
-                      return;
-                    }
+                    await Linking.openURL(externalAppScheme);
+                    return;
                   } catch {
-                    /* fall through to web URL */
+                    /* app not installed — fall back to web URL */
                   }
                 }
                 try {
                   await Linking.openURL(externalUrl);
                 } catch {
-                  Alert.alert("Couldn't open DoorDash", "Please install the DoorDash app or try again.");
+                  Alert.alert(
+                    `Couldn't open ${section.label}`,
+                    `Please install the ${section.label} app or try again.`,
+                  );
                 }
                 return;
               }
