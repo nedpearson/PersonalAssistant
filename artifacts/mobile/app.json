@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "LifeFlow AI Mobile",
-    "slug": "mobile",
+    "name": "LifeFlow AI",
+    "slug": "lifeflow-ai",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -15,9 +15,23 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "ai.lifeflow.app",
+      "bundleIdentifier": "com.lifeflowai.app",
       "infoPlist": {
-        "NSSiriUsageDescription": "LifeFlow uses Siri so you can add to your lists, calendar, DoorDash drafts, and Waze navigation hands-free."
+        "NSSiriUsageDescription": "LifeFlow uses Siri so you can add to your lists, calendar, DoorDash drafts, and Waze navigation hands-free.",
+        "NSCameraUsageDescription": "LifeFlow uses the camera to scan your fridge and pantry for AI-powered inventory management.",
+        "NSPhotoLibraryUsageDescription": "LifeFlow accesses your photos to upload images for fridge scanning and recipe suggestions.",
+        "NSLocationWhenInUseUsageDescription": "LifeFlow uses your location to provide navigation to calendar events and family pickups.",
+        "NSMicrophoneUsageDescription": "LifeFlow uses the microphone for voice commands via Siri and in-app dictation.",
+        "NSSpeechRecognitionUsageDescription": "LifeFlow uses speech recognition to process your voice commands.",
+        "NSCalendarsUsageDescription": "LifeFlow syncs events to your Apple Calendar so they appear on all your devices.",
+        "NSCalendarsFullAccessUsageDescription": "LifeFlow syncs events to your Apple Calendar so they appear on all your devices.",
+        "NSRemindersUsageDescription": "LifeFlow mirrors your reminders into Apple Reminders so they show up on your iPhone, Apple Watch, and Mac.",
+        "NSRemindersFullAccessUsageDescription": "LifeFlow mirrors your reminders into Apple Reminders so they show up on your iPhone, Apple Watch, and Mac.",
+        "LSApplicationQueriesSchemes": ["waze", "comgooglemaps", "doordash"]
+      },
+      "entitlements": {
+        "com.apple.developer.siri": true,
+        "com.apple.security.application-groups": ["group.lifeflowai.shared"]
       }
     },
     "android": {},
@@ -28,11 +42,24 @@
       [
         "expo-router",
         {
-          "origin": "https://replit.com/"
+          "origin": "https://life-flow-monorepo.replit.app/"
         }
       ],
       "expo-font",
       "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "LifeFlow accesses your photos for fridge scanning.",
+          "cameraPermission": "LifeFlow uses the camera to scan your fridge and pantry."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "LifeFlow uses your location for navigation to events."
+        }
+      ],
       "./plugins/withLifeFlowSiri.js"
     ],
     "experiments": {

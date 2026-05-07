@@ -66,7 +66,7 @@ overrides:
   '@tailwindcss/oxide>@tailwindcss/oxide-linux-arm64-musl': '-'
   '@tailwindcss/oxide>@tailwindcss/oxide-linux-x64-musl': '-'
   '@tailwindcss/oxide>@tailwindcss/oxide-win32-arm64-msvc': '-'
-  '@tailwindcss/oxide>@tailwindcss/oxide-win32-x64-msvc': '-'
+  # '@tailwindcss/oxide>@tailwindcss/oxide-win32-x64-msvc': '-'  # needed on Windows
   brace-expansion: ^2.0.3
   esbuild: 0.27.3
   esbuild>@esbuild/aix-ppc64: '-'
@@ -91,9 +91,9 @@ overrides:
   esbuild>@esbuild/openbsd-x64: '-'
   esbuild>@esbuild/openharmony-arm64: '-'
   esbuild>@esbuild/sunos-x64: '-'
-  esbuild>@esbuild/win32-arm64: '-'
-  esbuild>@esbuild/win32-ia32: '-'
-  esbuild>@esbuild/win32-x64: '-'
+  # esbuild>@esbuild/win32-arm64: '-'  # needed on Windows
+  # esbuild>@esbuild/win32-ia32: '-'  # needed on Windows
+  # esbuild>@esbuild/win32-x64: '-'  # needed on Windows
   jest-util>picomatch: ^2.3.2
   lightningcss>lightningcss-android-arm64: '-'
   lightningcss>lightningcss-darwin-arm64: '-'
@@ -104,7 +104,7 @@ overrides:
   lightningcss>lightningcss-linux-arm64-musl: '-'
   lightningcss>lightningcss-linux-x64-musl: '-'
   lightningcss>lightningcss-win32-arm64-msvc: '-'
-  lightningcss>lightningcss-win32-x64-msvc: '-'
+  # lightningcss>lightningcss-win32-x64-msvc: '-'  # needed on Windows
   lodash: ^4.18.0
   micromatch>picomatch: ^2.3.2
   path-to-regexp: ^8.4.0
@@ -129,10 +129,10 @@ overrides:
   rollup>@rollup/rollup-linux-x64-musl: '-'
   rollup>@rollup/rollup-openbsd-x64: '-'
   rollup>@rollup/rollup-openharmony-arm64: '-'
-  rollup>@rollup/rollup-win32-arm64-msvc: '-'
-  rollup>@rollup/rollup-win32-ia32-msvc: '-'
-  rollup>@rollup/rollup-win32-x64-gnu: '-'
-  rollup>@rollup/rollup-win32-x64-msvc: '-'
+  # rollup>@rollup/rollup-win32-arm64-msvc: '-'  # needed on Windows
+  # rollup>@rollup/rollup-win32-ia32-msvc: '-'  # needed on Windows
+  # rollup>@rollup/rollup-win32-x64-gnu: '-'  # needed on Windows
+  # rollup>@rollup/rollup-win32-x64-msvc: '-'  # needed on Windows
   tinyglobby>picomatch: ^4.0.4
   vite>picomatch: ^4.0.4
   yaml: ^2.8.3

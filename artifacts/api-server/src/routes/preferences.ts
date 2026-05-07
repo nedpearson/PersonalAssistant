@@ -104,4 +104,106 @@ router.delete("/preferences/learned/:id", requireAuth, async (req: AuthRequest, 
   res.status(204).end();
 });
 
+// ─── Notification preferences ───────────────────────────────────────────────
+
+import { db, userPreferencesTable } from "@workspace/db";
+import { and, eq, isNull } from "drizzle-orm";
+
+const NOTIFICATION_KEYS = ["daily_digest", "event_reminders", "email_summaries", "ai_suggestions"];
+
+router.get("/preferences/notifications", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const rows = await db
+      .select()
+      .from(userPreferencesTable)
+      .where(
+        and(
+          eq(userPreferencesTable.userId, req.userId!),
+          eq(userPreferencesTable.namespace, "notifications"),
+          isNull(userPreferencesTable.deletedAt),
+        ),
+      );
+    const preferences: Record<string, boolean> = {};
+    // Defaults to true for all keys
+    for (const key of NOTIFICATION_KEYS) preferences[key] = true;
+    for (const row of rows) {
+      if (NOTIFICATION_KEYS.includes(row.key)) {
+        preferences[row.key] = row.value === true;
+      }
+    }
+    res.json({ preferences });
+  } catch (err) {
+    req.log.error({ err }, "get notification preferences failed");
+    res.status(500).json({ error: "InternalError" });
+  }
+});
+
+const notifPatchSchema = z.object({
+  daily_digest: z.boolean().optional(),
+  event_reminders: z.boolean().optional(),
+  email_summaries: z.boolean().optional(),
+  ai_suggestions: z.boolean().optional(),
+});
+
+router.patch("/preferences/notifications", requireAuth, async (req: AuthRequest, res) => {
+  const parsed = notifPatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", issues: parsed.error.issues });
+    return;
+  }
+  try {
+    const userId = req.userId!;
+    for (const [key, value] of Object.entries(parsed.data)) {
+      if (value === undefined) continue;
+      // Upsert: try update, fallback to insert
+      const existing = await db
+        .select()
+        .from(userPreferencesTable)
+        .where(
+          and(
+            eq(userPreferencesTable.userId, userId),
+            eq(userPreferencesTable.namespace, "notifications"),
+            eq(userPreferencesTable.key, key),
+          ),
+        )
+        .limit(1);
+      if (existing.length > 0) {
+        await db
+          .update(userPreferencesTable)
+          .set({ value, updatedAt: new Date(), deletedAt: null })
+          .where(eq(userPreferencesTable.id, existing[0].id));
+      } else {
+        await db.insert(userPreferencesTable).values({
+          userId,
+          namespace: "notifications",
+          key,
+          value,
+        });
+      }
+    }
+    // Return updated prefs
+    const rows = await db
+      .select()
+      .from(userPreferencesTable)
+      .where(
+        and(
+          eq(userPreferencesTable.userId, userId),
+          eq(userPreferencesTable.namespace, "notifications"),
+          isNull(userPreferencesTable.deletedAt),
+        ),
+      );
+    const preferences: Record<string, boolean> = {};
+    for (const k of NOTIFICATION_KEYS) preferences[k] = true;
+    for (const row of rows) {
+      if (NOTIFICATION_KEYS.includes(row.key)) {
+        preferences[row.key] = row.value === true;
+      }
+    }
+    res.json({ preferences });
+  } catch (err) {
+    req.log.error({ err }, "update notification preferences failed");
+    res.status(500).json({ error: "InternalError" });
+  }
+});
+
 export default router;

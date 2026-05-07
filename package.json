@@ -1,12 +1,29 @@
 {
-  "name": "workspace",
-  "version": "0.0.0",
+  "name": "lifeflow-ai",
+  "version": "1.0.0",
   "license": "MIT",
+  "description": "LifeFlow AI — intelligent family command center",
   "scripts": {
-    "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
+    "dev": "pnpm run dev:server & pnpm run dev:web",
+    "dev:web": "pnpm --filter @workspace/web run dev",
+    "dev:mobile": "pnpm --filter @workspace/mobile run dev",
+    "dev:server": "pnpm --filter @workspace/api-server run dev",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
+    "build:web": "pnpm --filter @workspace/web run build",
+    "build:server": "pnpm --filter @workspace/api-server run build",
     "typecheck:libs": "tsc --build",
-    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
+    "lint": "prettier --check .",
+    "lint:fix": "prettier --write .",
+    "db:generate": "pnpm --filter @workspace/db exec drizzle-kit generate",
+    "db:migrate": "pnpm --filter @workspace/db exec drizzle-kit migrate",
+    "db:studio": "pnpm --filter @workspace/db exec drizzle-kit studio",
+    "db:push": "pnpm --filter @workspace/db exec drizzle-kit push",
+    "start": "pnpm --filter @workspace/api-server run start",
+    "test": "echo \"No test runner configured yet\"",
+    "mobile:prebuild": "pnpm --filter @workspace/mobile exec expo prebuild --platform ios",
+    "mobile:eas-build": "pnpm --filter @workspace/mobile exec eas build --platform ios --profile preview",
+    "clean": "pnpm -r exec -- npx rimraf dist .turbo node_modules/.cache"
   },
   "private": true,
   "devDependencies": {

@@ -409,7 +409,14 @@ function NoteDetailDrawer({
   const convertToGrocery = useConvertNoteToGrocery({
     mutation: {
       onSuccess(data) {
-        toast({ title: data.message ?? "Grocery item feature coming soon" });
+        const count = (data as { items?: unknown[] })?.items?.length ?? 0;
+        toast({
+          title: data.message ?? `Added ${count} item${count !== 1 ? "s" : ""} to your grocery list`,
+          description: "View your grocery list to see them.",
+        });
+      },
+      onError() {
+        toast({ title: "Failed to convert note to grocery items", variant: "destructive" });
       },
     },
   });

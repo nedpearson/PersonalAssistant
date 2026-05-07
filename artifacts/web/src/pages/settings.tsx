@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useUpdateProfile, useChangePassword, useGetSystemInfo } from "@workspace/api-client-react";
 import { Settings, User, Lock, Bell, Puzzle, LogOut, AlertTriangle } from "lucide-react";
@@ -23,6 +23,14 @@ function SectionCard({ title, icon: Icon, children }: {
   );
 }
 
+const NOTIFICATION_KEYS = ["daily_digest", "event_reminders", "email_summaries", "ai_suggestions"] as const;
+const NOTIFICATION_LABELS: Record<string, string> = {
+  daily_digest: "Daily digest",
+  event_reminders: "Event reminders",
+  email_summaries: "Email summaries",
+  ai_suggestions: "AI suggestions",
+};
+
 export default function SettingsPage() {
   const { user, logout, refreshUser } = useAuth();
   const updateProfile = useUpdateProfile();
@@ -34,6 +42,51 @@ export default function SettingsPage() {
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [signOutOpen, setSignOutOpen] = useState(false);
+
+  // Notification preferences state â€” defaults to all enabled
+  const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean>>(() => {
+    const defaults: Record<string, boolean> = {};
+    for (const key of NOTIFICATION_KEYS) defaults[key] = true;
+    return defaults;
+  });
+  const [notifLoaded, setNotifLoaded] = useState(false);
+
+  // Load notification preferences from the user_preferences namespace
+  useEffect(() => {
+    async function loadPrefs() {
+      try {
+        const res = await fetch("/api/preferences/notifications", { credentials: "include" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.preferences) {
+            setNotifPrefs((prev) => ({ ...prev, ...data.preferences }));
+          }
+        }
+      } catch {
+        // Defaults are fine
+      } finally {
+        setNotifLoaded(true);
+      }
+    }
+    loadPrefs();
+  }, []);
+
+  const toggleNotifPref = useCallback(async (key: string) => {
+    const newValue = !notifPrefs[key];
+    setNotifPrefs((prev) => ({ ...prev, [key]: newValue }));
+    try {
+      await fetch("/api/preferences/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ [key]: newValue }),
+      });
+    } catch {
+      // Revert on failure
+      setNotifPrefs((prev) => ({ ...prev, [key]: !newValue }));
+      toast({ title: "Failed to save preference", variant: "destructive" });
+    }
+  }, [notifPrefs, toast]);
 
   async function handleProfileSave(e: React.FormEvent) {
     e.preventDefault();
@@ -67,11 +120,12 @@ export default function SettingsPage() {
   }
 
   const apiOk = sysInfo?.status === "ok";
+  const intgStatus = (sysInfo as { integrations?: Record<string, boolean> } | undefined)?.integrations;
   const integrations = [
-    { label: "Google Calendar", key: "googleCalendar", configured: apiOk },
-    { label: "Gmail", key: "googleMail", configured: apiOk },
-    { label: "OpenAI", key: "openai", configured: false },
-    { label: "DoorDash", key: "doordash", configured: false },
+    { label: "Google Calendar", key: "googleCalendar", configured: intgStatus?.googleCalendar ?? apiOk },
+    { label: "Gmail", key: "googleMail", configured: intgStatus?.googleMail ?? apiOk },
+    { label: "OpenAI", key: "openai", configured: intgStatus?.openai ?? false },
+    { label: "DoorDash", key: "doordash", configured: intgStatus?.doordash ?? false },
   ];
 
   return (
@@ -112,7 +166,7 @@ export default function SettingsPage() {
                 disabled={updateProfile.isPending}
                 className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 transition-colors"
               >
-                {updateProfile.isPending ? "Saving…" : "Save profile"}
+                {updateProfile.isPending ? "Savingâ€¦" : "Save profile"}
               </button>
             </form>
           </SectionCard>
@@ -152,7 +206,7 @@ export default function SettingsPage() {
                 disabled={changePassword.isPending}
                 className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 transition-colors"
               >
-                {changePassword.isPending ? "Changing…" : "Change password"}
+                {changePassword.isPending ? "Changingâ€¦" : "Change password"}
               </button>
             </form>
           </SectionCard>
@@ -178,25 +232,25 @@ export default function SettingsPage() {
           {/* Notifications */}
           <SectionCard title="Notifications" icon={Bell}>
             <div className="space-y-2">
-              {["Daily digest", "Event reminders", "Email summaries", "AI suggestions"].map(
-                (pref) => (
-                  <div key={pref} className="flex items-center justify-between py-1.5">
-                    <span className="text-sm text-zinc-700">{pref}</span>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <span>
-                          <button
-                            disabled
-                            className="h-5 w-9 cursor-not-allowed rounded-full bg-zinc-200"
-                            aria-label="Toggle disabled"
-                          />
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent>Notification settings coming soon</TooltipContent>
-                    </Tooltip>
-                  </div>
-                ),
-              )}
+              {NOTIFICATION_KEYS.map((key) => (
+                <div key={key} className="flex items-center justify-between py-1.5">
+                  <span className="text-sm text-zinc-700">{NOTIFICATION_LABELS[key]}</span>
+                  <button
+                    onClick={() => toggleNotifPref(key)}
+                    disabled={!notifLoaded}
+                    className={`relative h-5 w-9 rounded-full transition-colors ${
+                      notifPrefs[key] ? "bg-emerald-500" : "bg-zinc-200"
+                    } disabled:opacity-50`}
+                    aria-label={`Toggle ${NOTIFICATION_LABELS[key]}`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+                        notifPrefs[key] ? "translate-x-4" : "translate-x-0.5"
+                      }`}
+                    />
+                  </button>
+                </div>
+              ))}
             </div>
           </SectionCard>
 

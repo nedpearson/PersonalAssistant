@@ -11,6 +11,7 @@ import {
   useToggleGroceryItem,
   useClearPurchasedItems,
   useGetItemsForList,
+  useCreateDoorDashHandoff,
   getListGroceryListsQueryKey,
   getListGroceryItemsQueryKey,
   getGetItemsForListQueryKey,
@@ -35,6 +36,7 @@ import {
   RotateCcw,
   Star,
   Package,
+  Truck,
   Tag,
   List,
 } from "lucide-react";
@@ -573,6 +575,8 @@ export default function GroceriesPage() {
   const [deleteListId, setDeleteListId] = useState<string | null>(null);
   const [activeListId, setActiveListId] = useState<string | null>(null);
 
+  const createDoorDashHandoff = useCreateDoorDashHandoff();
+
   const { data: listsData, isLoading: listsLoading, isError: listsError, refetch: refetchLists } = useListGroceryLists();
   const { data: catsData } = useListGroceryCategories();
 
@@ -713,17 +717,46 @@ export default function GroceriesPage() {
           <div className="flex items-center gap-2">
             <Tooltip>
               <TooltipTrigger asChild>
-                <span>
-                  <button
-                    disabled
-                    className="flex cursor-not-allowed items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-400"
-                  >
-                    <Package className="h-3.5 w-3.5" />
-                    Build DoorDash Draft
-                  </button>
-                </span>
+                <button
+                  disabled={createDoorDashHandoff.isPending}
+                  onClick={async () => {
+                    if (!activeList) return;
+                    // Fetch current unpurchased items for this list
+                    const listItems = (document.querySelectorAll('[data-grocery-item-id]') as NodeListOf<HTMLElement>);
+                    // Pull unpurchased items from the query cache
+                    const cachedData = qc.getQueryData(getGetItemsForListQueryKey(activeList.id)) as { items?: GroceryItemDetail[] } | undefined;
+                    const unpurchased = (cachedData?.items ?? []).filter((i: GroceryItemDetail) => !i.purchased);
+                    if (unpurchased.length === 0) {
+                      toast({ title: "No items to order", description: "Add items to your list first.", variant: "destructive" });
+                      return;
+                    }
+                    try {
+                      const result = await createDoorDashHandoff.mutateAsync({
+                        data: {
+                          items: unpurchased.map((i: GroceryItemDetail) => ({
+                            groceryItemId: i.id,
+                            name: i.name,
+                            quantity: i.quantity ?? 1,
+                            unit: i.unit ?? undefined,
+                          })),
+                        },
+                      });
+                      window.open(result.deepLinkUrl, "_blank", "noopener,noreferrer");
+                      toast({
+                        title: "Opening DoorDash",
+                        description: `${unpurchased.length} item${unpurchased.length !== 1 ? "s" : ""} ready to add`,
+                      });
+                    } catch {
+                      toast({ title: "Failed to create DoorDash order", variant: "destructive" });
+                    }
+                  }}
+                  className="flex items-center gap-1.5 rounded-lg bg-red-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-600 transition-colors disabled:opacity-50"
+                >
+                  {createDoorDashHandoff.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
+                  {createDoorDashHandoff.isPending ? "Building…" : "Send to DoorDash"}
+                </button>
               </TooltipTrigger>
-              <TooltipContent>DoorDash integration coming soon</TooltipContent>
+              <TooltipContent>Send unpurchased items to DoorDash</TooltipContent>
             </Tooltip>
           </div>
         </div>

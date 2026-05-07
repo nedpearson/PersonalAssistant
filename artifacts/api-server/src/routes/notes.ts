@@ -297,16 +297,77 @@ router.post("/notes/:id/convert-to-event", requireAuth, async (req, res) => {
 // POST /notes/:id/convert-to-grocery
 router.post("/notes/:id/convert-to-grocery", requireAuth, async (req, res) => {
   try {
-    const note = await getNote((req as AuthRequest).userId, String(req.params.id));
+    const userId = (req as AuthRequest).userId;
+    const note = await getNote(userId, String(req.params.id));
     if (!note) {
       res.status(404).json({ error: "NotFound", message: "Note not found" });
       return;
     }
-    res.json({ ok: true, placeholder: true, message: "Grocery item creation coming in a future update", note });
+
+    // Parse note body into individual grocery item names.
+    // Supports: newlines, commas, semicolons, bullet points, numbered lists.
+    const rawLines = note.body
+      .split(/[\n\r]+/)
+      .flatMap((line) => line.split(/[;]/))
+      .map((s) => s.replace(/^[\s\-•●◦▪▸▹*→>]+/, "").replace(/^\d+[.)]\s*/, "").trim())
+      .filter((s) => s.length > 0 && s.length <= 200);
+
+    // If a single line contains comma-separated items (and it's > 2 items), split further
+    const itemNames: string[] = [];
+    for (const line of rawLines) {
+      const parts = line.split(",").map((p) => p.trim()).filter((p) => p.length > 0);
+      if (parts.length >= 2) {
+        itemNames.push(...parts);
+      } else {
+        itemNames.push(line);
+      }
+    }
+
+    if (itemNames.length === 0) {
+      res.status(422).json({
+        error: "NoItems",
+        message: "Could not find any grocery items in this note.",
+      });
+      return;
+    }
+
+    // Import grocery service functions
+    const { getOrCreateDefaultList, createGroceryItem } = await import("../services/groceryService");
+
+    const list = await getOrCreateDefaultList(userId);
+    const created = [];
+    for (const name of itemNames.slice(0, 50)) {
+      // Parse optional quantity: "2 gallons milk" → qty=2, unit="gallons", name="milk"
+      const qtyMatch = name.match(/^(\d+(?:\.\d+)?)\s*(oz|lb|lbs|gal|gallons?|cups?|pints?|quarts?|kg|g|ct|count|pk|packs?|bags?|boxes?|cans?|bottles?)?\s+(.+)$/i);
+      let parsedName = name;
+      let qty = 1;
+      let unit: string | undefined;
+      if (qtyMatch) {
+        qty = parseFloat(qtyMatch[1]);
+        unit = qtyMatch[2] || undefined;
+        parsedName = qtyMatch[3];
+      }
+
+      const item = await createGroceryItem(userId, {
+        listId: list.id,
+        name: parsedName,
+        quantity: qty,
+        unit,
+      });
+      created.push(item);
+    }
+
+    res.status(201).json({
+      ok: true,
+      message: `Added ${created.length} item${created.length !== 1 ? "s" : ""} to your grocery list`,
+      items: created,
+      note,
+    });
   } catch (err) {
     req.log.error({ err }, "convert note to grocery failed");
-    res.status(500).json({ error: "InternalError", message: "Failed" });
+    res.status(500).json({ error: "InternalError", message: "Failed to convert note to grocery items" });
   }
 });
+
 
 export default router;
