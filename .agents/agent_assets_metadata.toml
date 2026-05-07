@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "pT0o1wnV69tFI8gMefyp1"
+uri = "file://RELEASE_CERTIFICATION_REPORT.md"
+type = "text"
+title = "LifeFlow AI — Release Certification Report"

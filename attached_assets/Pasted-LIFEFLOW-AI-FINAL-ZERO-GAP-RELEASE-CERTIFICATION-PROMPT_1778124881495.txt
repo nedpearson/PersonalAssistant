@@ -1,0 +1,310 @@
+LIFEFLOW AI — FINAL ZERO-GAP RELEASE CERTIFICATION PROMPT
+
+Perform the final zero-gap production certification for LifeFlow AI.
+
+Goal:
+Ensure every module is fully built, every workflow works end-to-end, every integration is real or safely fallback-handled, every API is mapped correctly, every screen is functional, every mobile/desktop sync path works, and there are no global errors.
+
+Do not only audit.
+Fix every issue found.
+
+CERTIFY THESE AREAS:
+
+1. Full-stack build health
+- frontend builds
+- backend builds
+- mobile compiles where possible
+- TypeScript passes
+- lint passes
+- Prisma validates
+- migrations apply
+- no missing imports
+- no broken exports
+- no dependency conflicts
+- no Replit start errors
+
+2. API completeness
+Verify every frontend/mobile API call has:
+- matching backend route
+- correct HTTP method
+- correct payload schema
+- correct response schema
+- auth guard
+- userId scoping
+- validation
+- error handling
+- loading/error/success UI
+
+3. Mobile + desktop sync
+Verify synced records work both ways for:
+- tasks
+- reminders
+- notes
+- groceries
+- meals
+- recipes
+- calendar events
+- Gmail summaries
+- DoorDash drafts
+- navigation requests
+- family members
+- alarms
+- timers
+- Siri commands
+- AI Inbox
+- automations
+- preferences
+- learned memory
+
+4. Siri global command system
+Verify:
+- App Intents exist
+- shortcuts are registered
+- universal command works
+- command router works
+- voice commands create correct records
+- Siri can open sections
+- Siri can create calendar events
+- Siri can add groceries
+- Siri can create reminders
+- Siri can create DoorDash drafts
+- Siri can open Waze/Google Maps
+- Siri can trigger daily briefing
+- Siri commands sync to desktop
+
+5. Google integrations
+Verify:
+- Google OAuth
+- token refresh
+- Google Calendar read/write
+- shared calendar creation
+- invite sending
+- Gmail read/summarize
+- Gmail-to-task
+- Gmail-to-calendar
+- Google Home webhook
+- Google Maps directions
+
+6. Waze integration
+Verify:
+- Waze links are valid
+- addresses encode correctly
+- coordinates work
+- event navigation works
+- saved locations work
+- family pickup/dropoff navigation works
+- fallback navigation works
+
+7. DoorDash full ordering
+Verify:
+- restaurant drafts
+- grocery drafts
+- convenience/retail drafts
+- reorder templates
+- favorites
+- delivery address
+- substitutions
+- item matching
+- unmatched item UI
+- handoff logs
+- checkout approval gate
+- no auto-payment
+- no stored card data
+- no scraping
+- safe fallback if API unavailable
+
+8. AI agents
+Verify:
+- Executive Orchestrator
+- Voice Intent Agent
+- Calendar Agent
+- Gmail Agent
+- Grocery Agent
+- Meal Planner Agent
+- DoorDash Agent
+- Navigation Agent
+- Family Agent
+- Automation Agent
+- Prediction Agent
+- Safety Agent
+- Validation Agent
+- Sync Agent
+- Self-Healing Agent
+
+Every agent must have:
+- typed input
+- typed output
+- Zod validation
+- error handling
+- retry/fallback
+- audit logging
+
+9. Global command router
+Test:
+- “we need carrots”
+- “add milk and eggs”
+- “schedule dentist Tuesday at 3”
+- “remind me to pay insurance Friday”
+- “order Canes 3 Finger Combo with 2 extra toasts”
+- “open Waze to my next event”
+- “open Google Maps to school”
+- “what’s my day look like”
+- “set alarm for 6:30”
+- “mark carrots purchased”
+- “show DoorDash drafts”
+
+10. Every screen and click
+Audit every:
+- route
+- tab
+- card
+- metric
+- badge
+- button
+- dropdown
+- drawer
+- modal
+- list row
+- detail page
+- search result
+- notification
+- AI suggestion
+
+Every clickable element must either work or be intentionally disabled with explanation.
+
+11. Drill-down completeness
+Every object must drill down into:
+- full details
+- source
+- linked records
+- history
+- actions
+- AI suggestions
+- audit trail
+
+12. Notifications
+Verify:
+- task reminders
+- calendar reminders
+- grocery reminders
+- meal prep reminders
+- kid reminders
+- bill reminders
+- DoorDash draft reminders
+- leave-now reminders
+- alarms
+- timers
+- morning briefing
+- evening briefing
+
+13. Offline mobile
+Verify:
+- offline task creation
+- offline grocery add
+- offline note creation
+- offline voice command queue
+- sync retry
+- conflict resolution
+- no duplicate records
+
+14. Onboarding/settings
+Verify:
+- account creation
+- Google connect
+- Siri setup
+- DoorDash setup
+- Waze/Google Maps preference
+- Google Home setup
+- family setup
+- grocery preferences
+- meal preferences
+- notification preferences
+- privacy settings
+- memory settings
+- devices
+- sync status
+- account deletion
+- data export
+
+15. Security/privacy
+Verify:
+- auth protection
+- userId scoping
+- OAuth encryption
+- no secrets in logs
+- no private email body in logs
+- no payment data storage
+- no unsafe auto-actions
+- approval gates
+- rate limiting
+- validation
+- audit logs
+
+16. Performance
+Optimize:
+- slow API calls
+- Prisma queries
+- frontend render bottlenecks
+- mobile startup time
+- sync performance
+- AI latency
+- image upload performance
+- bundle size
+
+17. Documentation
+Update:
+- README
+- Replit setup
+- mobile setup
+- API docs
+- database schema docs
+- Siri docs
+- DoorDash docs
+- Waze docs
+- Google docs
+- sync docs
+- security docs
+- troubleshooting docs
+- production checklist
+
+FINAL CERTIFICATION TEST:
+Complete this full user journey without errors:
+
+1. Register user.
+2. Log in on desktop.
+3. Log in on mobile.
+4. Connect Google.
+5. Set default calendar.
+6. Configure Siri.
+7. Configure Waze/Google Maps preference.
+8. Configure DoorDash.
+9. Say: “Siri, we need carrots.”
+10. Carrots appear on mobile and desktop.
+11. Say: “Siri, schedule dentist Tuesday at 3.”
+12. Event appears in LifeFlow and Google Calendar.
+13. Say: “Siri, open Waze to my next event.”
+14. Waze opens correct route.
+15. Say: “Siri, order Canes 3 Finger Combo with 2 extra toasts.”
+16. DoorDash draft is created.
+17. Draft opens ready for user confirmation where supported.
+18. No payment happens automatically.
+19. Say: “Siri, what’s my day look like.”
+20. Briefing shows calendar, tasks, groceries, DoorDash, reminders, navigation.
+21. Edit item on desktop.
+22. Confirm mobile sync.
+23. Create item offline on mobile.
+24. Reconnect and confirm desktop sync.
+25. Run production build.
+26. Confirm zero TypeScript, build, API, runtime, and console errors.
+
+Final output:
+Produce a RELEASE_CERTIFICATION_REPORT.md with:
+- completed checks
+- fixed issues
+- remaining external API limitations
+- test results
+- known safe fallbacks
+- deployment instructions
+- final production readiness verdict
+
+Do not mark complete until all fixable issues are fixed.
