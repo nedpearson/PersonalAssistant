@@ -4920,6 +4920,9 @@ components:
           type: string
           format: uuid
           nullable: true
+        eventSuggestion:
+          $ref: "#/components/schemas/NoteEventSuggestion"
+          nullable: true
         source:
           type: string
         status:
@@ -4931,6 +4934,25 @@ components:
           type: string
           format: date-time
       required: [id, userId, body, type, pinned, source, status, createdAt, updatedAt]
+
+    NoteEventSuggestion:
+      type: object
+      description: |
+        Cached output of the note→calendar parser. Populated asynchronously
+        after the note is created/saved when the parser finds an event-shaped
+        date/time. Clients show a "Looks like an appointment — add to calendar?"
+        affordance on the note card when `confidence >= 0.7` and `startsAt` is
+        non-null. Tapping it should call `convertNoteToEvent` with the
+        suggested fields pre-filled (no second prompt).
+      properties:
+        title: { type: string, nullable: true }
+        startsAt: { type: string, format: date-time, nullable: true }
+        endsAt: { type: string, format: date-time, nullable: true }
+        location: { type: string, nullable: true }
+        audience: { type: string, enum: [personal, family], nullable: true }
+        durationMinutes: { type: integer, nullable: true }
+        confidence: { type: number }
+      required: [confidence]
 
     NoteListResponse:
       type: object

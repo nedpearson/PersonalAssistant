@@ -19,6 +19,15 @@ export const notesTable = pgTable(
     linkedObjectType: varchar("linked_object_type", { length: 50 }),
     linkedObjectId: varchar("linked_object_id", { length: 255 }),
     convertedToTaskId: uuid("converted_to_task_id"),
+    eventSuggestion: jsonb("event_suggestion").$type<{
+      title: string | null;
+      startsAt: string | null;
+      endsAt: string | null;
+      location: string | null;
+      audience: "personal" | "family" | null;
+      durationMinutes: number | null;
+      confidence: number;
+    } | null>(),
     ...syncCols,
     ...softDeleteCol,
   },

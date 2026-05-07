@@ -16,7 +16,7 @@ import type { NoteItem, ConvertNoteToEventResponse } from "@workspace/api-client
 import { useQueryClient } from "@tanstack/react-query";
 import {
   FileText, Plus, Edit3, Trash2, Loader2, X, Mic, Sparkles, Globe, Pin,
-  CheckSquare2, Calendar, ShoppingCart, Tag, ChevronRight, Search,
+  CheckSquare2, Calendar, CalendarPlus, ShoppingCart, Tag, ChevronRight, Search,
 } from "lucide-react";
 import { DetailDrawer } from "@/components/DetailDrawer";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -82,11 +82,32 @@ function parseTags(raw: string): string[] {
 }
 
 // ─── NoteCard ─────────────────────────────────────────────────────────────────
-function NoteCard({ note, onSelect }: { note: NoteItem; onSelect: (n: NoteItem) => void }) {
+function NoteCard({
+  note,
+  onSelect,
+  onAddToCalendar,
+  addingToCalendar,
+}: {
+  note: NoteItem;
+  onSelect: (n: NoteItem) => void;
+  onAddToCalendar: (n: NoteItem) => void;
+  addingToCalendar: boolean;
+}) {
   const snippet = note.body.slice(0, 120);
+  const suggestion = note.eventSuggestion;
+  const showSuggestion =
+    !!suggestion &&
+    !!suggestion.startsAt &&
+    suggestion.confidence >= 0.7 &&
+    !note.convertedToTaskId;
+  const suggestedWhen = suggestion?.startsAt
+    ? new Date(suggestion.startsAt).toLocaleString(undefined, {
+        weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+      })
+    : null;
   return (
-    <button
-      className="group flex w-full flex-col gap-1.5 rounded-lg border border-zinc-200 bg-white p-4 text-left hover:border-zinc-300 hover:shadow-sm transition-all"
+    <div
+      className="group flex w-full cursor-pointer flex-col gap-1.5 rounded-lg border border-zinc-200 bg-white p-4 text-left hover:border-zinc-300 hover:shadow-sm transition-all"
       onClick={() => onSelect(note)}
     >
       <div className="flex items-start justify-between gap-2">
@@ -119,7 +140,29 @@ function NoteCard({ note, onSelect }: { note: NoteItem; onSelect: (n: NoteItem) 
           {format(parseISO(note.updatedAt), "MMM d")}
         </span>
       </div>
-    </button>
+
+      {showSuggestion && (
+        <button
+          type="button"
+          disabled={addingToCalendar}
+          className="mt-2 flex w-full items-center gap-2 rounded-md border border-blue-100 bg-blue-50 px-2.5 py-1.5 text-left text-[11px] text-blue-700 hover:bg-blue-100 transition-colors disabled:opacity-60"
+          onClick={(e) => { e.stopPropagation(); onAddToCalendar(note); }}
+          title={suggestedWhen ? `Adds to calendar at ${suggestedWhen}` : undefined}
+        >
+          {addingToCalendar ? (
+            <Loader2 className="h-3 w-3 animate-spin shrink-0" />
+          ) : (
+            <CalendarPlus className="h-3 w-3 shrink-0" />
+          )}
+          <span className="flex-1 leading-tight">
+            <span className="font-medium">Looks like an appointment — add to calendar?</span>
+            {suggestedWhen && (
+              <span className="block text-[10px] text-blue-600/80">{suggestedWhen}</span>
+            )}
+          </span>
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -772,6 +815,56 @@ export default function NotesPage() {
     },
   });
 
+  const [addingSuggestionFor, setAddingSuggestionFor] = useState<string | null>(null);
+  const addSuggestionToCalendar = useConvertNoteToEvent({
+    mutation: {
+      onSuccess(res) {
+        setAddingSuggestionFor(null);
+        if (res.status === "created" && res.event) {
+          qc.invalidateQueries({ queryKey: getListCalendarEventsQueryKey() });
+          qc.invalidateQueries({ queryKey: getListNotesQueryKey() });
+          const when = new Date(res.event.startsAt).toLocaleString(undefined, {
+            weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+          });
+          toast({ title: "Added to calendar", description: `${res.event.title} on ${when}` });
+        } else if (res.status === "no_calendar") {
+          toast({
+            title: "No calendar connected",
+            description: res.spokenReply ?? "Connect a Google calendar in Settings before adding events from notes.",
+            variant: "destructive",
+          });
+        } else {
+          toast({
+            title: "Couldn't add to calendar",
+            description: res.spokenReply ?? "Open the note and pick a time.",
+            variant: "destructive",
+          });
+        }
+      },
+      onError() {
+        setAddingSuggestionFor(null);
+        toast({ title: "Failed to create calendar event from note", variant: "destructive" });
+      },
+    },
+  });
+
+  function handleAddSuggestionToCalendar(note: NoteItem) {
+    const sug = note.eventSuggestion;
+    if (!sug?.startsAt) return;
+    setAddingSuggestionFor(note.id);
+    addSuggestionToCalendar.mutate({
+      id: note.id,
+      data: {
+        startsAt: sug.startsAt,
+        endsAt: sug.endsAt ?? null,
+        title: sug.title ?? null,
+        location: sug.location ?? null,
+        audience: sug.audience ?? null,
+        durationMinutes: sug.durationMinutes ?? null,
+      },
+    });
+  }
+
   const allNotes = data?.notes ?? [];
   const notes = search.trim()
     ? allNotes.filter((n) =>
@@ -893,7 +986,13 @@ export default function NotesPage() {
           {!isLoading && !isError && notes.length > 0 && (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {notes.map((note) => (
-                <NoteCard key={note.id} note={note} onSelect={setSelectedNote} />
+                <NoteCard
+                  key={note.id}
+                  note={note}
+                  onSelect={setSelectedNote}
+                  onAddToCalendar={handleAddSuggestionToCalendar}
+                  addingToCalendar={addingSuggestionFor === note.id}
+                />
               ))}
             </div>
           )}

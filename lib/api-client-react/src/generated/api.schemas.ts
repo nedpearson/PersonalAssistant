@@ -478,6 +478,34 @@ export interface UpdateReminderRequest {
   repeatRule?: string | null;
 }
 
+export type NoteEventSuggestionAudience =
+  | (typeof NoteEventSuggestionAudience)[keyof typeof NoteEventSuggestionAudience]
+  | null;
+
+export const NoteEventSuggestionAudience = {
+  personal: "personal",
+  family: "family",
+} as const;
+
+/**
+ * Cached output of the note→calendar parser. Populated asynchronously
+after the note is created/saved when the parser finds an event-shaped
+date/time. Clients show a "Looks like an appointment — add to calendar?"
+affordance on the note card when `confidence >= 0.7` and `startsAt` is
+non-null. Tapping it should call `convertNoteToEvent` with the
+suggested fields pre-filled (no second prompt).
+
+ */
+export interface NoteEventSuggestion {
+  title?: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  location?: string | null;
+  audience?: NoteEventSuggestionAudience;
+  durationMinutes?: number | null;
+  confidence: number;
+}
+
 export interface NoteItem {
   id: string;
   userId: string;
@@ -491,6 +519,7 @@ export interface NoteItem {
   linkedObjectType?: string | null;
   linkedObjectId?: string | null;
   convertedToTaskId?: string | null;
+  eventSuggestion?: NoteEventSuggestion | null;
   source: string;
   status: string;
   createdAt: string;

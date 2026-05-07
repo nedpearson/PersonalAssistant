@@ -5,6 +5,7 @@
  * LifeFlow AI API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { NoteEventSuggestion } from "./noteEventSuggestion";
 
 export interface NoteItem {
   id: string;
@@ -19,6 +20,7 @@ export interface NoteItem {
   linkedObjectType?: string | null;
   linkedObjectId?: string | null;
   convertedToTaskId?: string | null;
+  eventSuggestion?: NoteEventSuggestion | null;
   source: string;
   status: string;
   createdAt: Date;

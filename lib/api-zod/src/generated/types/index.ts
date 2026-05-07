@@ -263,6 +263,8 @@ export * from "./navigationPreferenceInput";
 export * from "./navigationPreferenceResponse";
 export * from "./navProvider";
 export * from "./navTravelMode";
+export * from "./noteEventSuggestion";
+export * from "./noteEventSuggestionAudience";
 export * from "./noteItem";
 export * from "./noteListResponse";
 export * from "./noteResponse";

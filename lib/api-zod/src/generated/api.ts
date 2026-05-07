@@ -898,6 +898,20 @@ export const ListNotesResponse = zod.object({
       linkedObjectType: zod.string().nullish(),
       linkedObjectId: zod.string().nullish(),
       convertedToTaskId: zod.string().uuid().nullish(),
+      eventSuggestion: zod
+        .object({
+          title: zod.string().nullish(),
+          startsAt: zod.coerce.date().nullish(),
+          endsAt: zod.coerce.date().nullish(),
+          location: zod.string().nullish(),
+          audience: zod.enum(["personal", "family"]).nullish(),
+          durationMinutes: zod.number().nullish(),
+          confidence: zod.number(),
+        })
+        .nullish()
+        .describe(
+          'Cached output of the note→calendar parser. Populated asynchronously\nafter the note is created\/saved when the parser finds an event-shaped\ndate\/time. Clients show a \"Looks like an appointment — add to calendar?\"\naffordance on the note card when `confidence >= 0.7` and `startsAt` is\nnon-null. Tapping it should call `convertNoteToEvent` with the\nsuggested fields pre-filled (no second prompt).\n',
+        ),
       source: zod.string(),
       status: zod.string(),
       createdAt: zod.coerce.date(),
@@ -951,6 +965,20 @@ export const GetNoteResponse = zod.object({
     linkedObjectType: zod.string().nullish(),
     linkedObjectId: zod.string().nullish(),
     convertedToTaskId: zod.string().uuid().nullish(),
+    eventSuggestion: zod
+      .object({
+        title: zod.string().nullish(),
+        startsAt: zod.coerce.date().nullish(),
+        endsAt: zod.coerce.date().nullish(),
+        location: zod.string().nullish(),
+        audience: zod.enum(["personal", "family"]).nullish(),
+        durationMinutes: zod.number().nullish(),
+        confidence: zod.number(),
+      })
+      .nullish()
+      .describe(
+        'Cached output of the note→calendar parser. Populated asynchronously\nafter the note is created\/saved when the parser finds an event-shaped\ndate\/time. Clients show a \"Looks like an appointment — add to calendar?\"\naffordance on the note card when `confidence >= 0.7` and `startsAt` is\nnon-null. Tapping it should call `convertNoteToEvent` with the\nsuggested fields pre-filled (no second prompt).\n',
+      ),
     source: zod.string(),
     status: zod.string(),
     createdAt: zod.coerce.date(),
@@ -988,6 +1016,20 @@ export const UpdateNoteResponse = zod.object({
     linkedObjectType: zod.string().nullish(),
     linkedObjectId: zod.string().nullish(),
     convertedToTaskId: zod.string().uuid().nullish(),
+    eventSuggestion: zod
+      .object({
+        title: zod.string().nullish(),
+        startsAt: zod.coerce.date().nullish(),
+        endsAt: zod.coerce.date().nullish(),
+        location: zod.string().nullish(),
+        audience: zod.enum(["personal", "family"]).nullish(),
+        durationMinutes: zod.number().nullish(),
+        confidence: zod.number(),
+      })
+      .nullish()
+      .describe(
+        'Cached output of the note→calendar parser. Populated asynchronously\nafter the note is created\/saved when the parser finds an event-shaped\ndate\/time. Clients show a \"Looks like an appointment — add to calendar?\"\naffordance on the note card when `confidence >= 0.7` and `startsAt` is\nnon-null. Tapping it should call `convertNoteToEvent` with the\nsuggested fields pre-filled (no second prompt).\n',
+      ),
     source: zod.string(),
     status: zod.string(),
     createdAt: zod.coerce.date(),

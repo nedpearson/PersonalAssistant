@@ -1,6 +1,51 @@
 import { db, notesTable, tasksTable } from "@workspace/db";
 import type { Source } from "@workspace/db";
 import { eq, and, isNull, desc } from "drizzle-orm";
+import { logger } from "../lib/logger";
+import { parseNoteForCalendar } from "./calendar/noteCalendarParserService";
+
+/**
+ * Run the calendar parser against a note's body and persist the result on
+ * `notes.eventSuggestion`. Used by create/update so the UI can show an
+ * inline "Looks like an appointment — add to calendar?" chip on the note
+ * card without the user having to discover the Calendar button.
+ *
+ * Returns the updated note row (or null if the row no longer exists). On
+ * parser error we leave the existing suggestion alone and return the row
+ * unchanged so a flaky LLM call never blocks note save — the route layer
+ * always falls back to the row it already has.
+ */
+export async function refreshNoteEventSuggestion(
+  userId: string,
+  noteId: string,
+  body: string,
+  title: string | null,
+): Promise<typeof notesTable.$inferSelect | null> {
+  let suggestion: typeof notesTable.$inferSelect["eventSuggestion"] = null;
+  try {
+    const parsed = await parseNoteForCalendar(userId, body, title);
+    if (parsed.startsAt && parsed.confidence >= 0.7) {
+      suggestion = {
+        title: parsed.title,
+        startsAt: parsed.startsAt,
+        endsAt: parsed.endsAt,
+        location: parsed.location,
+        audience: parsed.audience,
+        durationMinutes: parsed.durationMinutes,
+        confidence: parsed.confidence,
+      };
+    }
+  } catch (err) {
+    logger.warn({ err, noteId }, "refreshNoteEventSuggestion parser failed");
+    return null;
+  }
+  const [updated] = await db
+    .update(notesTable)
+    .set({ eventSuggestion: suggestion, updatedAt: new Date() })
+    .where(and(eq(notesTable.id, noteId), eq(notesTable.userId, userId), isNull(notesTable.deletedAt)))
+    .returning();
+  return updated ?? null;
+}
 
 export interface ListNotesFilter {
   category?: string;

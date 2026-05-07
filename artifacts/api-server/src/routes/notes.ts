@@ -9,6 +9,7 @@ import {
   deleteNote,
   convertNoteToTask,
   createVoiceTranscriptNote,
+  refreshNoteEventSuggestion,
 } from "../services/noteService";
 import { parseNoteForCalendar } from "../services/calendar/noteCalendarParserService";
 import { createEventFromSlots, type CreateEventSlots } from "../services/calendar/calendarAgent";
@@ -74,8 +75,10 @@ router.post("/notes", requireAuth, async (req, res) => {
     return;
   }
   try {
-    const note = await createNote((req as AuthRequest).userId, parsed.data);
-    res.status(201).json({ note });
+    const userId = (req as AuthRequest).userId;
+    const note = await createNote(userId, parsed.data);
+    const refreshed = await refreshNoteEventSuggestion(userId, note.id, note.body, note.title);
+    res.status(201).json({ note: refreshed ?? note });
   } catch (err) {
     req.log.error({ err }, "create note failed");
     res.status(500).json({ error: "InternalError", message: "Failed to create note" });
@@ -90,8 +93,10 @@ router.post("/notes/voice-transcript", requireAuth, async (req, res) => {
     return;
   }
   try {
-    const note = await createVoiceTranscriptNote((req as AuthRequest).userId, parsed.data);
-    res.status(201).json({ note });
+    const userId = (req as AuthRequest).userId;
+    const note = await createVoiceTranscriptNote(userId, parsed.data);
+    const refreshed = await refreshNoteEventSuggestion(userId, note.id, note.body, note.title);
+    res.status(201).json({ note: refreshed ?? note });
   } catch (err) {
     req.log.error({ err }, "create voice transcript note failed");
     res.status(500).json({ error: "InternalError", message: "Failed to create voice transcript note" });
@@ -121,12 +126,18 @@ router.patch("/notes/:id", requireAuth, async (req, res) => {
     return;
   }
   try {
-    const note = await updateNote((req as AuthRequest).userId, String(req.params.id), parsed.data);
+    const userId = (req as AuthRequest).userId;
+    const note = await updateNote(userId, String(req.params.id), parsed.data);
     if (!note) {
       res.status(404).json({ error: "NotFound", message: "Note not found" });
       return;
     }
-    res.json({ note });
+    let result = note;
+    if (parsed.data.body !== undefined || parsed.data.title !== undefined) {
+      const refreshed = await refreshNoteEventSuggestion(userId, note.id, note.body, note.title);
+      if (refreshed) result = refreshed;
+    }
+    res.json({ note: result });
   } catch (err) {
     req.log.error({ err }, "update note failed");
     res.status(500).json({ error: "InternalError", message: "Failed to update note" });

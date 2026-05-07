@@ -84,6 +84,7 @@ export default function NotesScreen() {
       onSuccess(res, variables) {
         if (res.status === "created" && res.event) {
           qc.invalidateQueries({ queryKey: getListCalendarEventsQueryKey() });
+          qc.invalidateQueries({ queryKey: getListNotesQueryKey() });
           const when = new Date(res.event.startsAt).toLocaleString(undefined, {
             weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
           });
@@ -184,8 +185,32 @@ export default function NotesScreen() {
 
   const s = makeStyles(colors);
 
+  function handleAddSuggestionToCalendar(item: NoteItem) {
+    const sug = item.eventSuggestion;
+    if (!sug?.startsAt) return;
+    addToCalendar.mutate({
+      id: item.id,
+      data: {
+        startsAt: sug.startsAt,
+        endsAt: sug.endsAt ?? null,
+        title: sug.title ?? null,
+        location: sug.location ?? null,
+        audience: sug.audience ?? null,
+        durationMinutes: sug.durationMinutes ?? null,
+      },
+    });
+  }
+
   function renderNote({ item }: { item: NoteItem }) {
     const snippet = item.body.slice(0, 80);
+    const sug = item.eventSuggestion;
+    const showSuggestion = !!sug && !!sug.startsAt && sug.confidence >= 0.7 && !item.convertedToTaskId;
+    const suggestedWhen = sug?.startsAt
+      ? new Date(sug.startsAt).toLocaleString(undefined, {
+          weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+        })
+      : null;
+    const isAddingThis = addToCalendar.isPending && addToCalendar.variables?.id === item.id;
     return (
       <Pressable style={[s.noteCard, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={() => setDetailNote(item)}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
@@ -215,6 +240,35 @@ export default function NotesScreen() {
             {new Date(item.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
           </Text>
         </View>
+        {showSuggestion && (
+          <Pressable
+            onPress={(e) => { e.stopPropagation?.(); handleAddSuggestionToCalendar(item); }}
+            disabled={isAddingThis}
+            style={{
+              marginTop: 10,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              paddingVertical: 8,
+              paddingHorizontal: 10,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: "#bfdbfe",
+              backgroundColor: "#eff6ff",
+              opacity: isAddingThis ? 0.6 : 1,
+            }}
+          >
+            <Feather name={isAddingThis ? "loader" : "calendar"} size={13} color="#2563eb" />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: "#1d4ed8", fontSize: 12, fontWeight: "600" }}>
+                Looks like an appointment — add to calendar?
+              </Text>
+              {suggestedWhen && (
+                <Text style={{ color: "#3b82f6", fontSize: 11, marginTop: 1 }}>{suggestedWhen}</Text>
+              )}
+            </View>
+          </Pressable>
+        )}
       </Pressable>
     );
   }
