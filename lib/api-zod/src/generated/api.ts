@@ -978,17 +978,65 @@ export const ConvertNoteToTaskParams = zod.object({
 });
 
 /**
- * @summary Placeholder — convert note to calendar event (future phase)
+ * Runs the note body through the calendar parser. If a start time is
+found (or supplied in the request body), the event is created via the
+calendar agent. If the note is ambiguous (no time), returns
+`status: "needs_datetime"` along with the parsed `suggestedTitle` /
+`suggestedLocation` so the client can prompt the user to pick a time
+and call this endpoint again with `startsAt`.
+
+ * @summary Convert a note into a calendar event (parses date/time from the note body)
  */
-export const ConvertNoteToEventPlaceholderParams = zod.object({
+export const ConvertNoteToEventParams = zod.object({
   id: zod.coerce.string().uuid(),
 });
 
-export const ConvertNoteToEventPlaceholderResponse = zod.object({
-  ok: zod.boolean(),
-  placeholder: zod.boolean(),
-  message: zod.string(),
-});
+export const ConvertNoteToEventBody = zod
+  .object({
+    title: zod.string().nullish(),
+    startsAt: zod.coerce.date().nullish(),
+    endsAt: zod.coerce.date().nullish(),
+    location: zod.string().nullish(),
+    audience: zod.enum(["personal", "family"]).nullish(),
+    durationMinutes: zod.number().nullish(),
+  })
+  .describe(
+    "Optional confirmed slots from the user. When `startsAt` is supplied,\nthe server skips parsing and creates the event directly. Otherwise it\nruns the note body through the parser.\n",
+  );
+
+export const ConvertNoteToEventResponse = zod
+  .object({
+    status: zod.enum(["created", "needs_datetime", "no_calendar"]),
+    spokenReply: zod.string().nullish(),
+    event: zod
+      .object({
+        id: zod.string().uuid(),
+        calendarId: zod.string().uuid(),
+        title: zod.string(),
+        description: zod.string().nullish(),
+        location: zod.string().nullish(),
+        startsAt: zod.coerce.date(),
+        endsAt: zod.coerce.date(),
+        allDay: zod.boolean(),
+        recurrenceRule: zod.string().nullish(),
+        providerEventId: zod.string().nullish(),
+        calendarName: zod.string().nullish(),
+        calendarColor: zod.string().nullish(),
+        calendarKind: zod.string().nullish(),
+        familyMemberId: zod.string().uuid().nullish(),
+      })
+      .nullish(),
+    suggestedTitle: zod.string().nullish(),
+    suggestedStartsAt: zod.coerce.date().nullish(),
+    suggestedEndsAt: zod.coerce.date().nullish(),
+    suggestedLocation: zod.string().nullish(),
+    suggestedAudience: zod.enum(["personal", "family"]).nullish(),
+    suggestedDurationMinutes: zod.number().nullish(),
+    confidence: zod.number().nullish(),
+  })
+  .describe(
+    'Either the event was created (`status: \"created\"`, `event` populated)\nor the parser couldn\'t find a time (`status: \"needs_datetime\"`,\nsuggested\* fields populated for the prompt).\n',
+  );
 
 /**
  * @summary Placeholder — convert note to grocery item (future phase)

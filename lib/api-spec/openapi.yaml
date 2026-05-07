@@ -1234,11 +1234,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ConvertNoteToTaskResponse"
 
-  /notes/{id}/convert-to-event-placeholder:
+  /notes/{id}/convert-to-event:
     post:
-      operationId: convertNoteToEventPlaceholder
+      operationId: convertNoteToEvent
       tags: [notes]
-      summary: Placeholder — convert note to calendar event (future phase)
+      summary: Convert a note into a calendar event (parses date/time from the note body)
+      description: |
+        Runs the note body through the calendar parser. If a start time is
+        found (or supplied in the request body), the event is created via the
+        calendar agent. If the note is ambiguous (no time), returns
+        `status: "needs_datetime"` along with the parsed `suggestedTitle` /
+        `suggestedLocation` so the client can prompt the user to pick a time
+        and call this endpoint again with `startsAt`.
       security:
         - bearerAuth: []
       parameters:
@@ -1248,13 +1255,25 @@ paths:
           schema:
             type: string
             format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConvertNoteToEventRequest"
       responses:
         "200":
-          description: Placeholder response
+          description: Note needs more info before scheduling
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PlaceholderResponse"
+                $ref: "#/components/schemas/ConvertNoteToEventResponse"
+        "201":
+          description: Event created from note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConvertNoteToEventResponse"
 
   /notes/{id}/convert-to-grocery:
     post:
@@ -4521,6 +4540,62 @@ components:
         note:
           $ref: "#/components/schemas/NoteItem"
       required: [task, note]
+
+    ConvertNoteToEventRequest:
+      type: object
+      description: |
+        Optional confirmed slots from the user. When `startsAt` is supplied,
+        the server skips parsing and creates the event directly. Otherwise it
+        runs the note body through the parser.
+      properties:
+        title: { type: string, nullable: true }
+        startsAt: { type: string, format: date-time, nullable: true }
+        endsAt: { type: string, format: date-time, nullable: true }
+        location: { type: string, nullable: true }
+        audience: { type: string, enum: [personal, family], nullable: true }
+        durationMinutes: { type: integer, nullable: true }
+
+    ConvertNoteToEventResponse:
+      type: object
+      description: |
+        Either the event was created (`status: "created"`, `event` populated)
+        or the parser couldn't find a time (`status: "needs_datetime"`,
+        suggested* fields populated for the prompt).
+      properties:
+        status:
+          type: string
+          enum: [created, needs_datetime, no_calendar]
+        spokenReply:
+          type: string
+          nullable: true
+        event:
+          $ref: "#/components/schemas/CalendarEventItem"
+          nullable: true
+        suggestedTitle:
+          type: string
+          nullable: true
+        suggestedStartsAt:
+          type: string
+          format: date-time
+          nullable: true
+        suggestedEndsAt:
+          type: string
+          format: date-time
+          nullable: true
+        suggestedLocation:
+          type: string
+          nullable: true
+        suggestedAudience:
+          type: string
+          enum: [personal, family]
+          nullable: true
+        suggestedDurationMinutes:
+          type: integer
+          nullable: true
+        confidence:
+          type: number
+          nullable: true
+      required: [status]
 
 
     # ─── DoorDash schemas ────────────────────────────────────────────────────

@@ -530,6 +530,67 @@ export interface ConvertNoteToTaskResponse {
   note: NoteItem;
 }
 
+export type ConvertNoteToEventRequestAudience =
+  | (typeof ConvertNoteToEventRequestAudience)[keyof typeof ConvertNoteToEventRequestAudience]
+  | null;
+
+export const ConvertNoteToEventRequestAudience = {
+  personal: "personal",
+  family: "family",
+} as const;
+
+/**
+ * Optional confirmed slots from the user. When `startsAt` is supplied,
+the server skips parsing and creates the event directly. Otherwise it
+runs the note body through the parser.
+
+ */
+export interface ConvertNoteToEventRequest {
+  title?: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  location?: string | null;
+  audience?: ConvertNoteToEventRequestAudience;
+  durationMinutes?: number | null;
+}
+
+export type ConvertNoteToEventResponseStatus =
+  (typeof ConvertNoteToEventResponseStatus)[keyof typeof ConvertNoteToEventResponseStatus];
+
+export const ConvertNoteToEventResponseStatus = {
+  created: "created",
+  needs_datetime: "needs_datetime",
+  no_calendar: "no_calendar",
+} as const;
+
+export type ConvertNoteToEventResponseSuggestedAudience =
+  | (typeof ConvertNoteToEventResponseSuggestedAudience)[keyof typeof ConvertNoteToEventResponseSuggestedAudience]
+  | null;
+
+export const ConvertNoteToEventResponseSuggestedAudience = {
+  personal: "personal",
+  family: "family",
+} as const;
+
+/**
+ * Either the event was created (`status: "created"`, `event` populated)
+or the parser couldn't find a time (`status: "needs_datetime"`,
+suggested* fields populated for the prompt).
+
+ */
+export interface ConvertNoteToEventResponse {
+  status: ConvertNoteToEventResponseStatus;
+  spokenReply?: string | null;
+  event?: CalendarEventItem | null;
+  suggestedTitle?: string | null;
+  suggestedStartsAt?: string | null;
+  suggestedEndsAt?: string | null;
+  suggestedLocation?: string | null;
+  suggestedAudience?: ConvertNoteToEventResponseSuggestedAudience;
+  suggestedDurationMinutes?: number | null;
+  confidence?: number | null;
+}
+
 export interface DoorDashGroceryItem {
   id: string;
   name: string;

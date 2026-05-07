@@ -8,9 +8,10 @@ import { useColors } from "@/hooks/useColors";
 import {
   useListNotes, useCreateNote, useUpdateNote, useDeleteNote,
   useConvertNoteToTask, getListNotesQueryKey, getListTasksQueryKey,
-  useCreateCalendarEvent, useParseGroceryPhrase,
+  useConvertNoteToEvent, useParseGroceryPhrase,
   getListCalendarEventsQueryKey, getListGroceryItemsQueryKey,
 } from "@workspace/api-client-react";
+import type { ConvertNoteToEventResponse } from "@workspace/api-client-react";
 import type { NoteItem } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -55,6 +56,7 @@ export default function NotesScreen() {
   const [form, setForm] = useState<NoteFormState>(DEFAULT_FORM);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
+  const [pickTimeFor, setPickTimeFor] = useState<{ noteId: string; suggestion: ConvertNoteToEventResponse } | null>(null);
 
   const { data, isLoading, refetch } = useListNotes({ category: activeCategory || undefined });
   const allNotes = data?.notes ?? [];
@@ -77,11 +79,26 @@ export default function NotesScreen() {
       onError() { Alert.alert("Error", "Failed to convert note to task."); },
     },
   });
-  const addToCalendar = useCreateCalendarEvent({
+  const addToCalendar = useConvertNoteToEvent({
     mutation: {
-      onSuccess() {
-        qc.invalidateQueries({ queryKey: getListCalendarEventsQueryKey() });
-        Alert.alert("Added to calendar", "An event was created from this note for the next hour.");
+      onSuccess(res, variables) {
+        if (res.status === "created" && res.event) {
+          qc.invalidateQueries({ queryKey: getListCalendarEventsQueryKey() });
+          const when = new Date(res.event.startsAt).toLocaleString(undefined, {
+            weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+          });
+          Alert.alert("Added to calendar", `${res.event.title} on ${when}.`);
+          return;
+        }
+        if (res.status === "no_calendar") {
+          Alert.alert(
+            "No calendar connected",
+            res.spokenReply ?? "Connect a Google calendar in Settings before adding events from notes.",
+          );
+          return;
+        }
+        // needs_datetime — open the picker
+        setPickTimeFor({ noteId: variables.id, suggestion: res });
       },
       onError() { Alert.alert("Error", "Failed to create calendar event from note."); },
     },
@@ -393,18 +410,7 @@ export default function NotesScreen() {
               <TouchableOpacity
                 style={[s.convertBtn, { backgroundColor: "#eff6ff", borderColor: "#bfdbfe" }]}
                 disabled={addToCalendar.isPending}
-                onPress={() => {
-                  const start = new Date(Date.now() + 60 * 60 * 1000);
-                  const end = new Date(start.getTime() + 60 * 60 * 1000);
-                  addToCalendar.mutate({
-                    data: {
-                      title: detailNote.title?.trim() || detailNote.body.slice(0, 80) || "Note",
-                      description: detailNote.body,
-                      startsAt: start.toISOString(),
-                      endsAt: end.toISOString(),
-                    },
-                  });
-                }}
+                onPress={() => addToCalendar.mutate({ id: detailNote.id, data: {} })}
               >
                 <Feather name="calendar" size={16} color="#3b82f6" />
                 <Text style={{ color: "#3b82f6", fontWeight: "600", marginLeft: 8 }}>
@@ -442,8 +448,113 @@ export default function NotesScreen() {
           </View>
         )}
       </Modal>
+
+      <PickEventTimeModal
+        visible={!!pickTimeFor}
+        suggestion={pickTimeFor?.suggestion ?? null}
+        onCancel={() => setPickTimeFor(null)}
+        isPending={addToCalendar.isPending}
+        onConfirm={(startsAt) => {
+          if (!pickTimeFor) return;
+          addToCalendar.mutate({
+            id: pickTimeFor.noteId,
+            data: {
+              startsAt: startsAt.toISOString(),
+              title: pickTimeFor.suggestion.suggestedTitle ?? null,
+              location: pickTimeFor.suggestion.suggestedLocation ?? null,
+              audience: pickTimeFor.suggestion.suggestedAudience ?? null,
+              durationMinutes: pickTimeFor.suggestion.suggestedDurationMinutes ?? null,
+            },
+          });
+          setPickTimeFor(null);
+        }}
+        colors={colors}
+      />
     </View>
   );
+}
+
+function PickEventTimeModal({
+  visible, suggestion, onCancel, onConfirm, isPending, colors,
+}: {
+  visible: boolean;
+  suggestion: ConvertNoteToEventResponse | null;
+  onCancel: () => void;
+  onConfirm: (startsAt: Date) => void;
+  isPending: boolean;
+  colors: ReturnType<typeof useColors>;
+}) {
+  const presets = buildTimePresets();
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onCancel}>
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={{
+          flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+          paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16,
+          borderBottomWidth: 1, borderBottomColor: colors.border,
+        }}>
+          <TouchableOpacity onPress={onCancel}>
+            <Text style={{ fontSize: 16, color: colors.mutedForeground }}>Cancel</Text>
+          </TouchableOpacity>
+          <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>Pick a time</Text>
+          <View style={{ width: 50 }} />
+        </View>
+        <ScrollView style={{ flex: 1, paddingHorizontal: 20, paddingTop: 16 }}>
+          <Text style={{ color: colors.mutedForeground, fontSize: 14, marginBottom: 4 }}>
+            {suggestion?.spokenReply ?? "Pick when this should happen."}
+          </Text>
+          {suggestion?.suggestedTitle && (
+            <Text style={{ color: colors.text, fontSize: 15, fontWeight: "600", marginBottom: 16 }}>
+              {suggestion.suggestedTitle}
+            </Text>
+          )}
+          <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.8, color: colors.mutedForeground, marginBottom: 8, textTransform: "uppercase" }}>
+            Quick picks
+          </Text>
+          {presets.map((p) => (
+            <TouchableOpacity
+              key={p.label}
+              style={{
+                paddingVertical: 14, paddingHorizontal: 16,
+                borderRadius: 10, borderWidth: 1, borderColor: colors.border,
+                backgroundColor: colors.card, marginBottom: 8,
+                flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+              }}
+              disabled={isPending}
+              onPress={() => onConfirm(p.date)}
+            >
+              <Text style={{ color: colors.text, fontSize: 15, fontWeight: "500" }}>{p.label}</Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>
+                {p.date.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+              </Text>
+            </TouchableOpacity>
+          ))}
+          {isPending && <Text style={{ color: colors.mutedForeground, marginTop: 12, textAlign: "center" }}>Adding…</Text>}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+function buildTimePresets(): Array<{ label: string; date: Date }> {
+  const now = new Date();
+  function at(daysFromNow: number, hour: number, minute = 0): Date {
+    const d = new Date(now);
+    d.setDate(d.getDate() + daysFromNow);
+    d.setHours(hour, minute, 0, 0);
+    return d;
+  }
+  const inOneHour = new Date(now.getTime() + 60 * 60 * 1000);
+  inOneHour.setMinutes(0, 0, 0);
+  inOneHour.setHours(inOneHour.getHours() + 1);
+  return [
+    { label: "In 1 hour", date: new Date(now.getTime() + 60 * 60 * 1000) },
+    { label: "Tonight 7 PM", date: at(0, 19) },
+    { label: "Tomorrow 9 AM", date: at(1, 9) },
+    { label: "Tomorrow 6 PM", date: at(1, 18) },
+    { label: "This weekend (Sat 10 AM)", date: at((6 - now.getDay() + 7) % 7 || 7, 10) },
+    { label: "Next week (Mon 9 AM)", date: at(((1 - now.getDay() + 7) % 7) || 7, 9) },
+  ];
 }
 
 function DetailRow({ label, value, colors }: { label: string; value: string; colors: ReturnType<typeof useColors> }) {

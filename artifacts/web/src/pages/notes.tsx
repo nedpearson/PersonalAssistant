@@ -6,12 +6,13 @@ import {
   useUpdateNote,
   useDeleteNote,
   useConvertNoteToTask,
-  useConvertNoteToEventPlaceholder,
+  useConvertNoteToEvent,
   useConvertNoteToGrocery,
   getListNotesQueryKey,
   getListTasksQueryKey,
+  getListCalendarEventsQueryKey,
 } from "@workspace/api-client-react";
-import type { NoteItem } from "@workspace/api-client-react";
+import type { NoteItem, ConvertNoteToEventResponse } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   FileText, Plus, Edit3, Trash2, Loader2, X, Mic, Sparkles, Globe, Pin,
@@ -332,10 +333,32 @@ function NoteDetailDrawer({
     },
   });
 
-  const convertToEvent = useConvertNoteToEventPlaceholder({
+  const [pickTimeFor, setPickTimeFor] = useState<{ noteId: string; suggestion: ConvertNoteToEventResponse } | null>(null);
+
+  const convertToEvent = useConvertNoteToEvent({
     mutation: {
-      onSuccess(data) {
-        toast({ title: data.message ?? "Calendar event feature coming soon" });
+      onSuccess(data, variables) {
+        if (data.status === "created" && data.event) {
+          qc.invalidateQueries({ queryKey: getListCalendarEventsQueryKey() });
+          const when = new Date(data.event.startsAt).toLocaleString(undefined, {
+            weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+          });
+          toast({ title: "Added to calendar", description: `${data.event.title} on ${when}` });
+          return;
+        }
+        if (data.status === "no_calendar") {
+          toast({
+            title: "No calendar connected",
+            description: data.spokenReply ?? "Connect a Google calendar in Settings before adding events from notes.",
+            variant: "destructive",
+          });
+          return;
+        }
+        // needs_datetime — open the picker dialog
+        setPickTimeFor({ noteId: variables.id, suggestion: data });
+      },
+      onError() {
+        toast({ title: "Failed to create calendar event from note", variant: "destructive" });
       },
     },
   });
@@ -348,9 +371,31 @@ function NoteDetailDrawer({
     },
   });
 
-  if (!note) return null;
+  if (!note) return (
+    <PickEventTimeDialog
+      open={!!pickTimeFor}
+      suggestion={pickTimeFor?.suggestion ?? null}
+      isPending={convertToEvent.isPending}
+      onCancel={() => setPickTimeFor(null)}
+      onConfirm={(startsAt) => {
+        if (!pickTimeFor) return;
+        convertToEvent.mutate({
+          id: pickTimeFor.noteId,
+          data: {
+            startsAt: startsAt.toISOString(),
+            title: pickTimeFor.suggestion.suggestedTitle ?? null,
+            location: pickTimeFor.suggestion.suggestedLocation ?? null,
+            audience: pickTimeFor.suggestion.suggestedAudience ?? null,
+            durationMinutes: pickTimeFor.suggestion.suggestedDurationMinutes ?? null,
+          },
+        });
+        setPickTimeFor(null);
+      }}
+    />
+  );
 
   return (
+    <>
     <DetailDrawer
       open={!!note}
       onClose={onClose}
@@ -396,7 +441,7 @@ function NoteDetailDrawer({
             <button
               className="flex items-center gap-1.5 rounded-md bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-100 transition-colors"
               disabled={convertToEvent.isPending}
-              onClick={() => convertToEvent.mutate({ id: note.id })}
+              onClick={() => convertToEvent.mutate({ id: note.id, data: {} })}
             >
               {convertToEvent.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Calendar className="h-3.5 w-3.5" />}
               Calendar event
@@ -490,7 +535,151 @@ function NoteDetailDrawer({
         </div>
       </div>
     </DetailDrawer>
+    <PickEventTimeDialog
+      open={!!pickTimeFor}
+      suggestion={pickTimeFor?.suggestion ?? null}
+      isPending={convertToEvent.isPending}
+      onCancel={() => setPickTimeFor(null)}
+      onConfirm={(startsAt) => {
+        if (!pickTimeFor) return;
+        convertToEvent.mutate({
+          id: pickTimeFor.noteId,
+          data: {
+            startsAt: startsAt.toISOString(),
+            title: pickTimeFor.suggestion.suggestedTitle ?? null,
+            location: pickTimeFor.suggestion.suggestedLocation ?? null,
+            audience: pickTimeFor.suggestion.suggestedAudience ?? null,
+            durationMinutes: pickTimeFor.suggestion.suggestedDurationMinutes ?? null,
+          },
+        });
+        setPickTimeFor(null);
+      }}
+    />
+    </>
   );
+}
+
+function PickEventTimeDialog({
+  open, suggestion, onCancel, onConfirm, isPending,
+}: {
+  open: boolean;
+  suggestion: ConvertNoteToEventResponse | null;
+  onCancel: () => void;
+  onConfirm: (startsAt: Date) => void;
+  isPending: boolean;
+}) {
+  const [customValue, setCustomValue] = useState("");
+  useEffect(() => {
+    if (!open) { setCustomValue(""); return; }
+    const seed = suggestion?.suggestedStartsAt
+      ? new Date(suggestion.suggestedStartsAt)
+      : nextHourMark();
+    setCustomValue(toLocalInputValue(seed));
+  }, [open, suggestion]);
+
+  const presets = buildEventTimePresets();
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onCancel(); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Pick a time</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <p className="text-sm text-zinc-600">
+            {suggestion?.spokenReply ?? "When should this be on your calendar?"}
+          </p>
+          {suggestion?.suggestedTitle && (
+            <p className="text-sm font-medium text-zinc-900">{suggestion.suggestedTitle}</p>
+          )}
+
+          <div>
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+              Quick picks
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {presets.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  disabled={isPending}
+                  className="flex flex-col items-start rounded-md border border-zinc-200 bg-white px-3 py-2 text-left hover:bg-zinc-50 transition-colors disabled:opacity-60"
+                  onClick={() => onConfirm(p.date)}
+                >
+                  <span className="text-sm font-medium text-zinc-900">{p.label}</span>
+                  <span className="text-[11px] text-zinc-500">
+                    {p.date.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="note-event-custom">Or pick a specific time</Label>
+            <input
+              id="note-event-custom"
+              type="datetime-local"
+              className="w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              value={customValue}
+              onChange={(e) => setCustomValue(e.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <button
+            className="rounded-md px-4 py-2 text-sm text-zinc-600 hover:bg-zinc-100 transition-colors"
+            onClick={onCancel}
+            disabled={isPending}
+          >
+            Cancel
+          </button>
+          <button
+            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition-colors disabled:opacity-50"
+            disabled={isPending || !customValue}
+            onClick={() => {
+              const d = new Date(customValue);
+              if (Number.isNaN(d.getTime())) return;
+              onConfirm(d);
+            }}
+          >
+            {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add to calendar"}
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function nextHourMark(): Date {
+  const d = new Date();
+  d.setMinutes(0, 0, 0);
+  d.setHours(d.getHours() + 1);
+  return d;
+}
+
+function toLocalInputValue(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function buildEventTimePresets(): Array<{ label: string; date: Date }> {
+  const now = new Date();
+  function at(daysFromNow: number, hour: number, minute = 0): Date {
+    const d = new Date(now);
+    d.setDate(d.getDate() + daysFromNow);
+    d.setHours(hour, minute, 0, 0);
+    return d;
+  }
+  const sat = (6 - now.getDay() + 7) % 7 || 7;
+  const mon = ((1 - now.getDay() + 7) % 7) || 7;
+  return [
+    { label: "In 1 hour", date: new Date(now.getTime() + 60 * 60 * 1000) },
+    { label: "Tonight 7 PM", date: at(0, 19) },
+    { label: "Tomorrow 9 AM", date: at(1, 9) },
+    { label: "Tomorrow 6 PM", date: at(1, 18) },
+    { label: "Saturday 10 AM", date: at(sat, 10) },
+    { label: "Monday 9 AM", date: at(mon, 9) },
+  ];
 }
 
 // ─── Main page ────────────────────────────────────────────────────────────────

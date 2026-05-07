@@ -29,6 +29,8 @@ import type {
   CalendarListResponse,
   CalendarSyncResult,
   ChangePasswordRequest,
+  ConvertNoteToEventRequest,
+  ConvertNoteToEventResponse,
   ConvertNoteToTaskResponse,
   CreateCalendarEventRequest,
   CreateCalendarEventResult,
@@ -4569,43 +4571,50 @@ export const useConvertNoteToTask = <
 };
 
 /**
- * @summary Placeholder — convert note to calendar event (future phase)
+ * Runs the note body through the calendar parser. If a start time is
+found (or supplied in the request body), the event is created via the
+calendar agent. If the note is ambiguous (no time), returns
+`status: "needs_datetime"` along with the parsed `suggestedTitle` /
+`suggestedLocation` so the client can prompt the user to pick a time
+and call this endpoint again with `startsAt`.
+
+ * @summary Convert a note into a calendar event (parses date/time from the note body)
  */
-export const getConvertNoteToEventPlaceholderUrl = (id: string) => {
-  return `/api/notes/${id}/convert-to-event-placeholder`;
+export const getConvertNoteToEventUrl = (id: string) => {
+  return `/api/notes/${id}/convert-to-event`;
 };
 
-export const convertNoteToEventPlaceholder = async (
+export const convertNoteToEvent = async (
   id: string,
+  convertNoteToEventRequest?: ConvertNoteToEventRequest,
   options?: RequestInit,
-): Promise<PlaceholderResponse> => {
-  return customFetch<PlaceholderResponse>(
-    getConvertNoteToEventPlaceholderUrl(id),
-    {
-      ...options,
-      method: "POST",
-    },
-  );
+): Promise<ConvertNoteToEventResponse> => {
+  return customFetch<ConvertNoteToEventResponse>(getConvertNoteToEventUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(convertNoteToEventRequest),
+  });
 };
 
-export const getConvertNoteToEventPlaceholderMutationOptions = <
+export const getConvertNoteToEventMutationOptions = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
+    Awaited<ReturnType<typeof convertNoteToEvent>>,
     TError,
-    { id: string },
+    { id: string; data: BodyType<ConvertNoteToEventRequest> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
+  Awaited<ReturnType<typeof convertNoteToEvent>>,
   TError,
-  { id: string },
+  { id: string; data: BodyType<ConvertNoteToEventRequest> },
   TContext
 > => {
-  const mutationKey = ["convertNoteToEventPlaceholder"];
+  const mutationKey = ["convertNoteToEvent"];
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
@@ -4615,44 +4624,45 @@ export const getConvertNoteToEventPlaceholderMutationOptions = <
     : { mutation: { mutationKey }, request: undefined };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
-    { id: string }
+    Awaited<ReturnType<typeof convertNoteToEvent>>,
+    { id: string; data: BodyType<ConvertNoteToEventRequest> }
   > = (props) => {
-    const { id } = props ?? {};
+    const { id, data } = props ?? {};
 
-    return convertNoteToEventPlaceholder(id, requestOptions);
+    return convertNoteToEvent(id, data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type ConvertNoteToEventPlaceholderMutationResult = NonNullable<
-  Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>
+export type ConvertNoteToEventMutationResult = NonNullable<
+  Awaited<ReturnType<typeof convertNoteToEvent>>
 >;
-
-export type ConvertNoteToEventPlaceholderMutationError = ErrorType<unknown>;
+export type ConvertNoteToEventMutationBody =
+  BodyType<ConvertNoteToEventRequest>;
+export type ConvertNoteToEventMutationError = ErrorType<unknown>;
 
 /**
- * @summary Placeholder — convert note to calendar event (future phase)
+ * @summary Convert a note into a calendar event (parses date/time from the note body)
  */
-export const useConvertNoteToEventPlaceholder = <
+export const useConvertNoteToEvent = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
+    Awaited<ReturnType<typeof convertNoteToEvent>>,
     TError,
-    { id: string },
+    { id: string; data: BodyType<ConvertNoteToEventRequest> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
-  Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
+  Awaited<ReturnType<typeof convertNoteToEvent>>,
   TError,
-  { id: string },
+  { id: string; data: BodyType<ConvertNoteToEventRequest> },
   TContext
 > => {
-  return useMutation(getConvertNoteToEventPlaceholderMutationOptions(options));
+  return useMutation(getConvertNoteToEventMutationOptions(options));
 };
 
 /**

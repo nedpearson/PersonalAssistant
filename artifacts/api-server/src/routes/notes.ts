@@ -10,6 +10,9 @@ import {
   convertNoteToTask,
   createVoiceTranscriptNote,
 } from "../services/noteService";
+import { parseNoteForCalendar } from "../services/calendar/noteCalendarParserService";
+import { createEventFromSlots, type CreateEventSlots } from "../services/calendar/calendarAgent";
+import { getEventOwnedByUser } from "../services/calendar/calendarService";
 
 const router: IRouter = Router();
 
@@ -160,18 +163,123 @@ router.post("/notes/:id/convert-to-task", requireAuth, async (req, res) => {
   }
 });
 
-// POST /notes/:id/convert-to-event-placeholder
-router.post("/notes/:id/convert-to-event-placeholder", requireAuth, async (req, res) => {
+// POST /notes/:id/convert-to-event
+const convertToEventSchema = z.object({
+  title: z.string().max(500).nullable().optional(),
+  startsAt: z.string().nullable().optional(),
+  endsAt: z.string().nullable().optional(),
+  location: z.string().max(500).nullable().optional(),
+  audience: z.enum(["personal", "family"]).nullable().optional(),
+  durationMinutes: z.number().int().positive().max(60 * 24).nullable().optional(),
+});
+router.post("/notes/:id/convert-to-event", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
+  const noteId = String(req.params.id);
+  const parsed = convertToEventSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
+    return;
+  }
   try {
-    const note = await getNote((req as AuthRequest).userId, String(req.params.id));
+    const note = await getNote(userId, noteId);
     if (!note) {
       res.status(404).json({ error: "NotFound", message: "Note not found" });
       return;
     }
-    res.json({ ok: true, placeholder: true, message: "Calendar event creation coming in a future update", note });
+
+    // If the client supplied a confirmed startsAt, skip parsing.
+    let slots: CreateEventSlots;
+    let confidence: number | null = null;
+    if (parsed.data.startsAt) {
+      slots = {
+        title: parsed.data.title ?? note.title ?? (note.body.slice(0, 80) || "Note"),
+        startsAt: parsed.data.startsAt,
+        endsAt: parsed.data.endsAt ?? null,
+        location: parsed.data.location ?? null,
+        description: note.body,
+        audience: parsed.data.audience ?? null,
+        durationMinutes: parsed.data.durationMinutes ?? null,
+      };
+    } else {
+      const extracted = await parseNoteForCalendar(userId, note.body, note.title);
+      confidence = extracted.confidence;
+      if (!extracted.startsAt) {
+        // Ambiguous — ask the client to prompt the user for a time.
+        res.status(200).json({
+          status: "needs_datetime",
+          spokenReply: "I couldn't find a time in that note — pick one and I'll add it.",
+          event: null,
+          suggestedTitle: extracted.title ?? note.title ?? (note.body.slice(0, 80) || null),
+          suggestedStartsAt: null,
+          suggestedEndsAt: null,
+          suggestedLocation: extracted.location,
+          suggestedAudience: extracted.audience,
+          suggestedDurationMinutes: extracted.durationMinutes,
+          confidence,
+        });
+        return;
+      }
+      slots = {
+        title: extracted.title ?? note.title ?? (note.body.slice(0, 80) || "Note"),
+        startsAt: extracted.startsAt,
+        endsAt: extracted.endsAt,
+        location: extracted.location,
+        description: note.body,
+        audience: extracted.audience,
+        durationMinutes: extracted.durationMinutes,
+      };
+    }
+
+    const result = await createEventFromSlots(userId, slots);
+    if (result.status === "created" && result.eventId) {
+      const detail = await getEventOwnedByUser(userId, result.eventId);
+      res.status(201).json({
+        status: "created",
+        spokenReply: result.spokenReply,
+        event: detail,
+        suggestedTitle: null,
+        suggestedStartsAt: null,
+        suggestedEndsAt: null,
+        suggestedLocation: null,
+        suggestedAudience: null,
+        suggestedDurationMinutes: null,
+        confidence,
+      });
+      return;
+    }
+
+    if (result.status === "no_calendar") {
+      res.status(200).json({
+        status: "no_calendar",
+        spokenReply: result.spokenReply,
+        event: null,
+        suggestedTitle: typeof slots.title === "string" ? slots.title : null,
+        suggestedStartsAt: typeof slots.startsAt === "string" ? slots.startsAt : null,
+        suggestedEndsAt: typeof slots.endsAt === "string" ? slots.endsAt : null,
+        suggestedLocation: slots.location ?? null,
+        suggestedAudience: slots.audience ?? null,
+        suggestedDurationMinutes: slots.durationMinutes ?? null,
+        confidence,
+      });
+      return;
+    }
+
+    // Any other agent status (e.g. needs_datetime fall-through) → ask user.
+    res.status(200).json({
+      status: "needs_datetime",
+      spokenReply: result.spokenReply,
+      event: null,
+      suggestedTitle: typeof slots.title === "string" ? slots.title : null,
+      suggestedStartsAt: typeof slots.startsAt === "string" ? slots.startsAt : null,
+      suggestedEndsAt: typeof slots.endsAt === "string" ? slots.endsAt : null,
+      suggestedLocation: slots.location ?? null,
+      suggestedAudience: slots.audience ?? null,
+      suggestedDurationMinutes: slots.durationMinutes ?? null,
+      confidence,
+    });
   } catch (err) {
-    req.log.error({ err }, "convert note to event placeholder failed");
-    res.status(500).json({ error: "InternalError", message: "Failed" });
+    req.log.error({ err }, "convert note to event failed");
+    res.status(500).json({ error: "InternalError", message: "Failed to convert note to event" });
   }
 });
 
