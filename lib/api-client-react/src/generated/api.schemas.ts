@@ -970,6 +970,150 @@ export interface DoorDashDraftWithLink {
   items: DoorDashDraftItemDetail[];
 }
 
+export interface ParseGroceryPhraseRequest {
+  text: string;
+  apply?: boolean;
+}
+
+export interface ParsedGroceryItem {
+  name: string;
+  quantity: number;
+  unit?: string | null;
+  category?: string | null;
+  confidence: number;
+}
+
+export type ParsedGroceryPhraseMode =
+  (typeof ParsedGroceryPhraseMode)[keyof typeof ParsedGroceryPhraseMode];
+
+export const ParsedGroceryPhraseMode = {
+  add: "add",
+  out_of: "out_of",
+  remove: "remove",
+} as const;
+
+export interface ParsedGroceryPhrase {
+  mode: ParsedGroceryPhraseMode;
+  items: ParsedGroceryItem[];
+  confidence: number;
+}
+
+export type GroceryAgentItemResultAction =
+  (typeof GroceryAgentItemResultAction)[keyof typeof GroceryAgentItemResultAction];
+
+export const GroceryAgentItemResultAction = {
+  created: "created",
+  merged: "merged",
+  skipped: "skipped",
+  removed: "removed",
+  needs_confirmation: "needs_confirmation",
+  duplicate: "duplicate",
+} as const;
+
+export interface GroceryAgentItemResult {
+  name: string;
+  quantity: number;
+  unit?: string | null;
+  category?: string | null;
+  confidence: number;
+  action: GroceryAgentItemResultAction;
+  groceryItemId?: string;
+}
+
+export type GroceryAgentResultMode =
+  (typeof GroceryAgentResultMode)[keyof typeof GroceryAgentResultMode];
+
+export const GroceryAgentResultMode = {
+  add: "add",
+  out_of: "out_of",
+  remove: "remove",
+} as const;
+
+export interface GroceryAgentResult {
+  listId: string;
+  mode: GroceryAgentResultMode;
+  items: GroceryAgentItemResult[];
+  createdCount: number;
+  mergedCount: number;
+  needsConfirmation: GroceryAgentItemResult[];
+  spokenSummary: string;
+}
+
+export interface ParseGroceryPhraseResponse {
+  parsed: ParsedGroceryPhrase;
+  applied: boolean;
+  result?: GroceryAgentResult;
+}
+
+export interface BuildGroceryDraftItem {
+  name: string;
+  quantity?: number;
+  unit?: string;
+  groceryItemId?: string;
+}
+
+export type BuildGroceryDraftRequestSubstitutionPolicy =
+  (typeof BuildGroceryDraftRequestSubstitutionPolicy)[keyof typeof BuildGroceryDraftRequestSubstitutionPolicy];
+
+export const BuildGroceryDraftRequestSubstitutionPolicy = {
+  best_match: "best_match",
+  specific_only: "specific_only",
+  no_substitutions: "no_substitutions",
+  contact_me: "contact_me",
+} as const;
+
+export type BuildGroceryDraftRequestHandoffMode =
+  (typeof BuildGroceryDraftRequestHandoffMode)[keyof typeof BuildGroceryDraftRequestHandoffMode];
+
+export const BuildGroceryDraftRequestHandoffMode = {
+  official_api: "official_api",
+  deeplink: "deeplink",
+  share_sheet: "share_sheet",
+  apple_reminders_export: "apple_reminders_export",
+  manual_handoff: "manual_handoff",
+} as const;
+
+export interface BuildGroceryDraftRequest {
+  items?: BuildGroceryDraftItem[];
+  storePreference?: string;
+  storeId?: string;
+  deliveryAddress?: string;
+  substitutionPolicy?: BuildGroceryDraftRequestSubstitutionPolicy;
+  handoffMode?: BuildGroceryDraftRequestHandoffMode;
+  notes?: string;
+}
+
+export type GroceryDraftResultStatus =
+  (typeof GroceryDraftResultStatus)[keyof typeof GroceryDraftResultStatus];
+
+export const GroceryDraftResultStatus = {
+  draft: "draft",
+  not_configured: "not_configured",
+} as const;
+
+export type GroceryDraftResultHandoffMode =
+  (typeof GroceryDraftResultHandoffMode)[keyof typeof GroceryDraftResultHandoffMode];
+
+export const GroceryDraftResultHandoffMode = {
+  official_api: "official_api",
+  deeplink: "deeplink",
+  share_sheet: "share_sheet",
+  apple_reminders_export: "apple_reminders_export",
+  manual_handoff: "manual_handoff",
+} as const;
+
+export interface GroceryDraftResult {
+  status: GroceryDraftResultStatus;
+  draftId?: string;
+  storeName: string | null;
+  storeId: string | null;
+  itemCount: number;
+  handoffMode: GroceryDraftResultHandoffMode;
+  deepLinkUrl?: string;
+  shareText?: string;
+  spokenReply: string;
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;

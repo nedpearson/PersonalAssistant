@@ -7,6 +7,13 @@
  *   - Deletions — require explicit confirmation (no delete intent here).
  */
 import * as grocery from "../groceryService";
+import { runGroceryAgent } from "./groceryAgent";
+import {
+  buildDoorDashGroceryDraft,
+  HANDOFF_MODES,
+  type HandoffMode,
+  type SubstitutionPolicy,
+} from "../doordash/doordashGroceryAgent";
 import * as tasks from "../taskService";
 import * as reminders from "../reminderService";
 import * as notes from "../noteService";
@@ -63,22 +70,91 @@ export async function executeIntent(
   try {
     switch (intent) {
       case "add_grocery_item": {
-        const name = asString(slots.name);
-        if (!name) return { status: "needs_confirmation", spokenReply: "What item should I add?" };
-        const list = await grocery.getOrCreateDefaultList(userId);
-        const item = await grocery.createGroceryItem(userId, {
-          listId: list.id,
-          name,
-          quantity: asNumber(slots.quantity) ?? 1,
-          unit: asString(slots.unit),
-        });
+        // Multi-item natural-language path. The classifier may emit either
+        // a "phrase" (raw text) or a pre-parsed "items" array; we prefer the
+        // raw phrase + run our own LLM parser for consistency, but fall back
+        // to slots.name for older Siri payloads.
+        const phrase = asString(slots.phrase) ?? asString(slots.name) ?? rawText;
+        const result = await runGroceryAgent(userId, phrase);
+        if (result.createdCount + result.mergedCount === 0) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: result.spokenSummary,
+            data: { needsConfirmation: result.needsConfirmation },
+            deepLink: lifeflowLink("groceries"),
+          };
+        }
+        const firstCreated = result.items.find((r) => r.action === "created" || r.action === "merged");
         return {
           status: "executed",
-          spokenReply: classified.reply ?? `Added ${name} to your grocery list.`,
+          spokenReply: classified.reply ?? result.spokenSummary,
           objectType: "grocery_item",
-          objectId: item.id,
-          deepLink: lifeflowLink(`grocery/${item.id}`),
-          data: { name, listId: list.id },
+          objectId: firstCreated?.groceryItemId,
+          deepLink: lifeflowLink(`grocery/${firstCreated?.groceryItemId ?? ""}`),
+          data: { listId: result.listId, items: result.items, createdCount: result.createdCount, mergedCount: result.mergedCount },
+        };
+      }
+
+      case "repeat_last_groceries": {
+        const list = await grocery.getOrCreateDefaultList(userId);
+        const repeated = await grocery.repeatLastWeek(userId, list.id);
+        if (repeated.added === 0) {
+          return {
+            status: "executed",
+            spokenReply: "I couldn't find any groceries from last week to repeat.",
+            deepLink: lifeflowLink("groceries"),
+          };
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Added ${repeated.added} item${repeated.added === 1 ? "" : "s"} from last week to your list.`,
+          objectType: "grocery_list",
+          objectId: list.id,
+          deepLink: lifeflowLink(`grocery/list/${list.id}`),
+          data: { listId: list.id, addedCount: repeated.added },
+        };
+      }
+
+      case "build_doordash_grocery_order": {
+        const handoffSlot = asString(slots.handoffMode);
+        const handoffMode: HandoffMode = (HANDOFF_MODES as readonly string[]).includes(handoffSlot ?? "")
+          ? (handoffSlot as HandoffMode)
+          : "deeplink";
+        const subSlot = asString(slots.substitutionPolicy);
+        const substitutionPolicy: SubstitutionPolicy =
+          subSlot === "specific_only" || subSlot === "no_substitutions" || subSlot === "contact_me"
+            ? subSlot
+            : "best_match";
+        const result = await buildDoorDashGroceryDraft({
+          userId,
+          handoffMode,
+          substitutionPolicy,
+          deliveryAddress: asString(slots.deliveryAddress) ?? null,
+          storePreference: asString(slots.storePreference) ?? null,
+          source: "siri",
+        });
+        if (result.status === "not_configured") {
+          return { status: "needs_confirmation", spokenReply: result.spokenReply };
+        }
+        if (result.itemCount === 0) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: result.spokenReply,
+            deepLink: lifeflowLink("groceries"),
+          };
+        }
+        return {
+          status: "draft",
+          spokenReply: classified.reply ?? result.spokenReply,
+          objectType: "doordash_draft",
+          objectId: result.draftId,
+          deepLink: result.deepLinkUrl ?? lifeflowLink(`doordash/draft/${result.draftId}`),
+          data: {
+            handoffMode: result.handoffMode,
+            itemCount: result.itemCount,
+            storeName: result.storeName,
+            shareText: result.shareText,
+          },
         };
       }
 

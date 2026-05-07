@@ -36,8 +36,32 @@ import {
   updateGroceryTemplateItem,
   deleteGroceryTemplateItem,
 } from "../services/groceryTemplateService";
+import { parseGroceryPhrase } from "../services/voice/groceryParserService";
+import { runGroceryAgent } from "../services/voice/groceryAgent";
 
 const router: IRouter = Router();
+
+// ─── Voice / parser endpoints ───────────────────────────────────────────────
+
+const parsePhraseSchema = z.object({
+  text: z.string().min(1).max(2000),
+  apply: z.boolean().optional(),
+});
+
+router.post("/grocery/parse", requireAuth, async (req, res) => {
+  const auth = req as AuthRequest;
+  const userId = auth.userId;
+  const parsedBody = parsePhraseSchema.safeParse(req.body);
+  if (!parsedBody.success) {
+    return res.status(422).json({ error: "ValidationError", message: parsedBody.error.message });
+  }
+  const phrase = await parseGroceryPhrase(parsedBody.data.text);
+  if (!parsedBody.data.apply) {
+    return res.json({ parsed: phrase, applied: false });
+  }
+  const result = await runGroceryAgent(userId, parsedBody.data.text, phrase);
+  return res.json({ parsed: phrase, applied: true, result });
+});
 
 // ─── Schemas ──────────────────────────────────────────────────────────────────
 

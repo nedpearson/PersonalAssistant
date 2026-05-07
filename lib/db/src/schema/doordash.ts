@@ -98,6 +98,13 @@ export const doordashOrderDraftsTable = pgTable(
     subtotalCents: integer("subtotal_cents").notNull().default(0),
     currency: varchar("currency", { length: 8 }).notNull().default("USD"),
     notes: text("notes"),
+    deliveryAddress: text("delivery_address"),
+    substitutionPolicy: varchar("substitution_policy", { length: 32 })
+      .notNull()
+      .default("best_match"),
+    handoffMode: varchar("handoff_mode", { length: 32 })
+      .notNull()
+      .default("deeplink"),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
     handoffAt: timestamp("handoff_at", { withTimezone: true }),
     ...syncCols,

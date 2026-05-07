@@ -11,8 +11,59 @@ import {
   doordashHandoffLogsTable,
 } from "@workspace/db/schema";
 import { requireAuth, type AuthRequest } from "../middleware/requireAuth";
+import {
+  buildDoorDashGroceryDraft,
+  HANDOFF_MODES,
+  type HandoffMode,
+  type SubstitutionPolicy,
+} from "../services/doordash/doordashGroceryAgent";
 
 const router: IRouter = Router();
+
+// ─── Grocery draft route ────────────────────────────────────────────────────
+
+const groceryDraftItemSchema = z.object({
+  name: z.string().min(1).max(512),
+  quantity: z.number().positive().optional(),
+  unit: z.string().max(32).optional(),
+  groceryItemId: z.string().uuid().optional(),
+});
+
+const groceryDraftSchema = z.object({
+  items: z.array(groceryDraftItemSchema).max(200).optional(),
+  storePreference: z.string().max(255).optional(),
+  storeId: z.string().max(128).optional(),
+  deliveryAddress: z.string().max(512).optional(),
+  substitutionPolicy: z
+    .enum(["best_match", "specific_only", "no_substitutions", "contact_me"])
+    .optional(),
+  handoffMode: z.enum(HANDOFF_MODES as unknown as [HandoffMode, ...HandoffMode[]]).optional(),
+  notes: z.string().max(1000).optional(),
+});
+
+router.post("/doordash/grocery-draft", requireAuth, async (req, res) => {
+  const auth = req as AuthRequest;
+  const userId = auth.userId;
+  const parsed = groceryDraftSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(422).json({ error: "ValidationError", message: parsed.error.message });
+  }
+  const result = await buildDoorDashGroceryDraft({
+    userId,
+    items: parsed.data.items,
+    storePreference: parsed.data.storePreference ?? null,
+    storeId: parsed.data.storeId ?? null,
+    deliveryAddress: parsed.data.deliveryAddress ?? null,
+    substitutionPolicy: parsed.data.substitutionPolicy as SubstitutionPolicy | undefined,
+    handoffMode: parsed.data.handoffMode,
+    notes: parsed.data.notes ?? null,
+    source: "web",
+  });
+  if (result.status === "not_configured") {
+    return res.status(501).json({ status: result.status, message: result.spokenReply });
+  }
+  return res.status(201).json(result);
+});
 
 // ─── Schemas ────────────────────────────────────────────────────────────────
 

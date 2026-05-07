@@ -2,6 +2,8 @@ import { openai } from "@workspace/integrations-openai-ai-server";
 
 export const SUPPORTED_INTENTS = [
   "add_grocery_item",
+  "repeat_last_groceries",
+  "build_doordash_grocery_order",
   "create_task",
   "create_reminder",
   "create_calendar_event",
@@ -46,7 +48,14 @@ ${SUPPORTED_INTENTS.join(", ")}
 Return STRICT JSON: { "intent": "<one>", "confidence": 0..1, "slots": { ... }, "reply": "<short spoken reply>" }
 
 Slot guidance:
-- add_grocery_item: { "name": string, "quantity"?: number, "unit"?: string }
+- add_grocery_item: { "phrase": string (the raw spoken phrase, e.g. "milk and eggs", "we're out of paper towels"),
+    "items"?: [{ "name": string, "quantity"?: number, "unit"?: string, "category"?: string }] (optional pre-parse) }
+    Use this for ANY phrase that adds/needs/runs-out-of grocery items (single OR multi-item). Always set "phrase".
+- repeat_last_groceries: {} ("repeat last week's groceries", "reorder the usuals")
+- build_doordash_grocery_order: { "handoffMode"?: "official_api"|"deeplink"|"share_sheet"|"apple_reminders_export"|"manual_handoff",
+    "substitutionPolicy"?: "best_match"|"specific_only"|"no_substitutions"|"contact_me",
+    "deliveryAddress"?: string, "storePreference"?: string }
+    ("add groceries to DoorDash", "build my DoorDash grocery order"). Default handoffMode is "deeplink".
 - create_task: { "title": string, "dueDate"?: ISO8601, "priority"?: 0..4, "category"?: string }
 - create_reminder: { "title": string, "remindAt": ISO8601 }
 - create_calendar_event: { "title": string, "startsAt": ISO8601, "endsAt"?: ISO8601, "location"?: string,

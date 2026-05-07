@@ -2140,6 +2140,66 @@ paths:
 
   # ─── DoorDash Voice extensions ────────────────────────────────────────────────
 
+  /grocery/parse:
+    post:
+      operationId: parseGroceryPhrase
+      tags: [grocery]
+      summary: Parse a natural-language grocery phrase (optionally apply to default list)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParseGroceryPhraseRequest"
+      responses:
+        "200":
+          description: Parsed phrase (and apply result if requested)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParseGroceryPhraseResponse"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /doordash/grocery-draft:
+    post:
+      operationId: buildDoorDashGroceryDraft
+      tags: [doordash]
+      summary: Build a DoorDash grocery draft from pending items (or explicit items) with a chosen handoff mode
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuildGroceryDraftRequest"
+      responses:
+        "201":
+          description: Draft created with handoff payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroceryDraftResult"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "501":
+          description: Handoff mode not configured (e.g. official_api)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /doordash/parse-order:
     post:
       operationId: parseDoorDashOrder
@@ -4156,3 +4216,169 @@ components:
           items:
             $ref: "#/components/schemas/DoorDashDraftItemDetail"
       required: [id, createdAt, items, deepLinkUrl]
+
+    # ─── Grocery Voice schemas ────────────────────────────────────────────────
+    ParseGroceryPhraseRequest:
+      type: object
+      properties:
+        text:
+          type: string
+        apply:
+          type: boolean
+          default: false
+      required: [text]
+
+    ParsedGroceryItem:
+      type: object
+      properties:
+        name:
+          type: string
+        quantity:
+          type: number
+          default: 1
+        unit:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        confidence:
+          type: number
+      required: [name, quantity, confidence]
+
+    ParsedGroceryPhrase:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [add, out_of, remove]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParsedGroceryItem"
+        confidence:
+          type: number
+      required: [mode, items, confidence]
+
+    GroceryAgentItemResult:
+      type: object
+      properties:
+        name:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        confidence:
+          type: number
+        action:
+          type: string
+          enum: [created, merged, skipped, removed, needs_confirmation, duplicate]
+        groceryItemId:
+          type: string
+          format: uuid
+      required: [name, quantity, confidence, action]
+
+    GroceryAgentResult:
+      type: object
+      properties:
+        listId:
+          type: string
+          format: uuid
+        mode:
+          type: string
+          enum: [add, out_of, remove]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroceryAgentItemResult"
+        createdCount:
+          type: integer
+        mergedCount:
+          type: integer
+        needsConfirmation:
+          type: array
+          items:
+            $ref: "#/components/schemas/GroceryAgentItemResult"
+        spokenSummary:
+          type: string
+      required: [listId, mode, items, createdCount, mergedCount, needsConfirmation, spokenSummary]
+
+    ParseGroceryPhraseResponse:
+      type: object
+      properties:
+        parsed:
+          $ref: "#/components/schemas/ParsedGroceryPhrase"
+        applied:
+          type: boolean
+        result:
+          $ref: "#/components/schemas/GroceryAgentResult"
+      required: [parsed, applied]
+
+    BuildGroceryDraftItem:
+      type: object
+      properties:
+        name:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+        groceryItemId:
+          type: string
+          format: uuid
+      required: [name]
+
+    BuildGroceryDraftRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BuildGroceryDraftItem"
+        storePreference:
+          type: string
+        storeId:
+          type: string
+        deliveryAddress:
+          type: string
+        substitutionPolicy:
+          type: string
+          enum: [best_match, specific_only, no_substitutions, contact_me]
+        handoffMode:
+          type: string
+          enum: [official_api, deeplink, share_sheet, apple_reminders_export, manual_handoff]
+        notes:
+          type: string
+
+    GroceryDraftResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [draft, not_configured]
+        draftId:
+          type: string
+          format: uuid
+        storeName:
+          type: string
+          nullable: true
+        storeId:
+          type: string
+          nullable: true
+        itemCount:
+          type: integer
+        handoffMode:
+          type: string
+          enum: [official_api, deeplink, share_sheet, apple_reminders_export, manual_handoff]
+        deepLinkUrl:
+          type: string
+        shareText:
+          type: string
+        spokenReply:
+          type: string
+      required: [status, storeName, storeId, itemCount, handoffMode, spokenReply]

@@ -21,6 +21,7 @@ import type {
   ApplyGroceryTemplateRequest,
   ApplyTemplateResult,
   AuthResponse,
+  BuildGroceryDraftRequest,
   CalendarAttendeeResponse,
   CalendarEventDetailResponse,
   CalendarEventListResponse,
@@ -59,6 +60,7 @@ import type {
   GetItemsForListParams,
   GroceryCategoryListResponse,
   GroceryCategoryResponse,
+  GroceryDraftResult,
   GroceryItemListResponse,
   GroceryItemResponse,
   GroceryListDetailResponse,
@@ -91,6 +93,8 @@ import type {
   OpenaiMessage,
   OpenaiSendMessageBody,
   ParseDoorDashOrderRequest,
+  ParseGroceryPhraseRequest,
+  ParseGroceryPhraseResponse,
   ParsedDoorDashOrder,
   PlaceholderResponse,
   RefreshRequest,
@@ -7969,6 +7973,180 @@ export function useListVoiceCaptures<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Parse a natural-language grocery phrase (optionally apply to default list)
+ */
+export const getParseGroceryPhraseUrl = () => {
+  return `/api/grocery/parse`;
+};
+
+export const parseGroceryPhrase = async (
+  parseGroceryPhraseRequest: ParseGroceryPhraseRequest,
+  options?: RequestInit,
+): Promise<ParseGroceryPhraseResponse> => {
+  return customFetch<ParseGroceryPhraseResponse>(getParseGroceryPhraseUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(parseGroceryPhraseRequest),
+  });
+};
+
+export const getParseGroceryPhraseMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof parseGroceryPhrase>>,
+    TError,
+    { data: BodyType<ParseGroceryPhraseRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof parseGroceryPhrase>>,
+  TError,
+  { data: BodyType<ParseGroceryPhraseRequest> },
+  TContext
+> => {
+  const mutationKey = ["parseGroceryPhrase"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof parseGroceryPhrase>>,
+    { data: BodyType<ParseGroceryPhraseRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return parseGroceryPhrase(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ParseGroceryPhraseMutationResult = NonNullable<
+  Awaited<ReturnType<typeof parseGroceryPhrase>>
+>;
+export type ParseGroceryPhraseMutationBody =
+  BodyType<ParseGroceryPhraseRequest>;
+export type ParseGroceryPhraseMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Parse a natural-language grocery phrase (optionally apply to default list)
+ */
+export const useParseGroceryPhrase = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof parseGroceryPhrase>>,
+    TError,
+    { data: BodyType<ParseGroceryPhraseRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof parseGroceryPhrase>>,
+  TError,
+  { data: BodyType<ParseGroceryPhraseRequest> },
+  TContext
+> => {
+  return useMutation(getParseGroceryPhraseMutationOptions(options));
+};
+
+/**
+ * @summary Build a DoorDash grocery draft from pending items (or explicit items) with a chosen handoff mode
+ */
+export const getBuildDoorDashGroceryDraftUrl = () => {
+  return `/api/doordash/grocery-draft`;
+};
+
+export const buildDoorDashGroceryDraft = async (
+  buildGroceryDraftRequest: BuildGroceryDraftRequest,
+  options?: RequestInit,
+): Promise<GroceryDraftResult> => {
+  return customFetch<GroceryDraftResult>(getBuildDoorDashGroceryDraftUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(buildGroceryDraftRequest),
+  });
+};
+
+export const getBuildDoorDashGroceryDraftMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof buildDoorDashGroceryDraft>>,
+    TError,
+    { data: BodyType<BuildGroceryDraftRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof buildDoorDashGroceryDraft>>,
+  TError,
+  { data: BodyType<BuildGroceryDraftRequest> },
+  TContext
+> => {
+  const mutationKey = ["buildDoorDashGroceryDraft"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof buildDoorDashGroceryDraft>>,
+    { data: BodyType<BuildGroceryDraftRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return buildDoorDashGroceryDraft(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type BuildDoorDashGroceryDraftMutationResult = NonNullable<
+  Awaited<ReturnType<typeof buildDoorDashGroceryDraft>>
+>;
+export type BuildDoorDashGroceryDraftMutationBody =
+  BodyType<BuildGroceryDraftRequest>;
+export type BuildDoorDashGroceryDraftMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Build a DoorDash grocery draft from pending items (or explicit items) with a chosen handoff mode
+ */
+export const useBuildDoorDashGroceryDraft = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof buildDoorDashGroceryDraft>>,
+    TError,
+    { data: BodyType<BuildGroceryDraftRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof buildDoorDashGroceryDraft>>,
+  TError,
+  { data: BodyType<BuildGroceryDraftRequest> },
+  TContext
+> => {
+  return useMutation(getBuildDoorDashGroceryDraftMutationOptions(options));
+};
 
 /**
  * @summary Parse a natural-language DoorDash order without executing

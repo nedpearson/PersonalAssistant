@@ -1886,6 +1886,114 @@ export const ListVoiceCapturesResponse = zod.object({
 });
 
 /**
+ * @summary Parse a natural-language grocery phrase (optionally apply to default list)
+ */
+export const parseGroceryPhraseBodyApplyDefault = false;
+
+export const ParseGroceryPhraseBody = zod.object({
+  text: zod.string(),
+  apply: zod.boolean().default(parseGroceryPhraseBodyApplyDefault),
+});
+
+export const parseGroceryPhraseResponseParsedItemsItemQuantityDefault = 1;
+
+export const ParseGroceryPhraseResponse = zod.object({
+  parsed: zod.object({
+    mode: zod.enum(["add", "out_of", "remove"]),
+    items: zod.array(
+      zod.object({
+        name: zod.string(),
+        quantity: zod
+          .number()
+          .default(parseGroceryPhraseResponseParsedItemsItemQuantityDefault),
+        unit: zod.string().nullish(),
+        category: zod.string().nullish(),
+        confidence: zod.number(),
+      }),
+    ),
+    confidence: zod.number(),
+  }),
+  applied: zod.boolean(),
+  result: zod
+    .object({
+      listId: zod.string().uuid(),
+      mode: zod.enum(["add", "out_of", "remove"]),
+      items: zod.array(
+        zod.object({
+          name: zod.string(),
+          quantity: zod.number(),
+          unit: zod.string().nullish(),
+          category: zod.string().nullish(),
+          confidence: zod.number(),
+          action: zod.enum([
+            "created",
+            "merged",
+            "skipped",
+            "removed",
+            "needs_confirmation",
+            "duplicate",
+          ]),
+          groceryItemId: zod.string().uuid().optional(),
+        }),
+      ),
+      createdCount: zod.number(),
+      mergedCount: zod.number(),
+      needsConfirmation: zod.array(
+        zod.object({
+          name: zod.string(),
+          quantity: zod.number(),
+          unit: zod.string().nullish(),
+          category: zod.string().nullish(),
+          confidence: zod.number(),
+          action: zod.enum([
+            "created",
+            "merged",
+            "skipped",
+            "removed",
+            "needs_confirmation",
+            "duplicate",
+          ]),
+          groceryItemId: zod.string().uuid().optional(),
+        }),
+      ),
+      spokenSummary: zod.string(),
+    })
+    .optional(),
+});
+
+/**
+ * @summary Build a DoorDash grocery draft from pending items (or explicit items) with a chosen handoff mode
+ */
+export const BuildDoorDashGroceryDraftBody = zod.object({
+  items: zod
+    .array(
+      zod.object({
+        name: zod.string(),
+        quantity: zod.number().optional(),
+        unit: zod.string().optional(),
+        groceryItemId: zod.string().uuid().optional(),
+      }),
+    )
+    .optional(),
+  storePreference: zod.string().optional(),
+  storeId: zod.string().optional(),
+  deliveryAddress: zod.string().optional(),
+  substitutionPolicy: zod
+    .enum(["best_match", "specific_only", "no_substitutions", "contact_me"])
+    .optional(),
+  handoffMode: zod
+    .enum([
+      "official_api",
+      "deeplink",
+      "share_sheet",
+      "apple_reminders_export",
+      "manual_handoff",
+    ])
+    .optional(),
+  notes: zod.string().optional(),
+});
+
+/**
  * @summary Parse a natural-language DoorDash order without executing
  */
 export const ParseDoorDashOrderBody = zod.object({
