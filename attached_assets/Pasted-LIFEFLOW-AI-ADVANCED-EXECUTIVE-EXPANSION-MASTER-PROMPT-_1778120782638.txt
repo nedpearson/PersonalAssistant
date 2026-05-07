@@ -1,0 +1,674 @@
+LIFEFLOW AI — ADVANCED EXECUTIVE EXPANSION MASTER PROMPT
+
+Continue building LifeFlow AI beyond the current completed phases.
+
+Current state:
+- synced desktop + mobile architecture exists
+- Siri/App Intents architecture exists
+- DoorDash ordering exists
+- Waze/Google Maps navigation exists
+- Google Calendar/Gmail integrations exist
+- grocery/tasks/reminders/notes/calendar/family systems exist
+- sync engine exists
+
+Now expand LifeFlow AI into a best-in-class AI-powered life operating system.
+
+==================================================
+1. AI EXECUTIVE ORCHESTRATOR
+==================================================
+
+Build the Executive AI Orchestrator layer.
+
+Purpose:
+- master AI brain
+- multi-agent coordinator
+- autonomous workflow engine
+- life optimization engine
+- context-aware assistant
+- self-healing orchestration layer
+
+Create:
+- executiveOrchestratorService
+- aiDelegationService
+- contextAggregationService
+- workflowCoordinatorService
+- aiDecisionEngine
+- aiRecoveryEngine
+
+The orchestrator must:
+- route commands to specialized agents
+- aggregate context across modules
+- optimize schedules
+- optimize errands
+- optimize meal planning
+- optimize reminders
+- optimize travel timing
+- detect conflicts
+- detect overload
+- detect forgotten tasks
+- detect missing groceries
+- suggest automation opportunities
+
+Example:
+User says:
+“Siri, I’m running late for practice.”
+
+System:
+- detects practice event
+- calculates ETA
+- opens Waze
+- predicts late arrival
+- suggests notifying family/coach
+- suggests leaving immediately
+- adjusts downstream schedule
+
+==================================================
+2. REALTIME LIFE TIMELINE ENGINE
+==================================================
+
+Build a unified realtime timeline engine.
+
+Aggregate:
+- calendar events
+- tasks
+- reminders
+- alarms
+- timers
+- DoorDash orders
+- navigation
+- groceries
+- meals
+- school events
+- pickups/dropoffs
+- Gmail events
+- notes
+- automations
+
+Create:
+- lifeTimelineService
+- realtimeScheduleEngine
+- leaveNowPredictionService
+- overloadDetectionService
+- timelineOptimizationService
+
+Features:
+- “what’s next”
+- leave-by intelligence
+- travel-aware scheduling
+- conflict detection
+- schedule balancing
+- daily optimization
+
+==================================================
+3. SMART FAMILY OPERATING SYSTEM
+==================================================
+
+Expand family coordination.
+
+Build:
+- co-parent coordination
+- shared family schedules
+- pickup/dropoff management
+- school coordination
+- child profiles
+- sports/activity tracking
+- custody schedule logic
+- shared reminders
+- shared groceries
+- shared meal planning
+- family notifications
+
+Create:
+- familyCoordinationService
+- childScheduleService
+- pickupDropoffService
+- custodyScheduleService
+- familyNotificationService
+
+==================================================
+4. SMART LOCATION + TRAFFIC ENGINE
+==================================================
+
+Expand Waze and Google Maps intelligence.
+
+Integrate:
+- Waze deep links
+- Google Maps directions
+- travel-time estimation
+- traffic-aware leave reminders
+- recurring destination learning
+- pickup/dropoff optimization
+
+Create:
+- smartNavigationService
+- etaPredictionService
+- routeOptimizationService
+- leaveReminderService
+- frequentDestinationService
+
+Commands:
+“Siri, when should I leave?”
+“Siri, navigate to practice.”
+“Siri, open Waze to school.”
+“Siri, open Google Maps to my next event.”
+
+==================================================
+5. ADVANCED DOORDASH + FOOD INTELLIGENCE
+==================================================
+
+Expand DoorDash intelligence beyond ordering.
+
+Features:
+- restaurant memory
+- reorder intelligence
+- budget-aware ordering
+- family favorites
+- dietary preferences
+- grocery-vs-delivery recommendations
+- meal-vs-order decisions
+- dinner optimization
+
+Create:
+- doordashIntelligenceService
+- restaurantRecommendationService
+- foodBudgetService
+- reorderPredictionService
+- mealVsDeliveryEngine
+
+Examples:
+“Siri, what’s the cheapest dinner option tonight?”
+“Siri, reorder my usual lunch.”
+“Siri, order dinner for the kids.”
+
+==================================================
+6. LIFEFLOW MEMORY ENGINE
+==================================================
+
+Build long-term AI memory.
+
+Remember:
+- family aliases
+- grocery habits
+- meal patterns
+- favorite restaurants
+- navigation patterns
+- pickup routines
+- recurring tasks
+- calendar patterns
+- preferred reminders
+- trusted contacts
+
+Create:
+- memoryEngineService
+- preferenceMemoryService
+- aliasResolutionService
+- patternLearningService
+
+Requirements:
+- transparent memory
+- editable memory
+- removable memory
+- synced across devices
+
+==================================================
+7. PREDICTIVE AI ASSISTANT
+==================================================
+
+Build predictive intelligence.
+
+Predict:
+- forgotten groceries
+- missing bills
+- running late
+- meal gaps
+- schedule conflicts
+- low pantry inventory
+- recurring purchases
+- missed reminders
+
+Create:
+- predictiveAssistantService
+- conflictPredictionService
+- groceryPredictionService
+- pantryPredictionService
+- latenessPredictionService
+
+==================================================
+8. SMART GMAIL AGENT
+==================================================
+
+Expand Gmail intelligence.
+
+Detect:
+- school events
+- appointments
+- bills
+- sports schedules
+- reminders
+- deadlines
+- RSVP requests
+
+Create:
+- gmailExtractionService
+- schoolEmailAgent
+- appointmentDetectionService
+- billDetectionService
+- emailActionRecommendationService
+
+Examples:
+“School concert Friday at 6 detected.”
+“Add to family calendar?”
+“Bill due Friday detected.”
+“Create reminder?”
+
+==================================================
+9. LIFEFLOW AUTOMATION BUILDER
+==================================================
+
+Build advanced automations.
+
+Users must be able to create:
+IF:
+- school email arrives
+
+THEN:
+- create reminder
+- create calendar event
+- create leave reminder
+- notify spouse
+- add to timeline
+
+Create:
+- automationBuilderService
+- workflowAutomationEngine
+- automationTemplateService
+- automationExecutionService
+
+Frontend:
+- visual workflow builder
+- automation templates
+- AI-generated automation suggestions
+
+==================================================
+10. VOICE CONTEXT MEMORY
+==================================================
+
+Build conversational memory.
+
+Examples:
+“Siri, order my usual.”
+“Siri, navigate there.”
+“Siri, add the normal groceries.”
+“Siri, order dinner again.”
+
+The system must resolve context intelligently.
+
+Create:
+- voiceContextMemoryService
+- contextualResolutionEngine
+- conversationalContinuationService
+
+==================================================
+11. AI SAFETY + CONFIDENCE ENGINE
+==================================================
+
+Build AI safety infrastructure.
+
+Features:
+- confidence scoring
+- approval gates
+- risky action detection
+- financial action restrictions
+- delete confirmations
+- order confirmations
+- email-send confirmations
+
+Create:
+- aiSafetyService
+- confidenceScoringService
+- riskyActionDetectionService
+- approvalGateService
+
+==================================================
+12. LIVE ACTIVITIES + DYNAMIC ISLAND
+==================================================
+
+Build iPhone Live Activities support.
+
+Use for:
+- timers
+- navigation
+- DoorDash orders
+- reminders
+- next event
+- leave-now prompts
+
+Create:
+- liveActivityService
+- dynamicIslandService
+
+==================================================
+13. APPLE WATCH INTEGRATION
+==================================================
+
+Build Apple Watch support.
+
+Features:
+- quick grocery add
+- voice notes
+- next event
+- reminders
+- leave alerts
+- DoorDash status
+- pickup reminders
+
+Create:
+- appleWatchService
+- watchSyncService
+- watchCommandService
+
+==================================================
+14. CARPLAY INTEGRATION
+==================================================
+
+Build CarPlay support.
+
+Features:
+- navigation
+- next event
+- pickup reminders
+- leave reminders
+- voice-only interactions
+- safe driving mode
+
+Create:
+- carplayService
+- drivingModeService
+- carplayNavigationService
+
+==================================================
+15. REALTIME PUSH ENGINE
+==================================================
+
+Build realtime event infrastructure.
+
+Use:
+- websocket/realtime sync
+- push notifications
+- event streaming
+- background workers
+
+Create:
+- realtimeEventService
+- websocketGateway
+- pushEventService
+- backgroundQueueService
+
+==================================================
+16. DESKTOP COMMAND CENTER
+==================================================
+
+Build a true executive desktop command center.
+
+Features:
+- AI command history
+- sync diagnostics
+- automation monitor
+- grocery intelligence
+- navigation board
+- family schedule board
+- DoorDash board
+- Gmail intelligence
+- analytics
+
+Create:
+- desktopCommandCenterService
+- diagnosticsDashboardService
+- adminAnalyticsService
+
+==================================================
+17. SELF-HEALING + VALIDATION ENGINE
+==================================================
+
+Build self-healing infrastructure.
+
+Detect:
+- failed sync
+- expired OAuth
+- broken integrations
+- failed AI execution
+- failed commands
+- retry opportunities
+
+Create:
+- selfHealingService
+- oauthRecoveryService
+- syncRecoveryService
+- failedCommandRecoveryService
+- validationEngineService
+
+==================================================
+18. OFFLINE-FIRST MOBILE ENGINE
+==================================================
+
+Expand offline support.
+
+Must support offline:
+- grocery adds
+- voice capture
+- task creation
+- reminders
+- notes
+- command queueing
+
+Create:
+- offlineQueueService
+- offlineSyncEngine
+- reconnectReconciliationService
+
+==================================================
+19. PREMIUM UX + AI DESIGN SYSTEM
+==================================================
+
+Upgrade UX to premium quality.
+
+Target quality:
+- Apple
+- Linear
+- Notion
+- Arc
+- Superhuman
+
+Build:
+- luxury dark mode
+- motion system
+- command-first UX
+- ultra-fast mobile UX
+- accessibility
+- microinteractions
+
+Create:
+- aiLayoutArchitect
+- designQaService
+- motionSystemService
+- accessibilityAuditService
+
+==================================================
+20. MONETIZATION + SUBSCRIPTION ENGINE
+==================================================
+
+Build monetization infrastructure.
+
+Plans:
+- Free
+- Pro
+- Family
+- Executive
+- Enterprise
+
+Premium features:
+- advanced AI
+- family coordination
+- predictive intelligence
+- advanced automations
+- unlimited integrations
+- premium DoorDash workflows
+
+Use:
+- Stripe subscriptions
+- usage metering
+- AI credit tracking
+- feature flags
+
+Create:
+- billingService
+- subscriptionService
+- aiUsageMeteringService
+- featureFlagService
+
+==================================================
+21. LIFE IMPORT + ONBOARDING ENGINE
+==================================================
+
+Build onboarding intelligence.
+
+Import:
+- Google Calendar
+- Gmail
+- contacts
+- reminders
+- DoorDash history
+- favorite locations
+
+Auto-create:
+- schedules
+- family profiles
+- grocery templates
+- reminder suggestions
+- navigation routines
+
+Create:
+- onboardingImportService
+- lifePatternBootstrapService
+- accountInitializationService
+
+==================================================
+22. AI ANALYTICS + LIFE INSIGHTS
+==================================================
+
+Build analytics and insights.
+
+Track:
+- busiest days
+- spending
+- grocery trends
+- travel time
+- DoorDash usage
+- missed tasks
+- family coordination efficiency
+
+Create:
+- analyticsService
+- lifeInsightsService
+- behaviorAnalyticsEngine
+
+==================================================
+23. SUPER ADMIN + DEBUG CENTER
+==================================================
+
+Build advanced diagnostics.
+
+Features:
+- command replay
+- sync diagnostics
+- AI reasoning logs
+- DoorDash handoff logs
+- Siri execution logs
+- Waze handoff logs
+- Google webhook logs
+- failed queue replay
+- retry tools
+
+Create:
+- debugCenterService
+- commandReplayService
+- integrationLogService
+
+==================================================
+24. MULTI-AGENT EXECUTION PIPELINE
+==================================================
+
+Implement specialized AI agents.
+
+Agents:
+- Master Orchestrator
+- Voice Intent Agent
+- Calendar Agent
+- Gmail Agent
+- Grocery Agent
+- Meal Planner Agent
+- DoorDash Agent
+- Navigation Agent
+- Family Agent
+- Automation Agent
+- Prediction Agent
+- Safety Agent
+- Validation Agent
+- Sync Agent
+- UX Agent
+- Self-Healing Agent
+
+Requirements:
+- centralized orchestration
+- typed contracts
+- retry logic
+- confidence gating
+- validation passes
+- audit logs
+
+==================================================
+25. EXECUTIVE HARDENING PASS
+==================================================
+
+Perform final executive production audit.
+
+Audit:
+- Siri
+- DoorDash
+- Waze
+- Google Maps
+- Google Home
+- Gmail
+- Google Calendar
+- sync
+- offline mode
+- AI routing
+- automations
+- family coordination
+- notifications
+- subscriptions
+- analytics
+- security
+- mobile UX
+- desktop UX
+
+Then:
+- optimize performance
+- optimize battery usage
+- improve AI routing
+- improve onboarding
+- improve sync reliability
+- improve animations
+- remove dead states
+- improve command accuracy
+
+FINAL REQUIREMENTS:
+- no placeholders
+- no dead buttons
+- no fake integrations
+- no broken sync
+- no auto-payment
+- no unsafe automation
+- no hidden memory
+- no sensitive logging
+- fully production-ready
