@@ -21,14 +21,14 @@ Production-scoping assumptions for this repo: `NODE_ENV=production` in deployed 
 - **Public webhook caller → voice execution boundary** — Google Home / IFTTT / Zapier-style callers reach public signed webhook endpoints that can drive state-changing voice actions. Signature verification, replay protection, and credential lifecycle controls are critical here.
 - **Browser → shared-origin artifact boundary** — the web app and mobile landing/static pages are path-mounted on the same deployment origin. Any XSS or third-party script execution on one artifact can threaten tokens and sessions used by another artifact on that origin.
 - **API → PostgreSQL boundary** — the API has broad access to all user tables. Missing per-user filters or global tables create immediate cross-account exposure.
-- **API → external-service boundary** — the server calls OpenAI, Replit Connectors/Google services, and DoorDash-related handoff flows. These boundaries must not allow SSRF-like abuse, secret disclosure, or cross-user mixing of external identities.
+- **API → external-service boundary** — the server calls OpenAI, Replit Connectors/Google services, and DoorDash-related handoff flows. These boundaries must not allow SSRF-like abuse, secret disclosure, or cross-user mixing of external identities. Any Google connector acquisition must remain explicitly bound to the requesting application user rather than a shared deployment-level identity.
 - **Server → environment/secrets boundary** — production secrets and deployment metadata are available to server code and must never be exposed to clients, logs, or generated artifacts.
 - **Production → dev-only boundary** — `artifacts/mockup-sandbox/`, local build scripts, and generated code are out of scope unless a production runtime path actually consumes them unsafely.
 
 ## Scan Anchors
 
 - **Production entry points**: `artifacts/api-server/src/app.ts`, `artifacts/api-server/src/routes/*.ts`, `artifacts/mobile/server/serve.js`, `artifacts/web/src/App.tsx`, `artifacts/web/src/context/AuthContext.tsx`, `artifacts/mobile/context/AuthContext.tsx`
-- **Highest-risk areas**: auth/session issuance and refresh, `requireAuth`, `/api/openai/*`, `/api/google-home/*`, `/api/integrations/webhook/voice-command`, voice action execution, sync/audit data exposure, same-origin script execution on web/mobile artifacts
+- **Highest-risk areas**: auth/session issuance and refresh, `requireAuth`, `/api/openai/*`, `/api/google-home/*`, `/api/integrations/webhook/voice-command`, voice action execution, `artifacts/api-server/src/services/gmail.ts`, `artifacts/api-server/src/services/googleCalendar.ts`, sync/audit data exposure, same-origin script execution on web/mobile artifacts
 - **Public surfaces**: `GET /api/healthz`, `GET /api/system/info`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/google-home/command`, `POST /api/integrations/webhook/voice-command`, mobile `/`, `/manifest`, and static asset paths
 - **Authenticated/admin surfaces**: most domain routes are authenticated per-user surfaces; no explicit admin surface is currently implemented
 - **Usually dev-only**: `artifacts/mockup-sandbox/`, `artifacts/mobile/scripts/build.js`, generated clients/schemas unless a runtime path consumes their output unsafely
@@ -37,7 +37,7 @@ Production-scoping assumptions for this repo: `NODE_ENV=production` in deployed 
 
 ### Spoofing
 
-LifeFlow AI relies on bearer JWTs for authenticated API access and on per-user HMAC credentials for public external voice webhooks. The application must validate access tokens and their bound session state on every protected request, keep signing material secret, and ensure any webhook caller proves possession of current per-user webhook credentials. Any credential minted from an authenticated session must remain tied to the user's security lifecycle rather than surviving independently after revocation-sensitive events.
+LifeFlow AI relies on bearer JWTs for authenticated API access, per-user Google connector grants for Gmail/Calendar access, and per-user HMAC credentials for public external voice webhooks. The application must validate access tokens and their bound session state on every protected request, keep signing material secret, ensure connector-backed Google calls are made on behalf of the correct LifeFlow user, and ensure any webhook caller proves possession of current per-user webhook credentials. Any credential minted from an authenticated session must remain tied to the user's security lifecycle rather than surviving independently after revocation-sensitive events.
 
 ### Tampering
 
@@ -45,7 +45,7 @@ Untrusted clients and webhook callers can submit text that feeds directly into a
 
 ### Information Disclosure
 
-The application stores unusually sensitive, aggregated life-management data, including email content, schedule context, addresses, family details, and behavioral history. Every API route and table access path must enforce strict per-user isolation. Public status and landing-page responses must reveal only minimal metadata, while logs, sync events, notification metadata, and AI conversation stores must be treated as sensitive because they can contain PII or transcripts. Same-origin script execution is especially dangerous because the web app keeps bearer tokens in browser storage.
+The application stores unusually sensitive, aggregated life-management data, including email content, schedule context, addresses, family details, and behavioral history. Every API route and table access path must enforce strict per-user isolation, and connector-backed Google reads/writes must not collapse multiple LifeFlow users onto one external mailbox or calendar. Public status and landing-page responses must reveal only minimal metadata, while logs, sync events, notification metadata, AI conversation stores, and external voice command logs must be treated as sensitive because they can contain PII or transcripts. Same-origin script execution is especially dangerous because the web app keeps bearer tokens in browser storage.
 
 ### Denial of Service
 
