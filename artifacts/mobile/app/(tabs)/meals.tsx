@@ -30,10 +30,12 @@ import {
   getGetMealPlanQueryKey,
   getListRecipesQueryKey,
   getListGroceryItemsQueryKey,
+  getMissingIngredients,
 } from "@workspace/api-client-react";
 import type {
   MealPlanEntryItem,
   MealPlanItem,
+  MissingIngredient,
   Recipe,
   CreateMealPlanEntryRequestMealType,
 } from "@workspace/api-client-react";
@@ -99,13 +101,29 @@ export default function MealsScreen() {
   const recipes: Recipe[] = (recipesQuery.data?.recipes ?? []) as Recipe[];
 
   const cookable = useFindCookableRecipes();
+  const plannedRecipeIdsKey = useMemo(
+    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))).sort().join(","),
+    [entries],
+  );
   useEffect(() => {
     cookable.mutate({ data: {} });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weekStartStr, plannedRecipeIdsKey]);
   const cookableNames = new Set<string>(
     (cookable.data?.cookableNow ?? []).map((r: { name: string }) => r.name),
   );
+  const missingByRecipeId = useMemo(() => {
+    const m = new Map<string, number>();
+    const buckets = [
+      cookable.data?.cookableNow ?? [],
+      cookable.data?.almostCookable ?? [],
+      cookable.data?.others ?? [],
+    ];
+    for (const bucket of buckets) {
+      for (const r of bucket) m.set(r.recipeId, r.missingCount);
+    }
+    return m;
+  }, [cookable.data]);
 
   const invalidatePlan = () => {
     void qc.invalidateQueries({ queryKey: getListMealPlansQueryKey() });
@@ -201,39 +219,125 @@ export default function MealsScreen() {
       onError: () => Alert.alert("Error", "Could not order week's missing on DoorDash."),
     },
   });
-  const bulkPushMissing = usePushMissingToGroceriesBulk({
-    mutation: {
-      onSuccess: (res) => {
-        void qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
-        const total = res.totalAdded ?? 0;
-        const recipeCount = (res.results ?? []).filter((r) => r.status !== "not_found").length;
-        Alert.alert(
-          total > 0 ? "Sent to groceries" : "Already cookable",
-          total > 0
-            ? `Added ${total} missing item${total === 1 ? "" : "s"} across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}.`
-            : "Nothing was missing for this week — you can cook them all now!",
-        );
-      },
-      onError: () => Alert.alert("Error", "Could not send week's missing ingredients."),
-    },
-  });
-  const pushMissing = usePushMissingToGroceries({
-    mutation: {
-      onSuccess: (res) => {
-        void qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
-        const added = res.addedCount ?? 0;
-        Alert.alert(
-          "Sent to groceries",
-          added > 0 ? `Added ${added} missing item${added === 1 ? "" : "s"} to your default list.` : "Nothing was missing — you can cook this now!",
-        );
-      },
-      onError: () => Alert.alert("Error", "Could not push missing ingredients."),
-    },
-  });
+  const pushMissing = usePushMissingToGroceries();
 
   const [picker, setPicker] = useState<{ date: string; mealType: string } | null>(null);
   const [search, setSearch] = useState("");
   const filteredRecipes = recipes.filter((r) => !search.trim() || r.name.toLowerCase().includes(search.toLowerCase()));
+
+  // ----- Send-missing preview state (mirror of web) -----
+  type PreviewRecipe = { recipeId: string; recipeName: string; missing: MissingIngredient[] };
+  const [preview, setPreview] = useState<{
+    scopeLabel: string;
+    loading: boolean;
+    submitting: boolean;
+    recipes: PreviewRecipe[];
+    failedCount: number;
+    selected: Set<string>;
+  } | null>(null);
+
+  function selectionKey(recipeId: string, name: string): string {
+    return `${recipeId}::${name.toLowerCase().trim()}`;
+  }
+
+  function plannedRecipeIdsForDay(dateStr: string): string[] {
+    return Array.from(
+      new Set(entries.filter((e) => e.scheduledDate === dateStr && e.recipeId).map((e) => e.recipeId!)),
+    );
+  }
+  const weekRecipeIds = useMemo(
+    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))),
+    [entries],
+  );
+  function plannedRecipeIdsForWeek(): string[] {
+    return weekRecipeIds;
+  }
+
+  async function openSendPreview(recipeIds: string[], scopeLabel: string) {
+    const ids = Array.from(new Set(recipeIds));
+    if (ids.length === 0) {
+      Alert.alert("Nothing planned", `No recipes planned for ${scopeLabel}.`);
+      return;
+    }
+    setPreview({ scopeLabel, loading: true, submitting: false, recipes: [], failedCount: 0, selected: new Set() });
+    const results = await Promise.all(
+      ids.map(async (id) => {
+        try {
+          const data = await getMissingIngredients(id);
+          return { ok: true as const, data };
+        } catch {
+          return { ok: false as const };
+        }
+      }),
+    );
+    const recipesOut: PreviewRecipe[] = [];
+    const selected = new Set<string>();
+    let failedCount = 0;
+    for (const r of results) {
+      if (!r.ok) { failedCount += 1; continue; }
+      recipesOut.push({ recipeId: r.data.recipeId, recipeName: r.data.recipeName, missing: r.data.missing });
+      for (const m of r.data.missing) selected.add(selectionKey(r.data.recipeId, m.name));
+    }
+    setPreview({ scopeLabel, loading: false, submitting: false, recipes: recipesOut, failedCount, selected });
+  }
+
+  function togglePreviewItem(recipeId: string, name: string) {
+    setPreview((prev) => {
+      if (!prev) return prev;
+      const next = new Set(prev.selected);
+      const k = selectionKey(recipeId, name);
+      if (next.has(k)) next.delete(k); else next.add(k);
+      return { ...prev, selected: next };
+    });
+  }
+
+  function toggleAllForRecipe(recipeId: string, missing: MissingIngredient[], on: boolean) {
+    setPreview((prev) => {
+      if (!prev) return prev;
+      const next = new Set(prev.selected);
+      for (const m of missing) {
+        const k = selectionKey(recipeId, m.name);
+        if (on) next.add(k); else next.delete(k);
+      }
+      return { ...prev, selected: next };
+    });
+  }
+
+  async function confirmPreviewSend() {
+    if (!preview) return;
+    setPreview({ ...preview, submitting: true });
+    let added = 0;
+    let alreadyCookable = 0;
+    let failed = 0;
+    for (const r of preview.recipes) {
+      const onlyNames = r.missing
+        .map((m) => m.name)
+        .filter((n) => preview.selected.has(selectionKey(r.recipeId, n)));
+      if (onlyNames.length === 0) continue;
+      try {
+        const res = await pushMissing.mutateAsync({ data: { recipeId: r.recipeId, onlyNames } });
+        if ((res.addedCount ?? 0) > 0) added += res.addedCount ?? 0;
+        else alreadyCookable += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+    cookable.mutate({ data: {} });
+    setPreview(null);
+    if (failed && added === 0 && alreadyCookable === 0) {
+      Alert.alert("Error", "Could not send missing ingredients.");
+      return;
+    }
+    const parts: string[] = [];
+    if (added) parts.push(`Added ${added} item${added === 1 ? "" : "s"} to your grocery list`);
+    if (alreadyCookable) parts.push(`${alreadyCookable} already on your list`);
+    if (failed) parts.push(`${failed} failed`);
+    Alert.alert(
+      added > 0 ? `Sent missing for ${preview.scopeLabel}` : "Nothing added",
+      parts.join("\n") || "No items were selected.",
+    );
+  }
 
   async function handlePick(recipe: Recipe | null, label?: string) {
     if (!picker) return;
@@ -285,30 +389,14 @@ export default function MealsScreen() {
         <Text style={styles.suggestBtnText}>{suggest.isPending ? "Thinking…" : "Suggest meals for this week"}</Text>
       </TouchableOpacity>
 
-      {/* Send week's missing → groceries (bulk) */}
+      {/* Preview week's missing */}
       <TouchableOpacity
-        onPress={() => {
-          const weekDates = new Set(days.map((d) => toIsoDate(d.date)));
-          const recipeIds = Array.from(
-            new Set(
-              entries
-                .filter((e) => weekDates.has(e.scheduledDate) && !!e.recipeId)
-                .map((e) => e.recipeId as string),
-            ),
-          );
-          if (recipeIds.length === 0) {
-            Alert.alert("No planned recipes", "Add a recipe to a slot this week first.");
-            return;
-          }
-          bulkPushMissing.mutate({ data: { recipeIds } });
-        }}
-        disabled={bulkPushMissing.isPending}
-        style={[styles.suggestBtn, { borderColor: "#16a34a" }]}
+        onPress={() => openSendPreview(plannedRecipeIdsForWeek(), "this week")}
+        disabled={preview !== null || plannedRecipeIdsForWeek().length === 0}
+        style={[styles.weekMissingBtn, { borderColor: "#16a34a", opacity: plannedRecipeIdsForWeek().length === 0 ? 0.5 : 1 }]}
       >
         <Feather name="shopping-cart" size={14} color="#16a34a" />
-        <Text style={[styles.suggestBtnText, { color: "#16a34a" }]}>
-          {bulkPushMissing.isPending ? "Sending…" : "Send week's missing to groceries"}
-        </Text>
+        <Text style={styles.weekMissingBtnText}>Preview week's missing</Text>
       </TouchableOpacity>
 
       {/* Order week's missing → DoorDash (bulk) */}
@@ -336,7 +424,6 @@ export default function MealsScreen() {
           {bulkPushDoordash.isPending ? "Ordering…" : "Order week's missing on DoorDash"}
         </Text>
       </TouchableOpacity>
-
       {/* Week nav */}
       <View style={[styles.weekNav, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Pressable onPress={() => setWeekStart((w) => addDays(w, -7))} style={styles.weekBtn}>
@@ -362,6 +449,32 @@ export default function MealsScreen() {
               <Text style={[styles.dayName, { color: colors.foreground }]}>
                 {d.label} · {d.date.getDate()}
               </Text>
+              {(() => {
+                const dateStr = toIsoDate(d.date);
+                const dayRecipeIds = plannedRecipeIdsForDay(dateStr);
+                if (dayRecipeIds.length === 0) return null;
+                const dayResolved = dayRecipeIds.every((id) => missingByRecipeId.has(id));
+                const dayMissing = dayRecipeIds.reduce(
+                  (sum, id) => sum + (missingByRecipeId.get(id) ?? 0),
+                  0,
+                );
+                return (
+                  <TouchableOpacity
+                    onPress={() => openSendPreview(dayRecipeIds, `${d.label} ${d.date.getDate()}`)}
+                    disabled={preview !== null}
+                    style={styles.dayMissingBtn}
+                  >
+                    <Feather name="shopping-cart" size={11} color="#16a34a" />
+                    <Text style={styles.dayMissingBtnText}>
+                      {!dayResolved
+                        ? "Checking…"
+                        : dayMissing > 0
+                          ? `Preview ${dayMissing} missing`
+                          : "Ready to cook"}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })()}
             </View>
             <View style={styles.mealSlots}>
               {MEAL_TYPES.map((m) => {
@@ -393,24 +506,58 @@ export default function MealsScreen() {
                     >
                       {entryLabel(entry)}
                     </Text>
-                    {entry?.recipeId ? (
-                      <View style={{ flexDirection: "row", gap: 4, marginTop: 4 }}>
-                        <TouchableOpacity
-                          onPress={() => pushMissing.mutate({ data: { recipeId: entry.recipeId! } })}
-                          style={styles.pushBtn}
-                        >
-                          <Feather name="shopping-cart" size={10} color="#16a34a" />
-                          <Text style={styles.pushBtnText}>List</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => pushMissingDoordash.mutate({ data: { recipeId: entry.recipeId! } })}
-                          style={[styles.pushBtn, { backgroundColor: "#fee2e2" }]}
-                        >
-                          <Feather name="truck" size={10} color="#dc2626" />
-                          <Text style={[styles.pushBtnText, { color: "#dc2626" }]}>Order</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : null}
+                    {entry?.recipeId ? (() => {
+                      const slotMissing = missingByRecipeId.get(entry.recipeId);
+                      const known = slotMissing !== undefined;
+                      const ready = known && slotMissing === 0;
+                      return (
+                        <>
+                          <View
+                            style={[
+                              styles.missingBadge,
+                              ready
+                                ? { backgroundColor: "#dcfce7" }
+                                : known
+                                  ? { backgroundColor: "#fef3c7" }
+                                  : { backgroundColor: colors.border + "40" },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.missingBadgeText,
+                                {
+                                  color: ready
+                                    ? "#166534"
+                                    : known
+                                      ? "#92400e"
+                                      : colors.mutedForeground,
+                                },
+                              ]}
+                            >
+                              {ready ? "Ready" : known ? `${slotMissing} missing` : "…"}
+                            </Text>
+                          </View>
+                          <View style={{ flexDirection: "row", gap: 4, marginTop: 4 }}>
+                            <TouchableOpacity
+                              onPress={() => openSendPreview([entry.recipeId!], entryLabel(entry))}
+                              disabled={ready || preview !== null}
+                              style={[styles.pushBtn, (ready || preview !== null) && { opacity: 0.4 }]}
+                            >
+                              <Feather name="shopping-cart" size={10} color="#16a34a" />
+                              <Text style={styles.pushBtnText}>List</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => pushMissingDoordash.mutate({ data: { recipeId: entry.recipeId! } })}
+                              disabled={ready || preview !== null}
+                              style={[styles.pushBtn, { backgroundColor: "#fee2e2" }, (ready || preview !== null) && { opacity: 0.4 }]}
+                            >
+                              <Feather name="truck" size={10} color="#dc2626" />
+                              <Text style={[styles.pushBtnText, { color: "#dc2626" }]}>Order</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </>
+                      );
+                    })() : null}
                   </Pressable>
                 );
               })}
@@ -485,6 +632,129 @@ export default function MealsScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Send-missing preview modal */}
+      <Modal visible={!!preview} animationType="slide" transparent onRequestClose={() => preview && !preview.submitting && setPreview(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.background, maxHeight: "85%" }]}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+                  Review missing — {preview?.scopeLabel ?? ""}
+                </Text>
+                <Text style={[styles.previewHint, { color: colors.mutedForeground }]}>
+                  Uncheck items you already have. Only checked items will be added.
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => !preview?.submitting && setPreview(null)}
+                disabled={preview?.submitting}
+              >
+                <Feather name="x" size={22} color={colors.mutedForeground} />
+              </TouchableOpacity>
+            </View>
+            {preview?.loading ? (
+              <View style={{ paddingVertical: 30, alignItems: "center" }}>
+                <ActivityIndicator color={colors.primary} />
+                <Text style={{ color: colors.mutedForeground, marginTop: 8, fontSize: 12 }}>
+                  Checking what's missing…
+                </Text>
+              </View>
+            ) : preview && preview.recipes.length === 0 ? (
+              <Text style={{ color: colors.mutedForeground, textAlign: "center", padding: 20 }}>
+                {preview.failedCount > 0 ? "Could not load missing ingredients." : "No recipes to check."}
+              </Text>
+            ) : preview ? (
+              <ScrollView style={{ maxHeight: 420 }}>
+                {preview.recipes.map((r) => {
+                  if (r.missing.length === 0) {
+                    return (
+                      <View key={r.recipeId} style={[styles.previewRecipeCard, { borderColor: "#86efac", backgroundColor: "#f0fdf4" }]}>
+                        <Text style={[styles.previewRecipeName, { color: "#166534" }]}>{r.recipeName}</Text>
+                        <Text style={{ fontSize: 11, color: "#15803d", marginTop: 2 }}>Ready to cook — nothing missing.</Text>
+                      </View>
+                    );
+                  }
+                  const allChecked = r.missing.every((m) => preview.selected.has(selectionKey(r.recipeId, m.name)));
+                  return (
+                    <View key={r.recipeId} style={[styles.previewRecipeCard, { borderColor: colors.border }]}>
+                      <View style={styles.previewRecipeHeader}>
+                        <Text style={[styles.previewRecipeName, { color: colors.foreground }]} numberOfLines={1}>
+                          {r.recipeName}
+                        </Text>
+                        <TouchableOpacity onPress={() => toggleAllForRecipe(r.recipeId, r.missing, !allChecked)}>
+                          <Text style={{ color: "#f97316", fontSize: 11, fontFamily: "Inter_600SemiBold" }}>
+                            {allChecked ? "Uncheck all" : "Check all"}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                      {r.missing.map((m) => {
+                        const k = selectionKey(r.recipeId, m.name);
+                        const checked = preview.selected.has(k);
+                        return (
+                          <TouchableOpacity
+                            key={k}
+                            onPress={() => togglePreviewItem(r.recipeId, m.name)}
+                            style={styles.previewItemRow}
+                          >
+                            <View style={[styles.previewCheckbox, checked && { backgroundColor: "#16a34a", borderColor: "#16a34a" }]}>
+                              {checked ? <Feather name="check" size={12} color="#fff" /> : null}
+                            </View>
+                            <Text style={[styles.previewItemName, { color: colors.foreground }]} numberOfLines={1}>
+                              {m.name}
+                            </Text>
+                            <Text style={[styles.previewItemMeta, { color: colors.mutedForeground }]}>
+                              {m.quantity}{m.unit ? ` ${m.unit}` : ""}
+                              {m.inPantry && m.pantryQuantity != null ? ` · pantry: ${m.pantryQuantity}` : ""}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  );
+                })}
+                {preview.failedCount > 0 ? (
+                  <Text style={{ color: "#b45309", fontSize: 11, marginTop: 8 }}>
+                    Could not load {preview.failedCount} recipe{preview.failedCount === 1 ? "" : "s"}.
+                  </Text>
+                ) : null}
+              </ScrollView>
+            ) : null}
+            {preview ? (
+              <View style={styles.previewFooter}>
+                <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
+                  {preview.selected.size} item{preview.selected.size === 1 ? "" : "s"} selected
+                </Text>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <TouchableOpacity
+                    onPress={() => !preview.submitting && setPreview(null)}
+                    disabled={preview.submitting}
+                    style={[styles.previewBtn, { borderWidth: 1, borderColor: colors.border }]}
+                  >
+                    <Text style={{ color: colors.foreground, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => void confirmPreviewSend()}
+                    disabled={preview.loading || preview.submitting || preview.selected.size === 0}
+                    style={[
+                      styles.previewBtn,
+                      { backgroundColor: "#16a34a", opacity: preview.loading || preview.submitting || preview.selected.size === 0 ? 0.5 : 1 },
+                    ]}
+                  >
+                    {preview.submitting ? (
+                      <ActivityIndicator color="#fff" size="small" />
+                    ) : (
+                      <Text style={{ color: "#fff", fontSize: 12, fontFamily: "Inter_600SemiBold" }}>
+                        Send {preview.selected.size}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -523,4 +793,20 @@ const styles = StyleSheet.create({
   suggestBtnText: { color: "#f97316", fontFamily: "Inter_600SemiBold", fontSize: 13 },
   pushBtn: { marginTop: 4, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#dcfce7", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
   pushBtnText: { fontSize: 9, fontFamily: "Inter_600SemiBold", color: "#16a34a" },
+  weekMissingBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1, borderRadius: 12, paddingVertical: 10 },
+  weekMissingBtnText: { color: "#16a34a", fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  dayMissingBtn: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#dcfce7", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
+  dayMissingBtnText: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: "#16a34a" },
+  missingBadge: { marginTop: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, alignSelf: "center" },
+  missingBadgeText: { fontSize: 9, fontFamily: "Inter_600SemiBold" },
+  previewHint: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
+  previewRecipeCard: { borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 },
+  previewRecipeHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
+  previewRecipeName: { fontSize: 13, fontFamily: "Inter_600SemiBold", flex: 1, marginRight: 8 },
+  previewItemRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6, gap: 10 },
+  previewCheckbox: { width: 18, height: 18, borderWidth: 1.5, borderColor: "#cbd5e1", borderRadius: 4, alignItems: "center", justifyContent: "center" },
+  previewItemName: { flex: 1, fontSize: 13, fontFamily: "Inter_500Medium" },
+  previewItemMeta: { fontSize: 10, fontFamily: "Inter_400Regular" },
+  previewFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#e5e7eb" },
+  previewBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, alignItems: "center", justifyContent: "center", minWidth: 70 },
 });

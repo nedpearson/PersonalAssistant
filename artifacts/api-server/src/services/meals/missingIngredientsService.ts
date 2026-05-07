@@ -227,16 +227,36 @@ export async function pushMissingToGroceries(
   userId: string,
   recipeId: string,
   source: "web" | "mobile" | "siri" | "ai" | "google" | "system" = "web",
+  opts: { onlyNames?: string[] | null } = {},
 ): Promise<PushToGroceriesResult | null> {
   const data = await getMissingForRecipe(userId, recipeId);
   if (!data) return null;
   const list = await getOrCreateDefaultList(userId);
-  if (data.missing.length === 0) {
-    return { status: "nothing_missing", listId: list.id, addedCount: 0, itemIds: [], missing: [] };
+  // Optional allow-list filter: only send items whose normalized (lowercase,
+  // trimmed) name appears in `onlyNames`. When omitted/null/empty-array we
+  // fall back to "send everything" — same behavior as before this option
+  // existed. Empty allow-list is treated as "user unchecked everything".
+  const allow: Set<string> | null =
+    opts.onlyNames && opts.onlyNames.length > 0
+      ? new Set(opts.onlyNames.map((n) => n.toLowerCase().trim()))
+      : opts.onlyNames && opts.onlyNames.length === 0
+        ? new Set<string>()
+        : null;
+  const filteredMissing = allow === null
+    ? data.missing
+    : data.missing.filter((m) => allow.has(m.name.toLowerCase().trim()));
+  if (filteredMissing.length === 0) {
+    return {
+      status: "nothing_missing",
+      listId: list.id,
+      addedCount: 0,
+      itemIds: [],
+      missing: data.missing,
+    };
   }
   const alreadyStaged = await findAlreadyStagedNames(userId, list.id, data.recipe.name);
   const itemIds: string[] = [];
-  for (const m of data.missing) {
+  for (const m of filteredMissing) {
     if (alreadyStaged.has(m.name.toLowerCase().trim())) continue;
     const created = await createGroceryItem(userId, {
       listId: list.id,

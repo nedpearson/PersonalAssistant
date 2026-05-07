@@ -137,7 +137,11 @@ router.post("/meals/missing-counts", requireAuth, async (req: AuthRequest, res) 
   res.json({ counts });
 });
 
-const pushBody = z.object({ recipeId: z.string().uuid(), deliveryAddress: z.string().nullable().optional() });
+const pushBody = z.object({
+  recipeId: z.string().uuid(),
+  deliveryAddress: z.string().nullable().optional(),
+  onlyNames: z.array(z.string()).optional(),
+});
 
 router.post("/meals/missing-to-groceries", requireAuth, async (req: AuthRequest, res) => {
   const parsed = pushBody.safeParse(req.body);
@@ -145,7 +149,9 @@ router.post("/meals/missing-to-groceries", requireAuth, async (req: AuthRequest,
     res.status(422).json({ error: "ValidationError", message: parsed.error.message });
     return;
   }
-  const result = await pushMissingToGroceries(req.userId, parsed.data.recipeId, "web");
+  const result = await pushMissingToGroceries(req.userId, parsed.data.recipeId, "web", {
+    onlyNames: parsed.data.onlyNames ?? null,
+  });
   if (!result) {
     res.status(404).json({ error: "NotFound", message: "Recipe not found." });
     return;

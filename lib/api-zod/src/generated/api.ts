@@ -2962,6 +2962,12 @@ export const GetMissingCountsForRecipesResponse = zod.object({
 export const PushMissingToGroceriesBody = zod.object({
   recipeId: zod.string().uuid(),
   deliveryAddress: zod.string().nullish(),
+  onlyNames: zod
+    .array(zod.string())
+    .optional()
+    .describe(
+      "Optional allow-list of ingredient names to send. When omitted, all missing items are sent. When provided, only items whose name (case-insensitive, trimmed) appears in the list are sent.",
+    ),
 });
 
 export const pushMissingToGroceriesBulkBodyRecipeIdsMax = 100;
@@ -2975,6 +2981,12 @@ export const PushMissingToGroceriesBulkBody = zod.object({
 export const PushMissingToDoordashBody = zod.object({
   recipeId: zod.string().uuid(),
   deliveryAddress: zod.string().nullish(),
+  onlyNames: zod
+    .array(zod.string())
+    .optional()
+    .describe(
+      "Optional allow-list of ingredient names to send. When omitted, all missing items are sent. When provided, only items whose name (case-insensitive, trimmed) appears in the list are sent.",
+    ),
 });
 
 export const pushMissingToDoordashBulkBodyRecipeIdsMax = 100;

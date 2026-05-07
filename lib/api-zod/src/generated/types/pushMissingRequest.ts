@@ -9,4 +9,6 @@
 export interface PushMissingRequest {
   recipeId: string;
   deliveryAddress?: string | null;
+  /** Optional allow-list of ingredient names to send. When omitted, all missing items are sent. When provided, only items whose name (case-insensitive, trimmed) appears in the list are sent. */
+  onlyNames?: string[];
 }

@@ -6605,6 +6605,10 @@ components:
       properties:
         recipeId: { type: string, format: uuid }
         deliveryAddress: { type: string, nullable: true }
+        onlyNames:
+          type: array
+          description: "Optional allow-list of ingredient names to send. When omitted, all missing items are sent. When provided, only items whose name (case-insensitive, trimmed) appears in the list are sent."
+          items: { type: string }
       required: [recipeId]
     PushMissingToGroceriesResponse:
       type: object

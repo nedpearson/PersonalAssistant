@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   UtensilsCrossed,
   Plus,
@@ -7,7 +7,13 @@ import {
   Trash2,
   Tag,
   AlertCircle,
+  X,
+  Loader2,
+  BookOpen,
+  Sparkles,
   ShoppingCart,
+  Truck,
+  Check,
 } from "lucide-react";
 import { format, startOfWeek, addDays, parseISO } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
@@ -21,14 +27,25 @@ import {
   useListMealPreferences,
   useCreateMealPreference,
   useDeleteMealPreference,
-  usePushMissingToGroceriesBulk,
   usePushMissingToDoordashBulk,
+  useListRecipes,
+  useFindCookableRecipes,
+  useSuggestMeals,
+  usePushMissingToGroceries,
+  usePushMissingToDoordash,
   getListMealPlansQueryKey,
   getGetMealPlanQueryKey,
   getListMealPreferencesQueryKey,
   getListGroceryItemsQueryKey,
+  getMissingIngredients,
 } from "@workspace/api-client-react";
-import type { MealPlanItem, MealPlanEntryItem, MealPreferenceItem } from "@workspace/api-client-react";
+import type {
+  MealPlanItem,
+  MealPlanEntryItem,
+  MealPreferenceItem,
+  Recipe,
+  MissingIngredient,
+} from "@workspace/api-client-react";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
 import { ErrorState } from "@/components/ErrorState";
@@ -333,7 +350,6 @@ export default function MealsPage() {
   const { data: prefsData, isLoading: prefsLoading, error: prefsError, refetch: refetchPrefs } = useListMealPreferences();
   const { mutateAsync: createPlan, isPending: creatingPlan } = useCreateMealPlan();
   const { mutateAsync: deletePlanEntry } = useDeleteMealPlanEntry();
-  const { mutateAsync: bulkPush, isPending: bulkPushPending } = usePushMissingToGroceriesBulk();
   const { mutateAsync: bulkPushDoordash, isPending: bulkPushDoordashPending } = usePushMissingToDoordashBulk();
 
   const plans = plansData?.plans ?? [];
@@ -341,6 +357,158 @@ export default function MealsPage() {
   const prefs = prefsData?.preferences ?? [];
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const today = format(new Date(), "yyyy-MM-dd");
+
+  const isoDate = (d: Date) => format(d, "yyyy-MM-dd");
+
+  const recipesQuery = useListRecipes();
+  const recipes: Recipe[] = (recipesQuery.data?.recipes ?? []) as Recipe[];
+
+  const cookable = useFindCookableRecipes();
+  const plannedRecipeIdsKey = useMemo(
+    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))).sort().join(","),
+    [entries],
+  );
+  useEffect(() => {
+    cookable.mutate({ data: {} });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPlanId, plannedRecipeIdsKey]);
+
+  const missingByRecipeId = useMemo(() => {
+    const m = new Map<string, number>();
+    const buckets = [
+      cookable.data?.cookableNow ?? [],
+      cookable.data?.almostCookable ?? [],
+      cookable.data?.others ?? [],
+    ];
+    for (const bucket of buckets) {
+      for (const r of bucket) m.set(r.recipeId, r.missingCount);
+    }
+    return m;
+  }, [cookable.data]);
+
+  const pushMissingDoordash = usePushMissingToDoordash({
+    mutation: {
+      onSuccess: (res) => toast({
+        title: res.itemCount > 0 ? "DoorDash draft created" : "Already cookable",
+        description: res.spokenReply || `${res.itemCount} item(s) added to ${res.storeName ?? "draft"}.`,
+      }),
+      onError: () => toast({ title: "Failed", description: "Could not create DoorDash draft", variant: "destructive" }),
+    },
+  });
+  const pushMissing = usePushMissingToGroceries();
+
+  // ----- Send-missing preview state -----
+  type PreviewRecipe = { recipeId: string; recipeName: string; missing: MissingIngredient[] };
+  const [preview, setPreview] = useState<{
+    scopeLabel: string;
+    loading: boolean;
+    submitting: boolean;
+    recipes: PreviewRecipe[];
+    failedCount: number;
+    selected: Set<string>; // key: `${recipeId}::${normalizedName}`
+  } | null>(null);
+
+  function selectionKey(recipeId: string, name: string): string {
+    return `${recipeId}::${name.toLowerCase().trim()}`;
+  }
+
+  async function openSendPreview(recipeIds: string[], scopeLabel: string) {
+    const ids = Array.from(new Set(recipeIds));
+    if (ids.length === 0) {
+      toast({ title: "Nothing planned", description: `No recipes planned for ${scopeLabel}.` });
+      return;
+    }
+    setPreview({ scopeLabel, loading: true, submitting: false, recipes: [], failedCount: 0, selected: new Set() });
+    const results = await Promise.all(
+      ids.map(async (id) => {
+        try {
+          const data = await getMissingIngredients(id);
+          return { ok: true as const, data };
+        } catch {
+          return { ok: false as const };
+        }
+      }),
+    );
+    const recipesOut: PreviewRecipe[] = [];
+    const selected = new Set<string>();
+    let failedCount = 0;
+    for (const r of results) {
+      if (!r.ok) { failedCount += 1; continue; }
+      recipesOut.push({ recipeId: r.data.recipeId, recipeName: r.data.recipeName, missing: r.data.missing });
+      for (const m of r.data.missing) selected.add(selectionKey(r.data.recipeId, m.name));
+    }
+    setPreview({ scopeLabel, loading: false, submitting: false, recipes: recipesOut, failedCount, selected });
+  }
+
+  function togglePreviewItem(recipeId: string, name: string) {
+    setPreview((prev) => {
+      if (!prev) return prev;
+      const next = new Set(prev.selected);
+      const key = selectionKey(recipeId, name);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return { ...prev, selected: next };
+    });
+  }
+
+  function toggleAllForRecipe(recipeId: string, missing: MissingIngredient[], on: boolean) {
+    setPreview((prev) => {
+      if (!prev) return prev;
+      const next = new Set(prev.selected);
+      for (const m of missing) {
+        const k = selectionKey(recipeId, m.name);
+        if (on) next.add(k); else next.delete(k);
+      }
+      return { ...prev, selected: next };
+    });
+  }
+
+  async function confirmPreviewSend() {
+    if (!preview) return;
+    setPreview({ ...preview, submitting: true });
+    let added = 0;
+    let alreadyCookable = 0;
+    let failed = 0;
+    for (const r of preview.recipes) {
+      const onlyNames = r.missing
+        .map((m) => m.name)
+        .filter((n) => preview.selected.has(selectionKey(r.recipeId, n)));
+      if (onlyNames.length === 0) {
+        // Nothing selected for this recipe — skip the API call entirely.
+        continue;
+      }
+      try {
+        const res = await pushMissing.mutateAsync({ data: { recipeId: r.recipeId, onlyNames } });
+        if ((res.addedCount ?? 0) > 0) added += res.addedCount ?? 0;
+        else alreadyCookable += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+    cookable.mutate({ data: {} });
+    setPreview(null);
+    if (failed && added === 0 && alreadyCookable === 0) {
+      toast({ title: "Failed", description: "Could not send missing ingredients.", variant: "destructive" });
+      return;
+    }
+    const parts: string[] = [];
+    if (added) parts.push(`Added ${added} item${added === 1 ? "" : "s" } to your grocery list`);
+    if (alreadyCookable) parts.push(`${alreadyCookable} already on your list`);
+    if (failed) parts.push(`${failed} failed`);
+    toast({
+      title: added > 0 ? `Sent missing for ${preview.scopeLabel}` : "Nothing added",
+      description: parts.join(" · ") || "No items were selected.",
+    });
+  }
+
+  function plannedRecipeIdsForWeek() {
+    return Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!)));
+  }
+
+  function plannedRecipeIdsForDay(date: string) {
+    return Array.from(new Set(entries.filter((e) => e.scheduledDate === date && e.recipeId).map((e) => e.recipeId!)));
+  }
 
   async function handleCreatePlan(name: string, ws: string) {
     try {
@@ -350,38 +518,6 @@ export default function MealsPage() {
       toast({ title: `Plan "${name}" created` });
     } catch {
       toast({ title: "Failed to create plan", variant: "destructive" });
-    }
-  }
-
-  async function handleSendWeekMissing() {
-    if (!selectedPlanId) return;
-    const weekDates = new Set(days.map((d) => format(d, "yyyy-MM-dd")));
-    const recipeIds = Array.from(
-      new Set(
-        entries
-          .filter((e) => weekDates.has(e.scheduledDate) && !!e.recipeId)
-          .map((e) => e.recipeId as string),
-      ),
-    );
-    if (recipeIds.length === 0) {
-      toast({ title: "No planned recipes this week" });
-      return;
-    }
-    try {
-      const res = await bulkPush({ data: { recipeIds } });
-      await qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
-      const recipeCount = res.results.filter((r) => r.status !== "not_found").length;
-      const total = res.totalAdded;
-      toast({
-        title:
-          total > 0
-            ? `Added ${total} item${total === 1 ? "" : "s"} to your list`
-            : "Nothing missing — you can cook all of them now",
-        description:
-          total > 0 ? `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}.` : undefined,
-      });
-    } catch {
-      toast({ title: "Failed to send missing ingredients", variant: "destructive" });
     }
   }
 
@@ -448,7 +584,23 @@ export default function MealsPage() {
             <p className="text-xs text-zinc-500">Plan your weekly meals and track dietary preferences</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+          <button
+            onClick={() => openSendPreview(plannedRecipeIdsForWeek(), "this week")}
+            disabled={preview !== null || plannedRecipeIdsForWeek().length === 0}
+            className="flex items-center gap-1.5 rounded-lg border border-green-300 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-50 disabled:opacity-50"
+            title="Preview missing ingredients for this week before sending to your grocery list"
+          >
+            <ShoppingCart className="h-3.5 w-3.5" />
+            Preview week's missing
+          </button>
+          <button
+            onClick={() => void handleOrderWeekDoordash()}
+            disabled={bulkPushDoordashPending}
+            className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 transition-colors"
+          >
+            <ShoppingCart className="h-3.5 w-3.5" />
+            Order week's missing on DoorDash
+          </button>
           <button
             onClick={() => setActiveTab("planner")}
             className={cn("rounded-lg px-3 py-1.5 text-xs font-medium transition-colors", activeTab === "planner" ? "bg-orange-500 text-white" : "text-zinc-600 hover:bg-zinc-100")}
@@ -461,7 +613,6 @@ export default function MealsPage() {
           >
             Preferences
           </button>
-        </div>
       </div>
 
       <div className="flex-1 overflow-auto">
@@ -500,22 +651,6 @@ export default function MealsPage() {
                 </button>
                 {selectedPlanId && (
                   <>
-                    <button
-                      onClick={() => void handleSendWeekMissing()}
-                      disabled={bulkPushPending}
-                      className="ml-2 flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-100 disabled:opacity-50 transition-colors"
-                    >
-                      <ShoppingCart className="h-3.5 w-3.5" />
-                      {bulkPushPending ? "Sending…" : "Send week's missing"}
-                    </button>
-                    <button
-                      onClick={() => void handleOrderWeekDoordash()}
-                      disabled={bulkPushDoordashPending}
-                      className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 transition-colors"
-                    >
-                      <ShoppingCart className="h-3.5 w-3.5" />
-                      {bulkPushDoordashPending ? "Ordering…" : "Order week's missing on DoorDash"}
-                    </button>
                   </>
                 )}
               </div>
@@ -534,21 +669,38 @@ export default function MealsPage() {
               <LoadingState label="Loading meal plan…" className="py-20" />
             ) : (
               <div className="overflow-x-auto">
-                <div className="min-w-[700px]">
+                <div className="min-w-[820px]">
                   {/* Day headers */}
-                  <div className="grid border-b border-zinc-100 bg-zinc-50" style={{ gridTemplateColumns: "72px repeat(7, 1fr)" }}>
+                  <div className="grid border-b border-zinc-100 bg-zinc-50" style={{ gridTemplateColumns: "100px repeat(7, 1fr)" }}>
                     <div className="border-r border-zinc-100 p-3" />
                     {days.map((day) => {
                       const ds = format(day, "yyyy-MM-dd");
+                      const dayRecipeIds = plannedRecipeIdsForDay(ds);
+                      const dayResolved = dayRecipeIds.every((id) => missingByRecipeId.has(id));
+                      const dayMissing = dayRecipeIds.reduce(
+                        (sum, id) => sum + (missingByRecipeId.get(id) ?? 0),
+                        0,
+                      );
                       return (
                         <div
                           key={ds}
-                          className={cn("border-r border-zinc-100 p-3 text-center last:border-r-0", ds === today && "bg-orange-50")}
+                          className={cn("border-r border-zinc-100 p-2 text-center last:border-r-0", ds === today && "bg-orange-50")}
                         >
                           <p className="text-xs font-medium text-zinc-500">{format(day, "EEE")}</p>
                           <p className={cn("text-sm font-semibold", ds === today ? "text-orange-600" : "text-zinc-800")}>
                             {format(day, "d")}
                           </p>
+                          {dayRecipeIds.length > 0 && (
+                            <button
+                              onClick={() => openSendPreview(dayRecipeIds, format(day, "EEE MMM d"))}
+                              disabled={preview !== null}
+                              className="mt-1 flex w-full items-center justify-center gap-0.5 rounded bg-green-50 px-1 py-0.5 text-[9px] font-semibold text-green-700 hover:bg-green-100 disabled:opacity-50"
+                              title={`Preview ${dayMissing} missing ingredient${dayMissing === 1 ? "" : "s"} before sending`}
+                            >
+                              <ShoppingCart className="h-2.5 w-2.5" />
+                              {!dayResolved ? "…" : dayMissing > 0 ? `+${dayMissing}` : "Ready"}
+                            </button>
+                          )}
                         </div>
                       );
                     })}
@@ -559,7 +711,7 @@ export default function MealsPage() {
                     <div
                       key={mt}
                       className="grid border-b border-zinc-100 last:border-0"
-                      style={{ gridTemplateColumns: "72px repeat(7, 1fr)" }}
+                      style={{ gridTemplateColumns: "100px repeat(7, 1fr)" }}
                     >
                       <div className="flex items-center border-r border-zinc-100 px-3 py-4">
                         <span className="text-xs font-medium capitalize text-zinc-400">{mt}</span>
@@ -570,7 +722,56 @@ export default function MealsPage() {
                         return (
                           <div key={ds} className="border-r border-zinc-100 p-2 last:border-r-0 min-h-[60px]">
                             {entry ? (
-                              <EntryCell entry={entry} planId={selectedPlanId} onDelete={() => handleDeleteEntry(entry.id)} />
+                              <div className="group relative h-full rounded-lg border border-orange-200 bg-orange-50 p-2 text-left">
+                                <EntryCell entry={entry} planId={selectedPlanId} onDelete={() => handleDeleteEntry(entry.id)} />
+                                {entry.recipeId && (() => {
+                                  const slotMissing = missingByRecipeId.get(entry.recipeId);
+                                  const known = slotMissing !== undefined;
+                                  const ready = known && slotMissing === 0;
+                                  return (
+                                    <>
+                                      <div className="mt-1">
+                                        <span
+                                          className={cn(
+                                            "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold",
+                                            ready
+                                              ? "bg-green-100 text-green-700"
+                                              : known
+                                                ? "bg-amber-100 text-amber-700"
+                                                : "bg-zinc-100 text-zinc-500",
+                                          )}
+                                        >
+                                          {ready
+                                            ? "Ready to cook"
+                                            : known
+                                              ? `${slotMissing} missing`
+                                              : "Checking…"}
+                                        </span>
+                                      </div>
+                                      <div className="mt-1 flex flex-wrap gap-1">
+                                        <button
+                                          onClick={() => openSendPreview([entry.recipeId!], entry.recipeName ?? "this recipe")}
+                                          disabled={ready || preview !== null}
+                                          className="flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-700 hover:bg-green-200 disabled:opacity-40"
+                                          title="Preview missing ingredients before sending to groceries"
+                                        >
+                                          <ShoppingCart className="h-2.5 w-2.5" />
+                                          List
+                                        </button>
+                                        <button
+                                          onClick={() => pushMissingDoordash.mutate({ data: { recipeId: entry.recipeId! } })}
+                                          disabled={ready || preview !== null}
+                                          className="flex items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 hover:bg-red-200 disabled:opacity-40"
+                                          title="Create DoorDash draft for missing ingredients"
+                                        >
+                                          <Truck className="h-2.5 w-2.5" />
+                                          Order
+                                        </button>
+                                      </div>
+                                    </>
+                                  );
+                                })()}
+                              </div>
                             ) : (
                               <AddEntryCell date={ds} mealType={mt} planId={selectedPlanId} onAdd={(d, m) => setAddEntryTarget({ date: d, mealType: m })} />
                             )}
@@ -657,6 +858,131 @@ export default function MealsPage() {
             await qc.invalidateQueries({ queryKey: getGetMealPlanQueryKey(selectedPlanId) });
           }}
         />
+      )}
+
+      {preview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3">
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-900">
+                  Review missing ingredients — {preview.scopeLabel}
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  Uncheck anything you already have. Only checked items will be added.
+                </p>
+              </div>
+              <button
+                onClick={() => setPreview(null)}
+                disabled={preview.submitting}
+                className="rounded p-1 text-zinc-400 hover:bg-zinc-100 disabled:opacity-50"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 py-3">
+              {preview.loading ? (
+                <div className="flex items-center justify-center gap-2 py-10 text-xs text-zinc-500">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Checking what's missing…
+                </div>
+              ) : preview.recipes.length === 0 ? (
+                <p className="py-6 text-center text-sm text-zinc-500">
+                  {preview.failedCount > 0
+                    ? "Could not load missing ingredients. Try again."
+                    : "No recipes to check."}
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {preview.recipes.map((r) => {
+                    if (r.missing.length === 0) {
+                      return (
+                        <div key={r.recipeId} className="rounded-lg border border-green-200 bg-green-50 px-3 py-2">
+                          <p className="text-sm font-medium text-green-900">{r.recipeName}</p>
+                          <p className="text-xs text-green-700">Ready to cook — nothing missing.</p>
+                        </div>
+                      );
+                    }
+                    const allChecked = r.missing.every((m) =>
+                      preview.selected.has(selectionKey(r.recipeId, m.name)),
+                    );
+                    return (
+                      <div key={r.recipeId} className="rounded-lg border border-zinc-200">
+                        <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-2">
+                          <p className="text-sm font-semibold text-zinc-900">{r.recipeName}</p>
+                          <button
+                            onClick={() => toggleAllForRecipe(r.recipeId, r.missing, !allChecked)}
+                            className="text-[11px] font-medium text-orange-600 hover:underline"
+                          >
+                            {allChecked ? "Uncheck all" : "Check all"}
+                          </button>
+                        </div>
+                        <ul className="divide-y divide-zinc-100">
+                          {r.missing.map((m) => {
+                            const k = selectionKey(r.recipeId, m.name);
+                            const checked = preview.selected.has(k);
+                            return (
+                              <li key={k}>
+                                <label className="flex cursor-pointer items-center gap-2 px-3 py-2 hover:bg-zinc-50">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => togglePreviewItem(r.recipeId, m.name)}
+                                    className="h-4 w-4 rounded border-zinc-300 text-orange-500 focus:ring-orange-400"
+                                  />
+                                  <span className="flex-1 text-sm text-zinc-800">{m.name}</span>
+                                  <span className="text-xs text-zinc-500">
+                                    {m.quantity}
+                                    {m.unit ? ` ${m.unit}` : ""}
+                                    {m.inPantry && m.pantryQuantity != null
+                                      ? ` · pantry has ${m.pantryQuantity}`
+                                      : ""}
+                                  </span>
+                                </label>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                  {preview.failedCount > 0 && (
+                    <p className="text-xs text-amber-600">
+                      Could not load missing ingredients for {preview.failedCount} recipe
+                      {preview.failedCount === 1 ? "" : "s"}.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-between border-t border-zinc-100 bg-zinc-50 px-5 py-3">
+              <p className="text-xs text-zinc-500">
+                {preview.selected.size} item{preview.selected.size === 1 ? "" : "s"} selected
+              </p>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setPreview(null)}
+                  disabled={preview.submitting}
+                  className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => void confirmPreviewSend()}
+                  disabled={preview.loading || preview.submitting || preview.selected.size === 0}
+                  className="flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                >
+                  {preview.submitting ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Check className="h-3 w-3" />
+                  )}
+                  {preview.submitting ? "Sending…" : `Send ${preview.selected.size} to groceries`}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
