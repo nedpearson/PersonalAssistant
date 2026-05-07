@@ -9,6 +9,7 @@ import {
 } from "../services/meals/recipeService";
 import {
   getMissingForRecipe,
+  getMissingCountsForRecipeIds,
   pushMissingToGroceries,
   pushMissingToDoordash,
 } from "../services/meals/missingIngredientsService";
@@ -118,6 +119,20 @@ router.get("/meals/recipes/:id/missing-ingredients", requireAuth, async (req: Au
     return;
   }
   res.json({ recipeId: id, recipeName: data.recipe.name, missing: data.missing });
+});
+
+const missingCountsBody = z.object({
+  recipeIds: z.array(z.string().uuid()).max(500),
+});
+
+router.post("/meals/missing-counts", requireAuth, async (req: AuthRequest, res) => {
+  const parsed = missingCountsBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
+    return;
+  }
+  const counts = await getMissingCountsForRecipeIds(req.userId, parsed.data.recipeIds);
+  res.json({ counts });
 });
 
 const pushBody = z.object({ recipeId: z.string().uuid(), deliveryAddress: z.string().nullable().optional() });

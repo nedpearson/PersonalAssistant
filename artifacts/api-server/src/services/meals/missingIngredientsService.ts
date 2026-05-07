@@ -1,5 +1,12 @@
-import { db, pantryItemsTable, groceryItemsTable, type RecipeIngredient } from "@workspace/db";
-import { and, eq, ilike, isNull } from "drizzle-orm";
+import {
+  db,
+  pantryItemsTable,
+  groceryItemsTable,
+  recipesTable,
+  recipeIngredientsTable,
+  type RecipeIngredient,
+} from "@workspace/db";
+import { and, eq, ilike, inArray, isNull } from "drizzle-orm";
 import { getRecipe, type RecipeWithIngredients } from "./recipeService";
 import { createGroceryItem, getOrCreateDefaultList } from "../groceryService";
 import { buildDoorDashGroceryDraft } from "../doordash/doordashGroceryAgent";
@@ -122,6 +129,67 @@ export async function diffIngredientsAgainstPantry(
 ): Promise<MissingIngredient[]> {
   const pantryByNorm = await loadPantryIndex(userId);
   return diffIngredientsAgainstIndex(ingredients, pantryByNorm);
+}
+
+export interface RecipeMissingCount {
+  recipeId: string;
+  missingCount: number;
+}
+
+/**
+ * Bulk version of `getMissingForRecipe` optimized for callers that only need
+ * the count of missing ingredients per recipe (e.g. meal planner slot badges).
+ *
+ * Loads the pantry index once, fetches all recipe ingredients in a single
+ * `WHERE recipeId IN (...)` query (scoped to the user), groups in memory, and
+ * returns one `{recipeId, missingCount}` row per valid recipe. Recipe ids that
+ * are not owned by the user (or have been deleted) are silently dropped.
+ */
+export async function getMissingCountsForRecipeIds(
+  userId: string,
+  recipeIds: string[],
+): Promise<RecipeMissingCount[]> {
+  const uniqueIds = Array.from(new Set(recipeIds));
+  if (uniqueIds.length === 0) return [];
+
+  const ownedRows = await db
+    .select({ id: recipesTable.id })
+    .from(recipesTable)
+    .where(
+      and(
+        eq(recipesTable.userId, userId),
+        isNull(recipesTable.deletedAt),
+        inArray(recipesTable.id, uniqueIds),
+      ),
+    );
+  const ownedIds = ownedRows.map((r) => r.id);
+  if (ownedIds.length === 0) return [];
+
+  const [pantryByNorm, allIngredients] = await Promise.all([
+    loadPantryIndex(userId),
+    db
+      .select()
+      .from(recipeIngredientsTable)
+      .where(
+        and(
+          eq(recipeIngredientsTable.userId, userId),
+          isNull(recipeIngredientsTable.deletedAt),
+          inArray(recipeIngredientsTable.recipeId, ownedIds),
+        ),
+      ),
+  ]);
+
+  const byRecipe = new Map<string, RecipeIngredient[]>();
+  for (const id of ownedIds) byRecipe.set(id, []);
+  for (const ing of allIngredients) {
+    const list = byRecipe.get(ing.recipeId);
+    if (list) list.push(ing);
+  }
+
+  return ownedIds.map((id) => ({
+    recipeId: id,
+    missingCount: diffIngredientsAgainstIndex(byRecipe.get(id) ?? [], pantryByNorm).length,
+  }));
 }
 
 export async function getMissingForRecipe(

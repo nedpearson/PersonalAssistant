@@ -27,6 +27,16 @@ export interface CalendarListResponse {
   calendars: CalendarItem[];
 }
 
+export type CalendarEventItemFamilyMember = {
+  id: string;
+  name: string;
+} | null;
+
+export type CalendarEventItemFamilyMembersItem = {
+  id: string;
+  name: string;
+};
+
 export interface CalendarEventItem {
   id: string;
   calendarId: string;
@@ -42,6 +52,9 @@ export interface CalendarEventItem {
   calendarColor?: string | null;
   calendarKind?: string | null;
   familyMemberId?: string | null;
+  familyMember?: CalendarEventItemFamilyMember;
+  /** All family members tagged on this event (primary first). */
+  familyMembers?: CalendarEventItemFamilyMembersItem[];
 }
 
 export interface CalendarEventListResponse {
@@ -117,6 +130,11 @@ export interface CreateCalendarEventRequest {
   attendees?: string[];
   /** Family member display name to link the event to. */
   familyMember?: string;
+  /** Family member UUIDs tagged on this event. The first ID becomes the
+primary `familyMemberId` on the event row; any with an email are
+also added as attendees. Use this from UI multi-select pickers.
+ */
+  familyMemberIds?: string[];
   audience?: CreateCalendarEventRequestAudience;
   durationMinutes?: number;
 }
@@ -528,6 +546,67 @@ export interface VoiceTranscriptRequest {
 export interface ConvertNoteToTaskResponse {
   task: TaskItem;
   note: NoteItem;
+}
+
+export type ConvertNoteToEventRequestAudience =
+  | (typeof ConvertNoteToEventRequestAudience)[keyof typeof ConvertNoteToEventRequestAudience]
+  | null;
+
+export const ConvertNoteToEventRequestAudience = {
+  personal: "personal",
+  family: "family",
+} as const;
+
+/**
+ * Optional confirmed slots from the user. When `startsAt` is supplied,
+the server skips parsing and creates the event directly. Otherwise it
+runs the note body through the parser.
+
+ */
+export interface ConvertNoteToEventRequest {
+  title?: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  location?: string | null;
+  audience?: ConvertNoteToEventRequestAudience;
+  durationMinutes?: number | null;
+}
+
+export type ConvertNoteToEventResponseStatus =
+  (typeof ConvertNoteToEventResponseStatus)[keyof typeof ConvertNoteToEventResponseStatus];
+
+export const ConvertNoteToEventResponseStatus = {
+  created: "created",
+  needs_datetime: "needs_datetime",
+  no_calendar: "no_calendar",
+} as const;
+
+export type ConvertNoteToEventResponseSuggestedAudience =
+  | (typeof ConvertNoteToEventResponseSuggestedAudience)[keyof typeof ConvertNoteToEventResponseSuggestedAudience]
+  | null;
+
+export const ConvertNoteToEventResponseSuggestedAudience = {
+  personal: "personal",
+  family: "family",
+} as const;
+
+/**
+ * Either the event was created (`status: "created"`, `event` populated)
+or the parser couldn't find a time (`status: "needs_datetime"`,
+suggested* fields populated for the prompt).
+
+ */
+export interface ConvertNoteToEventResponse {
+  status: ConvertNoteToEventResponseStatus;
+  spokenReply?: string | null;
+  event?: CalendarEventItem | null;
+  suggestedTitle?: string | null;
+  suggestedStartsAt?: string | null;
+  suggestedEndsAt?: string | null;
+  suggestedLocation?: string | null;
+  suggestedAudience?: ConvertNoteToEventResponseSuggestedAudience;
+  suggestedDurationMinutes?: number | null;
+  confidence?: number | null;
 }
 
 export interface DoorDashGroceryItem {
@@ -1659,6 +1738,20 @@ export interface MissingIngredientsResponse {
   missing: MissingIngredient[];
 }
 
+export interface MissingCountsRequest {
+  /** @maxItems 500 */
+  recipeIds: string[];
+}
+
+export interface RecipeMissingCount {
+  recipeId: string;
+  missingCount: number;
+}
+
+export interface MissingCountsResponse {
+  counts: RecipeMissingCount[];
+}
+
 export interface PushMissingRequest {
   recipeId: string;
   deliveryAddress?: string | null;
@@ -2409,6 +2502,28 @@ export interface CreateFamilyMemberRequest {
   linkedUserId?: string;
 }
 
+export interface FamilyScheduleEventItem {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  location?: string | null;
+  calendarName?: string | null;
+  calendarColor?: string | null;
+}
+
+export interface FamilyScheduleEntry {
+  member: FamilyMemberItem;
+  events: FamilyScheduleEventItem[];
+}
+
+export interface FamilyScheduleResponse {
+  from: string;
+  to: string;
+  entries: FamilyScheduleEntry[];
+}
+
 export interface UpdateFamilyMemberRequest {
   /** @minLength 1 */
   name?: string;
@@ -2750,6 +2865,19 @@ export type ListRecipesParams = {
 
 export type DeleteRecipe200 = {
   deleted: boolean;
+};
+
+export type GetFamilyScheduleParams = {
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  days?: number;
+  /**
+   * @minimum 1
+   * @maximum 10
+   */
+  perMember?: number;
 };
 
 export type ListFridgeScansParams = {

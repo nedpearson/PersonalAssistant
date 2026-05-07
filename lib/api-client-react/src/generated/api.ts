@@ -30,6 +30,8 @@ import type {
   CalendarSyncResult,
   ChangePasswordRequest,
   ConfirmScanItemBody,
+  ConvertNoteToEventRequest,
+  ConvertNoteToEventResponse,
   ConvertNoteToTaskResponse,
   CreateCalendarEventRequest,
   CreateCalendarEventResult,
@@ -82,11 +84,13 @@ import type {
   ExternalVoiceErrorResponse,
   FamilyMemberListResponse,
   FamilyMemberResponse,
+  FamilyScheduleResponse,
   FindCookableRecipesRequest,
   FindCookableRecipesResponse,
   FrequentItemListResponse,
   FridgeScanWithDetections,
   GetDailyBriefingParams,
+  GetFamilyScheduleParams,
   GetItemsForListParams,
   GetSyncChangesParams,
   GetTimelineConflictsParams,
@@ -152,6 +156,8 @@ import type {
   MealSuggestResponse,
   MenuMatchRequest,
   MenuMatchResponse,
+  MissingCountsRequest,
+  MissingCountsResponse,
   MissingIngredientsResponse,
   NavigateInput,
   NavigateResponse,
@@ -4585,43 +4591,50 @@ export const useConvertNoteToTask = <
 };
 
 /**
- * @summary Placeholder — convert note to calendar event (future phase)
+ * Runs the note body through the calendar parser. If a start time is
+found (or supplied in the request body), the event is created via the
+calendar agent. If the note is ambiguous (no time), returns
+`status: "needs_datetime"` along with the parsed `suggestedTitle` /
+`suggestedLocation` so the client can prompt the user to pick a time
+and call this endpoint again with `startsAt`.
+
+ * @summary Convert a note into a calendar event (parses date/time from the note body)
  */
-export const getConvertNoteToEventPlaceholderUrl = (id: string) => {
-  return `/api/notes/${id}/convert-to-event-placeholder`;
+export const getConvertNoteToEventUrl = (id: string) => {
+  return `/api/notes/${id}/convert-to-event`;
 };
 
-export const convertNoteToEventPlaceholder = async (
+export const convertNoteToEvent = async (
   id: string,
+  convertNoteToEventRequest?: ConvertNoteToEventRequest,
   options?: RequestInit,
-): Promise<PlaceholderResponse> => {
-  return customFetch<PlaceholderResponse>(
-    getConvertNoteToEventPlaceholderUrl(id),
-    {
-      ...options,
-      method: "POST",
-    },
-  );
+): Promise<ConvertNoteToEventResponse> => {
+  return customFetch<ConvertNoteToEventResponse>(getConvertNoteToEventUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(convertNoteToEventRequest),
+  });
 };
 
-export const getConvertNoteToEventPlaceholderMutationOptions = <
+export const getConvertNoteToEventMutationOptions = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
+    Awaited<ReturnType<typeof convertNoteToEvent>>,
     TError,
-    { id: string },
+    { id: string; data: BodyType<ConvertNoteToEventRequest> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
+  Awaited<ReturnType<typeof convertNoteToEvent>>,
   TError,
-  { id: string },
+  { id: string; data: BodyType<ConvertNoteToEventRequest> },
   TContext
 > => {
-  const mutationKey = ["convertNoteToEventPlaceholder"];
+  const mutationKey = ["convertNoteToEvent"];
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
@@ -4631,44 +4644,45 @@ export const getConvertNoteToEventPlaceholderMutationOptions = <
     : { mutation: { mutationKey }, request: undefined };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
-    { id: string }
+    Awaited<ReturnType<typeof convertNoteToEvent>>,
+    { id: string; data: BodyType<ConvertNoteToEventRequest> }
   > = (props) => {
-    const { id } = props ?? {};
+    const { id, data } = props ?? {};
 
-    return convertNoteToEventPlaceholder(id, requestOptions);
+    return convertNoteToEvent(id, data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type ConvertNoteToEventPlaceholderMutationResult = NonNullable<
-  Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>
+export type ConvertNoteToEventMutationResult = NonNullable<
+  Awaited<ReturnType<typeof convertNoteToEvent>>
 >;
-
-export type ConvertNoteToEventPlaceholderMutationError = ErrorType<unknown>;
+export type ConvertNoteToEventMutationBody =
+  BodyType<ConvertNoteToEventRequest>;
+export type ConvertNoteToEventMutationError = ErrorType<unknown>;
 
 /**
- * @summary Placeholder — convert note to calendar event (future phase)
+ * @summary Convert a note into a calendar event (parses date/time from the note body)
  */
-export const useConvertNoteToEventPlaceholder = <
+export const useConvertNoteToEvent = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
+    Awaited<ReturnType<typeof convertNoteToEvent>>,
     TError,
-    { id: string },
+    { id: string; data: BodyType<ConvertNoteToEventRequest> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
-  Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
+  Awaited<ReturnType<typeof convertNoteToEvent>>,
   TError,
-  { id: string },
+  { id: string; data: BodyType<ConvertNoteToEventRequest> },
   TContext
 > => {
-  return useMutation(getConvertNoteToEventPlaceholderMutationOptions(options));
+  return useMutation(getConvertNoteToEventMutationOptions(options));
 };
 
 /**
@@ -11676,6 +11690,90 @@ export function useGetMissingIngredients<
   return { ...query, queryKey: queryOptions.queryKey };
 }
 
+export const getGetMissingCountsForRecipesUrl = () => {
+  return `/api/meals/missing-counts`;
+};
+
+export const getMissingCountsForRecipes = async (
+  missingCountsRequest: MissingCountsRequest,
+  options?: RequestInit,
+): Promise<MissingCountsResponse> => {
+  return customFetch<MissingCountsResponse>(
+    getGetMissingCountsForRecipesUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(missingCountsRequest),
+    },
+  );
+};
+
+export const getGetMissingCountsForRecipesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getMissingCountsForRecipes>>,
+    TError,
+    { data: BodyType<MissingCountsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof getMissingCountsForRecipes>>,
+  TError,
+  { data: BodyType<MissingCountsRequest> },
+  TContext
+> => {
+  const mutationKey = ["getMissingCountsForRecipes"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof getMissingCountsForRecipes>>,
+    { data: BodyType<MissingCountsRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return getMissingCountsForRecipes(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GetMissingCountsForRecipesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof getMissingCountsForRecipes>>
+>;
+export type GetMissingCountsForRecipesMutationBody =
+  BodyType<MissingCountsRequest>;
+export type GetMissingCountsForRecipesMutationError = ErrorType<unknown>;
+
+export const useGetMissingCountsForRecipes = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getMissingCountsForRecipes>>,
+    TError,
+    { data: BodyType<MissingCountsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof getMissingCountsForRecipes>>,
+  TError,
+  { data: BodyType<MissingCountsRequest> },
+  TContext
+> => {
+  return useMutation(getGetMissingCountsForRecipesMutationOptions(options));
+};
+
 export const getPushMissingToGroceriesUrl = () => {
   return `/api/meals/missing-to-groceries`;
 };
@@ -13091,6 +13189,103 @@ export const useCreateFamilyMember = <
 > => {
   return useMutation(getCreateFamilyMemberMutationOptions(options));
 };
+
+/**
+ * @summary List upcoming events grouped by family member
+ */
+export const getGetFamilyScheduleUrl = (params?: GetFamilyScheduleParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/family/schedule?${stringifiedParams}`
+    : `/api/family/schedule`;
+};
+
+export const getFamilySchedule = async (
+  params?: GetFamilyScheduleParams,
+  options?: RequestInit,
+): Promise<FamilyScheduleResponse> => {
+  return customFetch<FamilyScheduleResponse>(getGetFamilyScheduleUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetFamilyScheduleQueryKey = (
+  params?: GetFamilyScheduleParams,
+) => {
+  return [`/api/family/schedule`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetFamilyScheduleQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFamilySchedule>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetFamilyScheduleParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFamilySchedule>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetFamilyScheduleQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getFamilySchedule>>
+  > = ({ signal }) => getFamilySchedule(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFamilySchedule>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetFamilyScheduleQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFamilySchedule>>
+>;
+export type GetFamilyScheduleQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List upcoming events grouped by family member
+ */
+
+export function useGetFamilySchedule<
+  TData = Awaited<ReturnType<typeof getFamilySchedule>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetFamilyScheduleParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFamilySchedule>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFamilyScheduleQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 export const getGetFamilyMemberUrl = (id: string) => {
   return `/api/family/members/${id}`;

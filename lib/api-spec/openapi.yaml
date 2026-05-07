@@ -2896,6 +2896,19 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/MissingIngredientsResponse" } } }
         "404": { description: Recipe not found }
 
+  /meals/missing-counts:
+    post:
+      operationId: getMissingCountsForRecipes
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/MissingCountsRequest" } } }
+      responses:
+        "200":
+          description: Missing-ingredient count per recipe (recipes not owned by the user are silently dropped)
+          content: { application/json: { schema: { $ref: "#/components/schemas/MissingCountsResponse" } } }
+
   /meals/missing-to-groceries:
     post:
       operationId: pushMissingToGroceries
@@ -3136,6 +3149,24 @@ paths:
           description: Created
           content: { application/json: { schema: { $ref: "#/components/schemas/FamilyMemberResponse" } } }
         "422": { description: Validation error }
+
+  /family/schedule:
+    get:
+      operationId: getFamilySchedule
+      tags: [family]
+      summary: List upcoming events grouped by family member
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 60, default: 14 }
+        - name: perMember
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 10, default: 3 }
+      responses:
+        "200":
+          description: Schedule grouped by family member
+          content: { application/json: { schema: { $ref: "#/components/schemas/FamilyScheduleResponse" } } }
 
   /family/members/{id}:
     parameters:
@@ -6522,6 +6553,27 @@ components:
           type: array
           items: { $ref: "#/components/schemas/MissingIngredient" }
       required: [recipeId, recipeName, missing]
+    MissingCountsRequest:
+      type: object
+      properties:
+        recipeIds:
+          type: array
+          maxItems: 500
+          items: { type: string, format: uuid }
+      required: [recipeIds]
+    RecipeMissingCount:
+      type: object
+      properties:
+        recipeId: { type: string, format: uuid }
+        missingCount: { type: integer }
+      required: [recipeId, missingCount]
+    MissingCountsResponse:
+      type: object
+      properties:
+        counts:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeMissingCount" }
+      required: [counts]
     PushMissingRequest:
       type: object
       properties:
@@ -7287,7 +7339,7 @@ components:
     FamilyScheduleEntry:
       type: object
       properties:
-        member: { $ref: "#/components/schemas/FamilyMember" }
+        member: { $ref: "#/components/schemas/FamilyMemberItem" }
         events:
           type: array
           items: { $ref: "#/components/schemas/FamilyScheduleEventItem" }

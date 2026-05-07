@@ -5,10 +5,10 @@
  * LifeFlow AI API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { FamilyMember } from "./familyMember";
+import type { FamilyMemberItem } from "./familyMemberItem";
 import type { FamilyScheduleEventItem } from "./familyScheduleEventItem";
 
 export interface FamilyScheduleEntry {
-  member: FamilyMember;
+  member: FamilyMemberItem;
   events: FamilyScheduleEventItem[];
 }
