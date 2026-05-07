@@ -377,15 +377,15 @@ function NoteDetailDrawer({
       suggestion={pickTimeFor?.suggestion ?? null}
       isPending={convertToEvent.isPending}
       onCancel={() => setPickTimeFor(null)}
-      onConfirm={(startsAt) => {
+      onConfirm={(startsAt, overrides) => {
         if (!pickTimeFor) return;
         convertToEvent.mutate({
           id: pickTimeFor.noteId,
           data: {
             startsAt: startsAt.toISOString(),
             title: pickTimeFor.suggestion.suggestedTitle ?? null,
-            location: pickTimeFor.suggestion.suggestedLocation ?? null,
-            audience: pickTimeFor.suggestion.suggestedAudience ?? null,
+            location: overrides.location,
+            audience: overrides.audience,
             durationMinutes: pickTimeFor.suggestion.suggestedDurationMinutes ?? null,
           },
         });
@@ -540,15 +540,15 @@ function NoteDetailDrawer({
       suggestion={pickTimeFor?.suggestion ?? null}
       isPending={convertToEvent.isPending}
       onCancel={() => setPickTimeFor(null)}
-      onConfirm={(startsAt) => {
+      onConfirm={(startsAt, overrides) => {
         if (!pickTimeFor) return;
         convertToEvent.mutate({
           id: pickTimeFor.noteId,
           data: {
             startsAt: startsAt.toISOString(),
             title: pickTimeFor.suggestion.suggestedTitle ?? null,
-            location: pickTimeFor.suggestion.suggestedLocation ?? null,
-            audience: pickTimeFor.suggestion.suggestedAudience ?? null,
+            location: overrides.location,
+            audience: overrides.audience,
             durationMinutes: pickTimeFor.suggestion.suggestedDurationMinutes ?? null,
           },
         });
@@ -565,17 +565,26 @@ function PickEventTimeDialog({
   open: boolean;
   suggestion: ConvertNoteToEventResponse | null;
   onCancel: () => void;
-  onConfirm: (startsAt: Date) => void;
+  onConfirm: (startsAt: Date, overrides: { location: string | null; audience: "personal" | "family" | null }) => void;
   isPending: boolean;
 }) {
   const [customValue, setCustomValue] = useState("");
+  const [locationValue, setLocationValue] = useState("");
+  const [audienceValue, setAudienceValue] = useState<"personal" | "family" | null>(null);
   useEffect(() => {
-    if (!open) { setCustomValue(""); return; }
+    if (!open) { setCustomValue(""); setLocationValue(""); setAudienceValue(null); return; }
     const seed = suggestion?.suggestedStartsAt
       ? new Date(suggestion.suggestedStartsAt)
       : nextHourMark();
     setCustomValue(toLocalInputValue(seed));
+    setLocationValue(suggestion?.suggestedLocation ?? "");
+    setAudienceValue(suggestion?.suggestedAudience ?? null);
   }, [open, suggestion]);
+
+  const overrides = () => ({
+    location: locationValue.trim() ? locationValue.trim() : null,
+    audience: audienceValue,
+  });
 
   const presets = buildEventTimePresets();
   return (
@@ -603,7 +612,7 @@ function PickEventTimeDialog({
                   type="button"
                   disabled={isPending}
                   className="flex flex-col items-start rounded-md border border-zinc-200 bg-white px-3 py-2 text-left hover:bg-zinc-50 transition-colors disabled:opacity-60"
-                  onClick={() => onConfirm(p.date)}
+                  onClick={() => onConfirm(p.date, overrides())}
                 >
                   <span className="text-sm font-medium text-zinc-900">{p.label}</span>
                   <span className="text-[11px] text-zinc-500">
@@ -624,6 +633,55 @@ function PickEventTimeDialog({
               onChange={(e) => setCustomValue(e.target.value)}
             />
           </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="note-event-location">
+              Location {suggestion?.suggestedLocation && <span className="text-[10px] font-normal text-indigo-600">· suggested</span>}
+            </Label>
+            <input
+              id="note-event-location"
+              type="text"
+              placeholder="Add a location (optional)"
+              className="w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              value={locationValue}
+              onChange={(e) => setLocationValue(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>
+              Who's coming {suggestion?.suggestedAudience && <span className="text-[10px] font-normal text-indigo-600">· suggested {suggestion.suggestedAudience}</span>}
+            </Label>
+            <div className="flex gap-2">
+              {(["personal", "family"] as const).map((opt) => {
+                const active = audienceValue === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setAudienceValue(active ? null : opt)}
+                    className={cn(
+                      "rounded-md border px-3 py-1.5 text-xs font-medium capitalize transition-colors",
+                      active
+                        ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                        : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50",
+                    )}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+              {audienceValue && (
+                <button
+                  type="button"
+                  onClick={() => setAudienceValue(null)}
+                  className="rounded-md px-3 py-1.5 text-xs text-zinc-500 hover:bg-zinc-100"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
         </div>
         <DialogFooter>
           <button
@@ -639,7 +697,7 @@ function PickEventTimeDialog({
             onClick={() => {
               const d = new Date(customValue);
               if (Number.isNaN(d.getTime())) return;
-              onConfirm(d);
+              onConfirm(d, overrides());
             }}
           >
             {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add to calendar"}

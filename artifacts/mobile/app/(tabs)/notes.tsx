@@ -2,7 +2,7 @@ import {
   View, Text, TextInput, Pressable, FlatList, StyleSheet, Modal, Alert,
   ScrollView, RefreshControl, TouchableOpacity, Platform,
 } from "react-native";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -454,15 +454,15 @@ export default function NotesScreen() {
         suggestion={pickTimeFor?.suggestion ?? null}
         onCancel={() => setPickTimeFor(null)}
         isPending={addToCalendar.isPending}
-        onConfirm={(startsAt) => {
+        onConfirm={(startsAt, overrides) => {
           if (!pickTimeFor) return;
           addToCalendar.mutate({
             id: pickTimeFor.noteId,
             data: {
               startsAt: startsAt.toISOString(),
               title: pickTimeFor.suggestion.suggestedTitle ?? null,
-              location: pickTimeFor.suggestion.suggestedLocation ?? null,
-              audience: pickTimeFor.suggestion.suggestedAudience ?? null,
+              location: overrides.location,
+              audience: overrides.audience,
               durationMinutes: pickTimeFor.suggestion.suggestedDurationMinutes ?? null,
             },
           });
@@ -480,10 +480,23 @@ function PickEventTimeModal({
   visible: boolean;
   suggestion: ConvertNoteToEventResponse | null;
   onCancel: () => void;
-  onConfirm: (startsAt: Date) => void;
+  onConfirm: (startsAt: Date, overrides: { location: string | null; audience: "personal" | "family" | null }) => void;
   isPending: boolean;
   colors: ReturnType<typeof useColors>;
 }) {
+  const [locationValue, setLocationValue] = useState("");
+  const [audienceValue, setAudienceValue] = useState<"personal" | "family" | null>(null);
+  useEffect(() => {
+    if (!visible) { setLocationValue(""); setAudienceValue(null); return; }
+    setLocationValue(suggestion?.suggestedLocation ?? "");
+    setAudienceValue(suggestion?.suggestedAudience ?? null);
+  }, [visible, suggestion]);
+
+  const overrides = () => ({
+    location: locationValue.trim() ? locationValue.trim() : null,
+    audience: audienceValue,
+  });
+
   const presets = buildTimePresets();
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onCancel}>
@@ -499,7 +512,7 @@ function PickEventTimeModal({
           <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>Pick a time</Text>
           <View style={{ width: 50 }} />
         </View>
-        <ScrollView style={{ flex: 1, paddingHorizontal: 20, paddingTop: 16 }}>
+        <ScrollView style={{ flex: 1, paddingHorizontal: 20, paddingTop: 16 }} keyboardShouldPersistTaps="handled">
           <Text style={{ color: colors.mutedForeground, fontSize: 14, marginBottom: 4 }}>
             {suggestion?.spokenReply ?? "Pick when this should happen."}
           </Text>
@@ -521,7 +534,7 @@ function PickEventTimeModal({
                 flexDirection: "row", justifyContent: "space-between", alignItems: "center",
               }}
               disabled={isPending}
-              onPress={() => onConfirm(p.date)}
+              onPress={() => onConfirm(p.date, overrides())}
             >
               <Text style={{ color: colors.text, fontSize: 15, fontWeight: "500" }}>{p.label}</Text>
               <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>
@@ -529,7 +542,56 @@ function PickEventTimeModal({
               </Text>
             </TouchableOpacity>
           ))}
+
+          <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.8, color: colors.mutedForeground, marginTop: 16, marginBottom: 6, textTransform: "uppercase" }}>
+            Location {suggestion?.suggestedLocation ? "· suggested" : ""}
+          </Text>
+          <TextInput
+            value={locationValue}
+            onChangeText={setLocationValue}
+            placeholder="Add a location (optional)"
+            placeholderTextColor={colors.mutedForeground}
+            style={{
+              borderWidth: 1, borderColor: colors.border, borderRadius: 10,
+              paddingHorizontal: 14, paddingVertical: 12, fontSize: 15,
+              color: colors.text, backgroundColor: colors.card,
+            }}
+            editable={!isPending}
+          />
+
+          <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.8, color: colors.mutedForeground, marginTop: 16, marginBottom: 6, textTransform: "uppercase" }}>
+            Who's coming {suggestion?.suggestedAudience ? `· suggested ${suggestion.suggestedAudience}` : ""}
+          </Text>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {(["personal", "family"] as const).map((opt) => {
+              const active = audienceValue === opt;
+              return (
+                <TouchableOpacity
+                  key={opt}
+                  onPress={() => setAudienceValue(active ? null : opt)}
+                  disabled={isPending}
+                  style={{
+                    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
+                    borderWidth: 1,
+                    borderColor: active ? "#6366f1" : colors.border,
+                    backgroundColor: active ? "#eef2ff" : colors.card,
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: "500", color: active ? "#4338ca" : colors.text, textTransform: "capitalize" }}>
+                    {opt}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+            {audienceValue && (
+              <TouchableOpacity onPress={() => setAudienceValue(null)} disabled={isPending} style={{ paddingHorizontal: 12, paddingVertical: 8 }}>
+                <Text style={{ fontSize: 13, color: colors.mutedForeground }}>Clear</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
           {isPending && <Text style={{ color: colors.mutedForeground, marginTop: 12, textAlign: "center" }}>Adding…</Text>}
+          <View style={{ height: 40 }} />
         </ScrollView>
       </View>
     </Modal>
