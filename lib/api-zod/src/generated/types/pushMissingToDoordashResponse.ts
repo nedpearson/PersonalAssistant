@@ -16,4 +16,6 @@ export interface PushMissingToDoordashResponse {
   deepLinkUrl?: string | null;
   spokenReply: string;
   missing: MissingIngredient[];
+  /** Number of missing ingredients silently dropped because they're learned pantry staples. Only non-zero when no `onlyNames` allow-list was supplied. */
+  skippedStapleCount: number;
 }

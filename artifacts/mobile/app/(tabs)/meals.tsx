@@ -246,13 +246,42 @@ export default function MealsScreen() {
     setBulkTarget(target);
   }
 
-  function confirmBulk() {
+  async function confirmBulk() {
     const ids = Array.from(bulkSelected);
     if (ids.length === 0) return;
     const target = bulkTarget;
     setBulkTarget(null);
-    if (target === "groceries") bulkPushMissing.mutate({ data: { recipeIds: ids } });
-    else if (target === "doordash") bulkPushDoordash.mutate({ data: { recipeIds: ids } });
+    if (target === "groceries") {
+      bulkPushMissing.mutate({ data: { recipeIds: ids } });
+      return;
+    }
+    if (target === "doordash") {
+      try {
+        // No `onlyNames` here, so server may silently drop learned pantry
+        // staples; surface that in the result Alert as a "you usually have
+        // this" hint so the learning isn't invisible.
+        const res = await bulkPushDoordash.mutateAsync({ data: { recipeIds: ids } });
+        const skipped = res.skippedStapleCount ?? 0;
+        if (res.status === "nothing_missing" || res.itemCount === 0) {
+          Alert.alert(
+            "Nothing to order",
+            skipped > 0
+              ? `You usually have ${skipped} of them — skipped.`
+              : "You already have everything for this week.",
+          );
+          return;
+        }
+        const recipeCount = (res.results ?? []).filter((r) => r.status === "added").length;
+        const stapleHint = skipped > 0 ? `\nSkipped ${skipped} you usually have.` : "";
+        Alert.alert(
+          `DoorDash draft ready (${res.itemCount} item${res.itemCount === 1 ? "" : "s"})`,
+          `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` at ${res.storeName}` : ""}.${stapleHint}`,
+        );
+        if (res.deepLinkUrl) void Linking.openURL(res.deepLinkUrl);
+      } catch {
+        Alert.alert("Error", "Could not create DoorDash draft.");
+      }
+    }
   }
   const filteredRecipes = recipes.filter((r) => !search.trim() || r.name.toLowerCase().includes(search.toLowerCase()));
 

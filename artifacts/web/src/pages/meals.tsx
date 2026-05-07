@@ -645,9 +645,13 @@ export default function MealsPage() {
           return;
         }
         const recipeCount = res.results.filter((r) => r.status === "added").length;
+        const skipped = res.skippedStapleCount ?? 0;
+        const stapleHint = skipped > 0
+          ? ` · skipped ${skipped} you usually have`
+          : "";
         toast({
           title: `DoorDash draft ready (${res.itemCount} item${res.itemCount === 1 ? "" : "s"})`,
-          description: `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` · ${res.storeName}` : ""}.`,
+          description: `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` · ${res.storeName}` : ""}${stapleHint}.`,
         });
         if (res.deepLinkUrl) {
           window.open(res.deepLinkUrl, "_blank", "noopener,noreferrer");

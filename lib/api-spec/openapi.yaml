@@ -6760,11 +6760,14 @@ components:
         storeName: { type: string, nullable: true }
         deepLinkUrl: { type: string, nullable: true }
         totalAdded: { type: integer }
+        skippedStapleCount:
+          type: integer
+          description: "Total ingredients silently dropped because the user has previously marked them as learned pantry staples. Only non-zero when no `onlyNames` allow-list was supplied (legacy / no-preview flow). Surfaces in the client toast as a 'you usually have this — skipped N' hint."
         spokenReply: { type: string }
         results:
           type: array
           items: { $ref: "#/components/schemas/BulkPushMissingToDoordashRecipeResult" }
-      required: [status, listId, itemCount, totalAdded, spokenReply, results]
+      required: [status, listId, itemCount, totalAdded, skippedStapleCount, spokenReply, results]
     PushMissingToDoordashResponse:
       type: object
       properties:
@@ -6777,7 +6780,10 @@ components:
         missing:
           type: array
           items: { $ref: "#/components/schemas/MissingIngredient" }
-      required: [status, itemCount, spokenReply, missing]
+        skippedStapleCount:
+          type: integer
+          description: "Number of missing ingredients silently dropped because they're learned pantry staples. Only non-zero when no `onlyNames` allow-list was supplied."
+      required: [status, itemCount, spokenReply, missing, skippedStapleCount]
     MealCookSuggestion:
       type: object
       properties:

@@ -16,6 +16,8 @@ export interface BulkPushMissingToDoordashResponse {
   storeName?: string | null;
   deepLinkUrl?: string | null;
   totalAdded: number;
+  /** Total ingredients silently dropped because the user has previously marked them as learned pantry staples. Only non-zero when no `onlyNames` allow-list was supplied (legacy / no-preview flow). Surfaces in the client toast as a 'you usually have this — skipped N' hint. */
+  skippedStapleCount: number;
   spokenReply: string;
   results: BulkPushMissingToDoordashRecipeResult[];
 }
