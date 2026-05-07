@@ -1,4 +1,6 @@
 import rateLimit, { type RateLimitRequestHandler } from "express-rate-limit";
+import type { Request } from "express";
+import type { AuthRequest } from "./requireAuth";
 
 export const authRateLimiter: RateLimitRequestHandler = rateLimit({
   windowMs: 60_000,
@@ -28,5 +30,17 @@ export const webhookRateLimiter: RateLimitRequestHandler = rateLimit({
   message: {
     error: "TooManyRequests",
     message: "Too many webhook requests. Please try again in a minute.",
+  },
+});
+
+export const chatRateLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 60_000,
+  limit: 20,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => (req as AuthRequest).userId ?? req.ip ?? "unknown",
+  message: {
+    error: "TooManyRequests",
+    message: "Too many chat requests. Please wait a moment before sending more messages.",
   },
 });
