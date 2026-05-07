@@ -40,6 +40,16 @@ const SECTIONS = [
     comingSoon: false,
   },
   {
+    id: "fridge-scanner",
+    label: "Fridge Scanner",
+    desc: "AI photo scan",
+    icon: "camera" as FeatherIconName,
+    sfSymbol: "camera.viewfinder",
+    route: "/fridge-scanner",
+    color: "#14b8a6",
+    comingSoon: false,
+  },
+  {
     id: "doordash",
     label: "DoorDash",
     desc: "Food delivery",
