@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useState, useCallback, useEffect } from "react";
 import { format, isToday, isSameDay, addDays, startOfWeek } from "date-fns";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import * as Linking from "expo-linking";
 import {
@@ -472,6 +473,7 @@ function EventFormModal({
 
 export default function CalendarScreen() {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -500,7 +502,7 @@ export default function CalendarScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Month + sync header */}
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+      <View style={[styles.header, { borderBottomColor: colors.border, paddingTop: insets.top + 12 }]}>
         <Text style={[styles.monthTitle, { color: colors.foreground }]}>
           {format(selectedDate, "MMMM yyyy")}
         </Text>
