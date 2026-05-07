@@ -8,6 +8,7 @@ import {
   getScanWithDetections,
 } from "../services/pantry/fridgeScanService";
 import { analyzeFridgeImage } from "../services/pantry/fridgeVisionService";
+import { ObjectStorageService } from "../lib/objectStorage";
 import { findCookableRecipes } from "../services/pantry/cookableRecipesService";
 import {
   db,
@@ -39,7 +40,12 @@ const detectedItemSchema = z.object({
 });
 
 const recordScanBody = z.object({
-  imageUrl: z.string().min(1),
+  imageUrl: z
+    .string()
+    .min(1)
+    .refine((v) => !v.startsWith("data:"), {
+      message: "imageUrl must not be a data URL — upload to object storage first.",
+    }),
   visionModel: z.string().nullable().optional(),
   summary: z.string().nullable().optional(),
   detectedItems: z.array(detectedItemSchema).default([]),
@@ -67,6 +73,21 @@ const analyzeBody = z.object({
   source: z.enum(["web", "mobile", "siri", "ai", "system"]).optional(),
 });
 
+const objectStorage = new ObjectStorageService();
+
+function decodeImagePayload(payload: string): { buffer: Buffer; contentType: string } {
+  let contentType = "image/jpeg";
+  let base64 = payload;
+  if (payload.startsWith("data:")) {
+    const match = /^data:([^;,]+)?(?:;base64)?,(.*)$/s.exec(payload);
+    if (match) {
+      if (match[1]) contentType = match[1];
+      base64 = match[2] ?? "";
+    }
+  }
+  return { buffer: Buffer.from(base64, "base64"), contentType };
+}
+
 router.post(
   "/pantry/scans/analyze-image",
   express.json({ limit: "12mb" }),
@@ -90,12 +111,38 @@ router.post(
       return;
     }
 
-    const dataUrl = parsed.data.imageBase64.startsWith("data:")
-      ? parsed.data.imageBase64
-      : `data:image/jpeg;base64,${parsed.data.imageBase64}`;
+    // Persist the photo to object storage so the row only carries a short
+    // reference URL — never an embedded data URL. We store the canonical
+    // API-served path so clients can fetch it directly.
+    let imageUrl: string;
+    try {
+      const { buffer, contentType } = decodeImagePayload(parsed.data.imageBase64);
+      const objectPath = await objectStorage.uploadBuffer(
+        buffer,
+        contentType,
+        "fridge-scans",
+      );
+      // ACL must succeed — without it the object's owner is unknown and the
+      // GET /storage/objects/* route returns 403, leaving an unreadable row.
+      await objectStorage.trySetObjectEntityAclPolicy(objectPath, {
+        owner: req.userId,
+        visibility: "private",
+      });
+      // objectPath is `/objects/fridge-scans/<uuid>`; the storage router is
+      // mounted under `/api/storage`, so the publicly-fetchable URL is
+      // `/api/storage/objects/fridge-scans/<uuid>`.
+      imageUrl = `/api/storage${objectPath}`;
+    } catch (err) {
+      req.log.error({ err }, "fridge scan object storage upload failed");
+      res.status(502).json({
+        error: "StorageUnavailable",
+        message: "Couldn't save the photo. Please try again.",
+      });
+      return;
+    }
 
     const result = await recordScan(req.userId, {
-      imageUrl: dataUrl,
+      imageUrl,
       visionModel: vision.visionModel,
       summary: vision.summary,
       detectedItems: vision.detectedItems,

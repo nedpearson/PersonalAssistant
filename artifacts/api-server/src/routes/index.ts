@@ -28,6 +28,7 @@ import syncRouter from "./sync";
 import timelineRouter from "./timeline";
 import predictionsRouter from "./predictions";
 import orchestratorRouter from "./orchestrator";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
@@ -60,5 +61,6 @@ router.use(syncRouter);
 router.use(timelineRouter);
 router.use(predictionsRouter);
 router.use(orchestratorRouter);
+router.use(storageRouter);
 
 export default router;
