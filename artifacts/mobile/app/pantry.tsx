@@ -663,6 +663,12 @@ function DetectedItemRow({
   const rejectMutation = useRejectScanItem();
   const autoAdded = isAutoAdded(item);
 
+  const defaultQuantity = item.estimatedQuantity ?? 1;
+  const defaultUnit = item.unit ?? "";
+  const [editing, setEditing] = useState(false);
+  const [quantityText, setQuantityText] = useState(String(defaultQuantity));
+  const [unitText, setUnitText] = useState(defaultUnit);
+
   function invalidateAfterChange() {
     qc.invalidateQueries({ queryKey: getGetFridgeScanQueryKey(scanId) });
     qc.invalidateQueries({ queryKey: getListPantryItemsQueryKey() });
@@ -670,13 +676,17 @@ function DetectedItemRow({
   }
 
   function handleAccept() {
+    const parsed = parseFloat(quantityText.replace(",", "."));
+    const quantity = Number.isFinite(parsed) && parsed > 0 ? parsed : defaultQuantity;
+    const trimmedUnit = unitText.trim();
+    const unit = trimmedUnit.length > 0 ? trimmedUnit : null;
     confirmMutation.mutate(
       {
         id: scanId,
         itemId: item.id,
         data: {
-          quantity: item.estimatedQuantity ?? 1,
-          unit: item.unit ?? null,
+          quantity,
+          unit,
         },
       },
       {
@@ -755,7 +765,69 @@ function DetectedItemRow({
       </View>
 
       {!autoAdded ? (
-        <View style={{ flexDirection: "row", gap: 8, marginTop: 2 }}>
+        <>
+          {editing ? (
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 4, alignItems: "center" }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.mutedForeground, fontSize: 10, marginBottom: 2 }}>
+                  Quantity
+                </Text>
+                <TextInput
+                  value={quantityText}
+                  onChangeText={setQuantityText}
+                  keyboardType="decimal-pad"
+                  editable={!busy}
+                  placeholder={String(defaultQuantity)}
+                  placeholderTextColor={colors.mutedForeground}
+                  style={{
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 6,
+                    paddingHorizontal: 8,
+                    paddingVertical: 6,
+                    fontSize: 13,
+                    color: colors.foreground,
+                    backgroundColor: colors.background,
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.mutedForeground, fontSize: 10, marginBottom: 2 }}>
+                  Unit
+                </Text>
+                <TextInput
+                  value={unitText}
+                  onChangeText={setUnitText}
+                  autoCapitalize="none"
+                  editable={!busy}
+                  placeholder={defaultUnit || "e.g. lbs"}
+                  placeholderTextColor={colors.mutedForeground}
+                  style={{
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 6,
+                    paddingHorizontal: 8,
+                    paddingVertical: 6,
+                    fontSize: 13,
+                    color: colors.foreground,
+                    backgroundColor: colors.background,
+                  }}
+                />
+              </View>
+            </View>
+          ) : (
+            <TouchableOpacity
+              onPress={() => setEditing(true)}
+              disabled={busy}
+              style={{ marginTop: 2, flexDirection: "row", alignItems: "center", gap: 4 }}
+            >
+              <Feather name="edit-2" size={11} color={colors.mutedForeground} />
+              <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
+                Edit quantity or unit
+              </Text>
+            </TouchableOpacity>
+          )}
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 6 }}>
           <TouchableOpacity
             onPress={handleAccept}
             disabled={busy}
@@ -796,6 +868,7 @@ function DetectedItemRow({
             </Text>
           </TouchableOpacity>
         </View>
+        </>
       ) : null}
     </View>
   );
