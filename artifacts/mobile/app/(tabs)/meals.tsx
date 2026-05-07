@@ -219,10 +219,66 @@ export default function MealsScreen() {
       onError: () => Alert.alert("Error", "Could not order week's missing on DoorDash."),
     },
   });
+  const bulkPushMissing = usePushMissingToGroceriesBulk({
+    mutation: {
+      onSuccess: (res) => {
+        void qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+        const recipeCount = (res.results ?? []).filter((r) => r.status !== "not_found").length;
+        const total = res.totalAdded ?? 0;
+        Alert.alert(
+          total > 0
+            ? `Added ${total} item${total === 1 ? "" : "s"} to your list`
+            : "Nothing missing — you can cook all of them now",
+          total > 0 ? `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}.` : "",
+        );
+      },
+      onError: () => Alert.alert("Error", "Could not send week's missing to groceries."),
+    },
+  });
   const pushMissing = usePushMissingToGroceries();
 
   const [picker, setPicker] = useState<{ date: string; mealType: string } | null>(null);
   const [search, setSearch] = useState("");
+  const [bulkTarget, setBulkTarget] = useState<"groceries" | "doordash" | null>(null);
+  const [bulkSelected, setBulkSelected] = useState<Set<string>>(new Set());
+
+  const weekCandidates = useMemo(() => {
+    const weekDates = new Set(days.map((d) => toIsoDate(d.date)));
+    const seen = new Set<string>();
+    const out: { recipeId: string; recipeName: string; scheduledDate: string; mealType: string }[] = [];
+    for (const e of entries) {
+      if (!e.recipeId || !weekDates.has(e.scheduledDate)) continue;
+      if (seen.has(e.recipeId)) continue;
+      seen.add(e.recipeId);
+      out.push({
+        recipeId: e.recipeId,
+        recipeName: e.recipeName ?? "Recipe",
+        scheduledDate: e.scheduledDate,
+        mealType: e.mealType,
+      });
+    }
+    return out.sort((a, b) =>
+      a.scheduledDate === b.scheduledDate ? a.mealType.localeCompare(b.mealType) : a.scheduledDate.localeCompare(b.scheduledDate),
+    );
+  }, [entries, days]);
+
+  function openBulk(target: "groceries" | "doordash") {
+    if (weekCandidates.length === 0) {
+      Alert.alert("No planned recipes", "Add a recipe to a slot this week first.");
+      return;
+    }
+    setBulkSelected(new Set(weekCandidates.map((c) => c.recipeId)));
+    setBulkTarget(target);
+  }
+
+  function confirmBulk() {
+    const ids = Array.from(bulkSelected);
+    if (ids.length === 0) return;
+    const target = bulkTarget;
+    setBulkTarget(null);
+    if (target === "groceries") bulkPushMissing.mutate({ data: { recipeIds: ids } });
+    else if (target === "doordash") bulkPushDoordash.mutate({ data: { recipeIds: ids } });
+  }
   const filteredRecipes = recipes.filter((r) => !search.trim() || r.name.toLowerCase().includes(search.toLowerCase()));
 
   // ----- Send-missing preview state (mirror of web) -----
@@ -401,27 +457,13 @@ export default function MealsScreen() {
 
       {/* Order week's missing → DoorDash (bulk) */}
       <TouchableOpacity
-        onPress={() => {
-          const weekDates = new Set(days.map((d) => toIsoDate(d.date)));
-          const recipeIds = Array.from(
-            new Set(
-              entries
-                .filter((e) => weekDates.has(e.scheduledDate) && !!e.recipeId)
-                .map((e) => e.recipeId as string),
-            ),
-          );
-          if (recipeIds.length === 0) {
-            Alert.alert("No planned recipes", "Add a recipe to a slot this week first.");
-            return;
-          }
-          bulkPushDoordash.mutate({ data: { recipeIds } });
-        }}
+        onPress={() => openBulk("doordash")}
         disabled={bulkPushDoordash.isPending}
         style={[styles.suggestBtn, { borderColor: "#dc2626" }]}
       >
         <Feather name="shopping-bag" size={14} color="#dc2626" />
         <Text style={[styles.suggestBtnText, { color: "#dc2626" }]}>
-          {bulkPushDoordash.isPending ? "Ordering…" : "Order week's missing on DoorDash"}
+          {bulkPushDoordash.isPending ? "Ordering…" : "Order week's missing on DoorDash…"}
         </Text>
       </TouchableOpacity>
       {/* Week nav */}
@@ -569,6 +611,89 @@ export default function MealsScreen() {
       <Text style={[styles.hint, { color: colors.mutedForeground }]}>
         Long-press a planned meal to clear it.
       </Text>
+
+      {/* Bulk select modal */}
+      <Modal visible={!!bulkTarget} animationType="slide" transparent onRequestClose={() => setBulkTarget(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.background }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+                {bulkTarget === "groceries" ? "Send to groceries" : "Order on DoorDash"}
+              </Text>
+              <TouchableOpacity onPress={() => setBulkTarget(null)}>
+                <Feather name="x" size={22} color={colors.mutedForeground} />
+              </TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  if (bulkSelected.size === weekCandidates.length) setBulkSelected(new Set());
+                  else setBulkSelected(new Set(weekCandidates.map((c) => c.recipeId)));
+                }}
+              >
+                <Text style={{ color: "#f97316", fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
+                  {bulkSelected.size === weekCandidates.length ? "Clear all" : "Select all"}
+                </Text>
+              </TouchableOpacity>
+              <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>
+                {bulkSelected.size} of {weekCandidates.length} selected
+              </Text>
+            </View>
+            <ScrollView style={{ maxHeight: 360 }}>
+              {weekCandidates.map((c) => {
+                const checked = bulkSelected.has(c.recipeId);
+                return (
+                  <TouchableOpacity
+                    key={`${c.recipeId}-${c.scheduledDate}-${c.mealType}`}
+                    onPress={() => {
+                      setBulkSelected((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(c.recipeId)) next.delete(c.recipeId);
+                        else next.add(c.recipeId);
+                        return next;
+                      });
+                    }}
+                    style={[
+                      styles.recipeRow,
+                      { borderColor: checked ? "#f97316" : colors.border, backgroundColor: checked ? "#f9731610" : "transparent" },
+                    ]}
+                  >
+                    <Feather
+                      name={checked ? "check-square" : "square"}
+                      size={18}
+                      color={checked ? "#f97316" : colors.mutedForeground}
+                    />
+                    <View style={{ flex: 1, marginLeft: 10 }}>
+                      <Text style={[styles.recipeName, { color: colors.foreground }]} numberOfLines={1}>
+                        {c.recipeName}
+                      </Text>
+                      <Text style={[styles.recipeMeta, { color: colors.mutedForeground }]}>
+                        {new Date(c.scheduledDate).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} · {c.mealType}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            <TouchableOpacity
+              onPress={confirmBulk}
+              disabled={bulkSelected.size === 0}
+              style={{
+                marginTop: 12,
+                backgroundColor: bulkTarget === "groceries" ? "#16a34a" : "#dc2626",
+                opacity: bulkSelected.size === 0 ? 0.5 : 1,
+                paddingVertical: 12,
+                borderRadius: 10,
+                alignItems: "center",
+              }}
+            >
+              <Text style={{ color: "#fff", fontFamily: "Inter_600SemiBold", fontSize: 14 }}>
+                {bulkTarget === "groceries" ? "Send to groceries" : "Create DoorDash draft"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Recipe picker */}
       <Modal visible={!!picker} animationType="slide" transparent onRequestClose={() => setPicker(null)}>

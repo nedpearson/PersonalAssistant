@@ -32,6 +32,7 @@ import {
   useFindCookableRecipes,
   useSuggestMeals,
   usePushMissingToGroceries,
+  usePushMissingToGroceriesBulk,
   usePushMissingToDoordash,
   getListMealPlansQueryKey,
   getGetMealPlanQueryKey,
@@ -333,6 +334,113 @@ function AddPreferenceForm({ onClose }: { onClose: () => void }) {
   );
 }
 
+type BulkTarget = "groceries" | "doordash";
+
+function BulkSelectModal({
+  target,
+  candidates,
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  target: BulkTarget;
+  candidates: { recipeId: string; recipeName: string; scheduledDate: string; mealType: string }[];
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: (recipeIds: string[]) => void;
+}) {
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(candidates.map((c) => c.recipeId)));
+  const isGroceries = target === "groceries";
+  const allChecked = selected.size === candidates.length;
+
+  function toggle(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    setSelected(allChecked ? new Set() : new Set(candidates.map((c) => c.recipeId)));
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
+      <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
+        <div>
+          <h3 className="text-base font-semibold text-zinc-900">
+            {isGroceries ? "Send missing to groceries" : "Order missing on DoorDash"}
+          </h3>
+          <p className="text-xs text-zinc-500 mt-1">
+            Pick which planned recipes to include. All selected by default.
+          </p>
+        </div>
+        <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
+          <button
+            onClick={toggleAll}
+            className="text-xs font-medium text-orange-600 hover:text-orange-800"
+          >
+            {allChecked ? "Clear all" : "Select all"}
+          </button>
+          <span className="text-xs text-zinc-400">
+            {selected.size} of {candidates.length} selected
+          </span>
+        </div>
+        <div className="max-h-72 overflow-y-auto space-y-1">
+          {candidates.map((c) => {
+            const checked = selected.has(c.recipeId);
+            return (
+              <label
+                key={`${c.recipeId}-${c.scheduledDate}-${c.mealType}`}
+                className={cn(
+                  "flex items-start gap-3 rounded-lg border px-3 py-2 cursor-pointer transition-colors",
+                  checked ? "border-orange-200 bg-orange-50" : "border-zinc-200 hover:bg-zinc-50",
+                )}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggle(c.recipeId)}
+                  className="mt-0.5 h-4 w-4 accent-orange-500"
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-zinc-800 truncate">{c.recipeName}</p>
+                  <p className="text-xs text-zinc-500 capitalize">
+                    {format(parseISO(c.scheduledDate), "EEE, MMM d")} · {c.mealType}
+                  </p>
+                </div>
+              </label>
+            );
+          })}
+        </div>
+        <div className="flex gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => onConfirm(Array.from(selected))}
+            disabled={pending || selected.size === 0}
+            className={cn(
+              "flex-1 rounded-lg py-2 text-sm font-medium text-white disabled:opacity-50 transition-colors",
+              isGroceries ? "bg-orange-500 hover:bg-orange-600" : "bg-red-500 hover:bg-red-600",
+            )}
+          >
+            {pending ? (isGroceries ? "Sending…" : "Ordering…") : isGroceries ? "Send to groceries" : "Create DoorDash draft"}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={pending}
+            className="flex-1 rounded-lg border border-zinc-200 py-2 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 transition-colors"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function MealsPage() {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -342,6 +450,7 @@ export default function MealsPage() {
   const [addEntryTarget, setAddEntryTarget] = useState<{ date: string; mealType: MealType } | null>(null);
   const [showAddPref, setShowAddPref] = useState(false);
   const [activeTab, setActiveTab] = useState<"planner" | "preferences">("planner");
+  const [bulkTarget, setBulkTarget] = useState<BulkTarget | null>(null);
 
   const { data: plansData, isLoading: plansLoading, error: plansError, refetch: refetchPlans } = useListMealPlans();
   const { data: planDetail, isLoading: detailLoading } = useGetMealPlan(selectedPlanId ?? "", {
@@ -351,6 +460,7 @@ export default function MealsPage() {
   const { mutateAsync: createPlan, isPending: creatingPlan } = useCreateMealPlan();
   const { mutateAsync: deletePlanEntry } = useDeleteMealPlanEntry();
   const { mutateAsync: bulkPushDoordash, isPending: bulkPushDoordashPending } = usePushMissingToDoordashBulk();
+  const { mutateAsync: bulkPush, isPending: bulkPushPending } = usePushMissingToGroceriesBulk();
 
   const plans = plansData?.plans ?? [];
   const entries = planDetail?.entries ?? [];
@@ -521,20 +631,57 @@ export default function MealsPage() {
     }
   }
 
-  async function handleOrderWeekDoordash() {
-    if (!selectedPlanId) return;
+  const weekCandidates = (() => {
     const weekDates = new Set(days.map((d) => format(d, "yyyy-MM-dd")));
-    const recipeIds = Array.from(
-      new Set(
-        entries
-          .filter((e) => weekDates.has(e.scheduledDate) && !!e.recipeId)
-          .map((e) => e.recipeId as string),
-      ),
+    const seen = new Set<string>();
+    const out: { recipeId: string; recipeName: string; scheduledDate: string; mealType: string }[] = [];
+    for (const e of entries) {
+      if (!e.recipeId || !weekDates.has(e.scheduledDate)) continue;
+      if (seen.has(e.recipeId)) continue;
+      seen.add(e.recipeId);
+      out.push({
+        recipeId: e.recipeId,
+        recipeName: e.recipeName ?? "Recipe",
+        scheduledDate: e.scheduledDate,
+        mealType: e.mealType,
+      });
+    }
+    return out.sort((a, b) =>
+      a.scheduledDate === b.scheduledDate ? a.mealType.localeCompare(b.mealType) : a.scheduledDate.localeCompare(b.scheduledDate),
     );
-    if (recipeIds.length === 0) {
+  })();
+
+  function openBulk(target: BulkTarget) {
+    if (!selectedPlanId) return;
+    if (weekCandidates.length === 0) {
       toast({ title: "No planned recipes this week" });
       return;
     }
+    setBulkTarget(target);
+  }
+
+  async function handleSendWeekMissing(recipeIds: string[]) {
+    if (!selectedPlanId || recipeIds.length === 0) return;
+    try {
+      const res = await bulkPush({ data: { recipeIds } });
+      await qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+      const recipeCount = res.results.filter((r) => r.status !== "not_found").length;
+      const total = res.totalAdded;
+      toast({
+        title:
+          total > 0
+            ? `Added ${total} item${total === 1 ? "" : "s"} to your list`
+            : "Nothing missing — you can cook all of them now",
+        description:
+          total > 0 ? `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}.` : undefined,
+      });
+    } catch {
+      toast({ title: "Failed to send missing ingredients", variant: "destructive" });
+    }
+  }
+
+  async function handleOrderWeekDoordash(recipeIds: string[]) {
+    if (!selectedPlanId || recipeIds.length === 0) return;
     try {
       const res = await bulkPushDoordash({ data: { recipeIds } });
       await qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
@@ -594,12 +741,12 @@ export default function MealsPage() {
             Preview week's missing
           </button>
           <button
-            onClick={() => void handleOrderWeekDoordash()}
+            onClick={() => openBulk("doordash")}
             disabled={bulkPushDoordashPending}
             className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 transition-colors"
           >
             <ShoppingCart className="h-3.5 w-3.5" />
-            Order week's missing on DoorDash
+            {bulkPushDoordashPending ? "Ordering…" : "Order week's missing on DoorDash…"}
           </button>
           <button
             onClick={() => setActiveTab("planner")}
@@ -846,6 +993,24 @@ export default function MealsPage() {
           </div>
         )}
       </div>
+
+      {/* Bulk select modal */}
+      {bulkTarget && (
+        <BulkSelectModal
+          target={bulkTarget}
+          candidates={weekCandidates}
+          pending={bulkTarget === "groceries" ? bulkPushPending : bulkPushDoordashPending}
+          onClose={() => setBulkTarget(null)}
+          onConfirm={async (ids) => {
+            if (bulkTarget === "groceries") {
+              await handleSendWeekMissing(ids);
+            } else {
+              await handleOrderWeekDoordash(ids);
+            }
+            setBulkTarget(null);
+          }}
+        />
+      )}
 
       {/* Add entry modal */}
       {addEntryTarget && selectedPlanId && (
