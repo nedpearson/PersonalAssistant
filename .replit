@@ -46,5 +46,9 @@ externalPort = 3000
 
 [userenv]
 
+[userenv.shared]
+APP_URL = "https://49819521-bc4a-4fe1-9c3b-295f624b6870-00-3macjlhx0vq4k.spock.replit.dev"
+MOBILE_DEEP_LINK_SCHEME = "lifeflow"
+
 [nix]
 channel = "stable-25_05"
