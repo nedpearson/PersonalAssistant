@@ -14,6 +14,7 @@ import {
 } from "@workspace/db";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { recordSyncEventSilent } from "../services/sync/syncEventService";
+import { invalidateMissingCountsCache } from "../services/meals/missingCountsCache";
 
 const router: IRouter = Router();
 
@@ -168,6 +169,7 @@ router.post("/pantry/scans/:id/items/:itemId/confirm", requireAuth, async (req: 
       operation: "update",
       source: "web",
     });
+    invalidateMissingCountsCache(req.userId);
   }
 
   res.json({ ok: true });
@@ -288,6 +290,7 @@ router.post("/pantry/items", requireAuth, async (req: AuthRequest, res) => {
     return;
   }
   void recordSyncEventSilent({ userId: req.userId, objectType: "pantry_item", objectId: item.id, operation: "create", source: "web" });
+  invalidateMissingCountsCache(req.userId);
   res.status(201).json({ item });
 });
 
@@ -315,6 +318,7 @@ router.patch("/pantry/items/:id", requireAuth, async (req: AuthRequest, res) => 
     return;
   }
   void recordSyncEventSilent({ userId: req.userId, objectType: "pantry_item", objectId: item.id, operation: "update", source: "web" });
+  invalidateMissingCountsCache(req.userId);
   res.json({ item });
 });
 
@@ -331,6 +335,7 @@ router.delete("/pantry/items/:id", requireAuth, async (req: AuthRequest, res) =>
     return;
   }
   void recordSyncEventSilent({ userId: req.userId, objectType: "pantry_item", objectId: row.id, operation: "delete", source: "web" });
+  invalidateMissingCountsCache(req.userId);
   res.json({ ok: true });
 });
 

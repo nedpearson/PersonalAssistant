@@ -6,6 +6,7 @@ import {
   type RecipeIngredient,
 } from "@workspace/db";
 import { and, asc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { invalidateMissingCountsCache } from "./missingCountsCache";
 
 export interface CreateRecipeInput {
   name: string;
@@ -60,6 +61,7 @@ export async function createRecipe(
           .returning()
       : [];
 
+  invalidateMissingCountsCache(userId);
   return { ...recipe, ingredients };
 }
 
@@ -122,6 +124,7 @@ export async function deleteRecipe(userId: string, recipeId: string): Promise<bo
     .set({ deletedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(recipesTable.id, recipeId), eq(recipesTable.userId, userId), isNull(recipesTable.deletedAt)))
     .returning({ id: recipesTable.id });
+  if (row) invalidateMissingCountsCache(userId);
   return !!row;
 }
 

@@ -10,6 +10,12 @@ import { and, eq, ilike, inArray, isNull } from "drizzle-orm";
 import { getRecipe, type RecipeWithIngredients } from "./recipeService";
 import { createGroceryItem, getOrCreateDefaultList } from "../groceryService";
 import { buildDoorDashGroceryDraft } from "../doordash/doordashGroceryAgent";
+import {
+  buildRecipeIdsKey,
+  getCachedMissingCounts,
+  invalidateMissingCountsCache,
+  setCachedMissingCounts,
+} from "./missingCountsCache";
 
 /**
  * Returns the set of normalized ingredient names already staged for this
@@ -152,6 +158,10 @@ export async function getMissingCountsForRecipeIds(
   const uniqueIds = Array.from(new Set(recipeIds));
   if (uniqueIds.length === 0) return [];
 
+  const cacheKey = buildRecipeIdsKey(uniqueIds);
+  const cached = getCachedMissingCounts(userId, cacheKey);
+  if (cached) return cached;
+
   const ownedRows = await db
     .select({ id: recipesTable.id })
     .from(recipesTable)
@@ -186,10 +196,12 @@ export async function getMissingCountsForRecipeIds(
     if (list) list.push(ing);
   }
 
-  return ownedIds.map((id) => ({
+  const counts = ownedIds.map((id) => ({
     recipeId: id,
     missingCount: diffIngredientsAgainstIndex(byRecipe.get(id) ?? [], pantryByNorm).length,
   }));
+  setCachedMissingCounts(userId, cacheKey, counts);
+  return counts;
 }
 
 export async function getMissingForRecipe(
@@ -238,6 +250,7 @@ export async function pushMissingToGroceries(
   // Caller-supplied source is currently informational; createGroceryItem hard-codes "web".
   // If/when groceryService accepts a source param, plumb it through here.
   void source;
+  invalidateMissingCountsCache(userId);
   return {
     status: "added",
     listId: list.id,
@@ -298,6 +311,8 @@ export async function pushMissingToDoordash(
       notes: `from recipe: ${data.recipe.name}`,
     });
   }
+
+  invalidateMissingCountsCache(userId);
 
   const draft = await buildDoorDashGroceryDraft({
     userId,

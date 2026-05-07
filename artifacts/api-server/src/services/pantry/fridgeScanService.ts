@@ -22,6 +22,7 @@ import {
   type FridgeDetectedItem,
 } from "@workspace/db";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { invalidateMissingCountsCache } from "../meals/missingCountsCache";
 
 export const AUTO_ADD_CONFIDENCE_THRESHOLD = 0.7;
 
@@ -112,6 +113,8 @@ export async function recordScan(
       .returning();
     if (row) detectedRows.push(row);
   }
+
+  if (upserted > 0) invalidateMissingCountsCache(userId);
 
   return {
     scan,
