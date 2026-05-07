@@ -4,7 +4,7 @@
  */
 import { parseOrder, type ParsedOrder } from "./doordashOrderParserService";
 import { resolveMerchant } from "./doordashMerchantResolverService";
-import { createCartDraft, getLatestDraft } from "./doordashCartDraftService";
+import { createCartDraft, getDraftWithItems, getLatestDraft } from "./doordashCartDraftService";
 import { buildDeepLink, logHandoff } from "./doordashHandoffService";
 
 export interface DoorDashVoiceResult {
@@ -74,8 +74,13 @@ export async function executeDoorDashVoiceOrder(
   };
 }
 
-export async function executeDoorDashReorder(userId: string): Promise<DoorDashVoiceResult | null> {
-  const last = await getLatestDraft(userId);
+export async function executeDoorDashReorder(
+  userId: string,
+  sourceDraftId?: string,
+): Promise<DoorDashVoiceResult | null> {
+  const last = sourceDraftId
+    ? await getDraftWithItems(userId, sourceDraftId)
+    : await getLatestDraft(userId);
   if (!last) return null;
 
   const draft = await createCartDraft({

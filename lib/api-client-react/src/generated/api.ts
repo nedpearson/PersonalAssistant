@@ -210,6 +210,7 @@ import type {
   RegisterRequest,
   ReminderListResponse,
   ReminderResponse,
+  ReorderLastDoorDashBody,
   RepeatLastWeekResponse,
   RestaurantDraftRequest,
   RestaurantDraftResponse,
@@ -8371,18 +8372,21 @@ export const useParseDoorDashOrder = <
 };
 
 /**
- * @summary Reorder the user's last DoorDash draft (creates a new draft + deep link)
+ * @summary Reorder a previous DoorDash draft (creates a new draft + deep link). Defaults to the user's most recent draft when no `draftId` is supplied.
  */
 export const getReorderLastDoorDashUrl = () => {
   return `/api/doordash/reorder`;
 };
 
 export const reorderLastDoorDash = async (
+  reorderLastDoorDashBody?: ReorderLastDoorDashBody,
   options?: RequestInit,
 ): Promise<DoorDashHandoffResponse> => {
   return customFetch<DoorDashHandoffResponse>(getReorderLastDoorDashUrl(), {
     ...options,
     method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(reorderLastDoorDashBody),
   });
 };
 
@@ -8393,14 +8397,14 @@ export const getReorderLastDoorDashMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof reorderLastDoorDash>>,
     TError,
-    void,
+    { data: BodyType<ReorderLastDoorDashBody> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof reorderLastDoorDash>>,
   TError,
-  void,
+  { data: BodyType<ReorderLastDoorDashBody> },
   TContext
 > => {
   const mutationKey = ["reorderLastDoorDash"];
@@ -8414,9 +8418,11 @@ export const getReorderLastDoorDashMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof reorderLastDoorDash>>,
-    void
-  > = () => {
-    return reorderLastDoorDash(requestOptions);
+    { data: BodyType<ReorderLastDoorDashBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return reorderLastDoorDash(data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -8425,11 +8431,11 @@ export const getReorderLastDoorDashMutationOptions = <
 export type ReorderLastDoorDashMutationResult = NonNullable<
   Awaited<ReturnType<typeof reorderLastDoorDash>>
 >;
-
+export type ReorderLastDoorDashMutationBody = BodyType<ReorderLastDoorDashBody>;
 export type ReorderLastDoorDashMutationError = ErrorType<ErrorResponse>;
 
 /**
- * @summary Reorder the user's last DoorDash draft (creates a new draft + deep link)
+ * @summary Reorder a previous DoorDash draft (creates a new draft + deep link). Defaults to the user's most recent draft when no `draftId` is supplied.
  */
 export const useReorderLastDoorDash = <
   TError = ErrorType<ErrorResponse>,
@@ -8438,14 +8444,14 @@ export const useReorderLastDoorDash = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof reorderLastDoorDash>>,
     TError,
-    void,
+    { data: BodyType<ReorderLastDoorDashBody> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof reorderLastDoorDash>>,
   TError,
-  void,
+  { data: BodyType<ReorderLastDoorDashBody> },
   TContext
 > => {
   return useMutation(getReorderLastDoorDashMutationOptions(options));

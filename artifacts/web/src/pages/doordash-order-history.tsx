@@ -1,13 +1,15 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, Clock, Search, ShoppingBag } from "lucide-react";
+import { ArrowLeft, Clock, Loader2, RefreshCw, Search, ShoppingBag } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import {
   useListDoorDashOrderHistory,
   getListDoorDashOrderHistoryQueryKey,
+  useReorderLastDoorDash,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { SkippedStaplesChips } from "@/components/SkippedStaplesChips";
+import { useToast } from "@/hooks/use-toast";
 
 const VERTICAL_LABEL: Record<string, string> = {
   restaurant: "Restaurant",
@@ -21,7 +23,10 @@ const VERTICAL_LABEL: Record<string, string> = {
 
 export default function DoorDashOrderHistoryPage() {
   const [merchantFilter, setMerchantFilter] = useState("");
+  const [reorderingId, setReorderingId] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const reorderMutation = useReorderLastDoorDash();
 
   const { data, isLoading, error } = useListDoorDashOrderHistory(
     { limit: 200 },
@@ -40,6 +45,25 @@ export default function DoorDashOrderHistoryPage() {
     await queryClient.invalidateQueries({
       queryKey: getListDoorDashOrderHistoryQueryKey({ limit: 200 }),
     });
+  }
+
+  async function handleReorder(sourceDraftId: string) {
+    if (reorderingId) return;
+    setReorderingId(sourceDraftId);
+    try {
+      const result = await reorderMutation.mutateAsync({
+        data: { draftId: sourceDraftId },
+      });
+      toast({ title: "New draft created — opening DoorDash…" });
+      await refreshOrders();
+      if (result?.deepLinkUrl) {
+        window.open(result.deepLinkUrl, "_blank", "noopener,noreferrer");
+      }
+    } catch {
+      toast({ title: "Couldn't reorder this order", variant: "destructive" });
+    } finally {
+      setReorderingId(null);
+    }
   }
 
   return (
@@ -125,56 +149,63 @@ export default function DoorDashOrderHistoryPage() {
                   return o.placedAt;
                 }
               })();
-              const headerInner = (
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-zinc-900">
-                      {merchant}
-                    </p>
-                    <div className="mt-0.5 flex items-center gap-2 text-xs text-zinc-500">
-                      {verticalLabel && (
-                        <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-600">
-                          {verticalLabel}
-                        </span>
-                      )}
-                      <span>{placedAtLabel}</span>
-                      {o.orderStatus && o.orderStatus !== "handed_off" && (
-                        <span className="text-zinc-400">· {o.orderStatus}</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3">
-                    {totalLabel && (
-                      <span
-                        className="text-sm font-semibold text-zinc-900"
-                        data-testid={`order-history-total-${o.id}`}
-                      >
-                        {totalLabel}
-                      </span>
-                    )}
-                    {o.draftId && (
-                      <span className="text-xs font-medium text-red-500">
-                        View draft →
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-
+              const isReordering = reorderingId === o.draftId;
               return (
                 <li key={o.id} data-testid={`order-history-row-${o.id}`}>
                   <div className="rounded-xl border border-zinc-200 bg-white px-5 py-3 hover:border-zinc-300">
-                    {o.draftId ? (
-                      <Link
-                        href={`/doordash/drafts/${o.draftId}`}
-                        className="block"
-                        data-testid={`order-history-view-draft-${o.id}`}
-                      >
-                        {headerInner}
-                      </Link>
-                    ) : (
-                      headerInner
-                    )}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-zinc-900">
+                          {merchant}
+                        </p>
+                        <div className="mt-0.5 flex items-center gap-2 text-xs text-zinc-500">
+                          {verticalLabel && (
+                            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-600">
+                              {verticalLabel}
+                            </span>
+                          )}
+                          <span>{placedAtLabel}</span>
+                          {o.orderStatus && o.orderStatus !== "handed_off" && (
+                            <span className="text-zinc-400">· {o.orderStatus}</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-3">
+                        {totalLabel && (
+                          <span
+                            className="text-sm font-semibold text-zinc-900"
+                            data-testid={`order-history-total-${o.id}`}
+                          >
+                            {totalLabel}
+                          </span>
+                        )}
+                        {o.draftId && (
+                          <>
+                          <button
+                            type="button"
+                            onClick={() => handleReorder(o.draftId!)}
+                            disabled={isReordering || reorderingId !== null}
+                            className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
+                            data-testid={`order-history-reorder-${o.id}`}
+                          >
+                            {isReordering ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <RefreshCw className="h-3 w-3" />
+                            )}
+                            {isReordering ? "Reordering…" : "Reorder"}
+                          </button>
+                          <Link
+                            href={`/doordash/drafts/${o.draftId}`}
+                            className="text-xs font-medium text-red-500"
+                            data-testid={`order-history-view-draft-${o.id}`}
+                          >
+                            View draft →
+                          </Link>
+                          </>
+                        )}
+                      </div>
+                    </div>
                     {o.draftId && o.skippedStaples.length > 0 && (
                       <SkippedStaplesChips
                         draftId={o.draftId}

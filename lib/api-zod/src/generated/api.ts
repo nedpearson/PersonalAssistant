@@ -2131,8 +2131,18 @@ export const ParseDoorDashOrderResponse = zod.object({
 });
 
 /**
- * @summary Reorder the user's last DoorDash draft (creates a new draft + deep link)
+ * @summary Reorder a previous DoorDash draft (creates a new draft + deep link). Defaults to the user's most recent draft when no `draftId` is supplied.
  */
+export const ReorderLastDoorDashBody = zod.object({
+  draftId: zod
+    .string()
+    .uuid()
+    .optional()
+    .describe(
+      "Optional source draft to clone. Defaults to the user's latest draft.",
+    ),
+});
+
 export const ReorderLastDoorDashResponse = zod.object({
   deepLinkUrl: zod.string(),
   draftId: zod.string().uuid(),

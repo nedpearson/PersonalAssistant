@@ -308,9 +308,17 @@ router.post("/doordash/parse-order", requireAuth, async (req, res) => {
   }
 });
 
+const reorderSchema = z.object({ draftId: z.string().uuid().optional() }).optional();
+
 router.post("/doordash/reorder", requireAuth, async (req, res) => {
   const userId = (req as AuthRequest).userId;
-  const result = await executeDoorDashReorder(userId);
+  const parsed = reorderSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
+    return;
+  }
+  const sourceDraftId = parsed.data?.draftId;
+  const result = await executeDoorDashReorder(userId, sourceDraftId);
   if (!result) {
     res.status(404).json({ error: "NoPreviousOrder", message: "No previous DoorDash order to reorder." });
     return;

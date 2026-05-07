@@ -2256,9 +2256,20 @@ paths:
     post:
       operationId: reorderLastDoorDash
       tags: [doordash]
-      summary: Reorder the user's last DoorDash draft (creates a new draft + deep link)
+      summary: Reorder a previous DoorDash draft (creates a new draft + deep link). Defaults to the user's most recent draft when no `draftId` is supplied.
       security:
         - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                draftId:
+                  type: string
+                  format: uuid
+                  description: Optional source draft to clone. Defaults to the user's latest draft.
       responses:
         "200":
           description: New draft + deep link

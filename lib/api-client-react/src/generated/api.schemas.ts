@@ -3003,6 +3003,11 @@ export type ListVoiceCapturesParams = {
   limit?: number;
 };
 
+export type ReorderLastDoorDashBody = {
+  /** Optional source draft to clone. Defaults to the user's latest draft. */
+  draftId?: string;
+};
+
 export type ListDoorDashOrderHistoryParams = {
   /**
    * @minimum 1

@@ -8,6 +8,8 @@ import {
   TextInput,
   ActivityIndicator,
   RefreshControl,
+  Alert,
+  Linking,
 } from "react-native";
 import { Stack, router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -15,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   useListDoorDashOrderHistory,
   getListDoorDashOrderHistoryQueryKey,
+  useReorderLastDoorDash,
 } from "@workspace/api-client-react";
 import { useColors } from "@/hooks/useColors";
 import { SkippedStaplesChips } from "@/components/SkippedStaplesChips";
@@ -46,6 +49,9 @@ export default function DoorDashHistoryScreen() {
   const [filter, setFilter] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
+  const [reorderingId, setReorderingId] = useState<string | null>(null);
+  const reorderMutation = useReorderLastDoorDash();
+
   const queryKey = getListDoorDashOrderHistoryQueryKey({ limit: 200 });
   const { data, isLoading, error, refetch } = useListDoorDashOrderHistory(
     { limit: 200 },
@@ -68,6 +74,32 @@ export default function DoorDashHistoryScreen() {
   const refreshOrders = useCallback(async () => {
     await qc.invalidateQueries({ queryKey });
   }, [qc, queryKey]);
+
+  const handleReorder = useCallback(
+    async (sourceDraftId: string) => {
+      if (reorderingId) return;
+      setReorderingId(sourceDraftId);
+      try {
+        const result = await reorderMutation.mutateAsync({
+          data: { draftId: sourceDraftId },
+        });
+        await qc.invalidateQueries({ queryKey });
+        Alert.alert("New draft created", "Opening DoorDash…");
+        if (result?.deepLinkUrl) {
+          try {
+            await Linking.openURL(result.deepLinkUrl);
+          } catch {
+            /* deep link may not be installed; draft still exists */
+          }
+        }
+      } catch {
+        Alert.alert("Couldn't reorder", "Please try again.");
+      } finally {
+        setReorderingId(null);
+      }
+    },
+    [reorderingId, reorderMutation, qc, queryKey],
+  );
 
   return (
     <>
@@ -129,8 +161,11 @@ export default function DoorDashHistoryScreen() {
               typeof o.totalCents === "number"
                 ? `$${(o.totalCents / 100).toFixed(2)}`
                 : null;
-            const inner = (
+            const isReordering = reorderingId === o.draftId;
+            return (
               <View
+                key={o.id}
+                testID={`order-history-row-${o.id}`}
                 style={[
                   styles.row,
                   { backgroundColor: colors.card, borderColor: colors.border },
@@ -166,10 +201,37 @@ export default function DoorDashHistoryScreen() {
                       {o.orderStatus}
                     </Text>
                   )}
-                  {o.draftId && (
-                    <Text style={styles.draftLink}>View draft →</Text>
-                  )}
                 </View>
+                {o.draftId && (
+                  <View style={styles.actionsRow}>
+                    <Pressable
+                      testID={`order-history-reorder-${o.id}`}
+                      onPress={() => handleReorder(o.draftId!)}
+                      disabled={isReordering || reorderingId !== null}
+                      style={({ pressed }) => [
+                        styles.reorderBtn,
+                        (isReordering || reorderingId !== null) && { opacity: 0.6 },
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      {isReordering ? (
+                        <ActivityIndicator size="small" color="#ef4444" />
+                      ) : (
+                        <Feather name="refresh-cw" size={12} color="#ef4444" />
+                      )}
+                      <Text style={styles.reorderBtnText}>
+                        {isReordering ? "Reordering…" : "Reorder"}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      testID={`order-history-view-draft-${o.id}`}
+                      onPress={() => router.push(`/doordash-draft/${o.draftId}`)}
+                      hitSlop={6}
+                    >
+                      <Text style={styles.draftLink}>View draft →</Text>
+                    </Pressable>
+                  </View>
+                )}
                 {o.draftId && o.skippedStaples.length > 0 && (
                   <SkippedStaplesChips
                     draftId={o.draftId}
@@ -178,20 +240,6 @@ export default function DoorDashHistoryScreen() {
                   />
                 )}
               </View>
-            );
-            return (
-              <Pressable
-                key={o.id}
-                testID={`order-history-row-${o.id}`}
-                onPress={
-                  o.draftId
-                    ? () => router.push(`/doordash-draft/${o.draftId}`)
-                    : undefined
-                }
-                disabled={!o.draftId}
-              >
-                {inner}
-              </Pressable>
             );
           })
         )}
@@ -240,9 +288,31 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   status: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  actionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginTop: 10,
+  },
+  reorderBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#fecaca",
+    backgroundColor: "#fef2f2",
+  },
+  reorderBtnText: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    color: "#ef4444",
+  },
   draftLink: {
-    marginLeft: "auto",
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: "Inter_600SemiBold",
     color: "#ef4444",
   },
