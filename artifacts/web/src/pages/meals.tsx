@@ -203,23 +203,50 @@ function AddEntryModal({
   date,
   mealType,
   planId,
+  recipes,
+  recipesLoading,
   onClose,
   onDone,
 }: {
   date: string;
   mealType: MealType;
   planId: string;
+  recipes: Recipe[];
+  recipesLoading: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
   const { toast } = useToast();
   const { mutateAsync, isPending } = useCreateMealPlanEntry();
-  const [recipeName, setRecipeName] = useState("");
+  const [mode, setMode] = useState<"recipe" | "custom">(recipes.length > 0 ? "recipe" : "custom");
+  const [modeTouched, setModeTouched] = useState(false);
+  useEffect(() => {
+    if (!modeTouched && recipes.length > 0 && mode === "custom") setMode("recipe");
+  }, [recipes.length, modeTouched, mode]);
+  const [search, setSearch] = useState("");
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
+  const [customName, setCustomName] = useState("");
+
+  const filteredRecipes = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = q
+      ? recipes.filter((r) => r.name.toLowerCase().includes(q) || (r.category ?? "").toLowerCase().includes(q))
+      : recipes;
+    return list.slice(0, 50);
+  }, [recipes, search]);
+
+  const canSubmit =
+    mode === "recipe" ? !!selectedRecipeId : true; // custom allows empty (free-form)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!canSubmit) return;
     try {
-      await mutateAsync({ id: planId, data: { scheduledDate: date, mealType, servings: 1, notes: recipeName.trim() || undefined } });
+      const data =
+        mode === "recipe" && selectedRecipeId
+          ? { scheduledDate: date, mealType, servings: 1, recipeId: selectedRecipeId }
+          : { scheduledDate: date, mealType, servings: 1, notes: customName.trim() || undefined };
+      await mutateAsync({ id: planId, data });
       onDone();
     } catch {
       toast({ title: "Failed to add entry", variant: "destructive" });
@@ -228,22 +255,103 @@ function AddEntryModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-        <div>
+      <form onSubmit={handleSubmit} className="flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl bg-white shadow-xl">
+        <div className="border-b border-zinc-100 px-6 py-4">
           <h3 className="text-base font-semibold text-zinc-900">Add meal</h3>
           <p className="text-xs text-zinc-500 mt-1">{format(parseISO(date), "EEEE, MMM d")} · {mealType}</p>
+          <div className="mt-3 flex gap-1 rounded-lg bg-zinc-100 p-1">
+            <button
+              type="button"
+              onClick={() => { setModeTouched(true); setMode("recipe"); }}
+              className={cn(
+                "flex-1 rounded-md px-3 py-1 text-xs font-medium transition-colors",
+                mode === "recipe" ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800",
+              )}
+            >
+              From my recipes
+            </button>
+            <button
+              type="button"
+              onClick={() => { setModeTouched(true); setMode("custom"); }}
+              className={cn(
+                "flex-1 rounded-md px-3 py-1 text-xs font-medium transition-colors",
+                mode === "custom" ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800",
+              )}
+            >
+              Custom
+            </button>
+          </div>
         </div>
-        <input
-          autoFocus
-          value={recipeName}
-          onChange={(e) => setRecipeName(e.target.value)}
-          placeholder="Meal or recipe name (optional)"
-          className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
-        />
-        <div className="flex gap-2 pt-1">
+
+        <div className="flex-1 overflow-y-auto px-6 py-4">
+          {mode === "recipe" ? (
+            <div className="space-y-3">
+              <input
+                autoFocus
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search recipes…"
+                className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+              />
+              {recipesLoading ? (
+                <p className="py-6 text-center text-xs text-zinc-500">Loading recipes…</p>
+              ) : recipes.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-zinc-200 px-4 py-6 text-center">
+                  <BookOpen className="mx-auto h-6 w-6 text-zinc-300" />
+                  <p className="mt-2 text-sm text-zinc-700">No recipes yet</p>
+                  <p className="mt-1 text-xs text-zinc-500">Add some on the Recipes page, or use Custom for a one-off meal.</p>
+                </div>
+              ) : filteredRecipes.length === 0 ? (
+                <p className="py-6 text-center text-xs text-zinc-500">No recipes match "{search}".</p>
+              ) : (
+                <ul className="max-h-72 space-y-1 overflow-y-auto">
+                  {filteredRecipes.map((r) => {
+                    const checked = selectedRecipeId === r.id;
+                    return (
+                      <li key={r.id}>
+                        <label
+                          className={cn(
+                            "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 transition-colors",
+                            checked ? "border-orange-300 bg-orange-50" : "border-zinc-200 hover:bg-zinc-50",
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="recipe"
+                            checked={checked}
+                            onChange={() => setSelectedRecipeId(r.id)}
+                            className="mt-1 h-4 w-4 accent-orange-500"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-zinc-800">{r.name}</p>
+                            <p className="truncate text-xs text-zinc-500">
+                              {[r.category, r.servings ? `${r.servings} servings` : null]
+                                .filter(Boolean)
+                                .join(" · ") || "Recipe"}
+                            </p>
+                          </div>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          ) : (
+            <input
+              autoFocus
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+              placeholder="Meal name (optional)"
+              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+            />
+          )}
+        </div>
+
+        <div className="flex gap-2 border-t border-zinc-100 px-6 py-4">
           <button
             type="submit"
-            disabled={isPending}
+            disabled={isPending || !canSubmit}
             className="flex-1 rounded-lg bg-orange-500 py-2 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-50 transition-colors"
           >
             {isPending ? "Adding…" : "Add"}
@@ -1146,6 +1254,8 @@ export default function MealsPage() {
         <AddEntryModal
           {...addEntryTarget}
           planId={selectedPlanId}
+          recipes={recipes}
+          recipesLoading={recipesQuery.isLoading}
           onClose={() => setAddEntryTarget(null)}
           onDone={async () => {
             setAddEntryTarget(null);
