@@ -1773,6 +1773,35 @@ export interface PushMissingToGroceriesResponse {
   missing: MissingIngredient[];
 }
 
+export interface BulkPushMissingRequest {
+  /** @maxItems 100 */
+  recipeIds: string[];
+}
+
+export type BulkPushMissingRecipeResultStatus =
+  (typeof BulkPushMissingRecipeResultStatus)[keyof typeof BulkPushMissingRecipeResultStatus];
+
+export const BulkPushMissingRecipeResultStatus = {
+  added: "added",
+  nothing_missing: "nothing_missing",
+  not_found: "not_found",
+} as const;
+
+export interface BulkPushMissingRecipeResult {
+  recipeId: string;
+  recipeName: string;
+  status: BulkPushMissingRecipeResultStatus;
+  addedCount: number;
+  itemIds: string[];
+  missing: MissingIngredient[];
+}
+
+export interface BulkPushMissingToGroceriesResponse {
+  listId: string;
+  totalAdded: number;
+  results: BulkPushMissingRecipeResult[];
+}
+
 export type PushMissingToDoordashResponseStatus =
   (typeof PushMissingToDoordashResponseStatus)[keyof typeof PushMissingToDoordashResponseStatus];
 

@@ -7,6 +7,7 @@ import {
   Trash2,
   Tag,
   AlertCircle,
+  ShoppingCart,
 } from "lucide-react";
 import { format, startOfWeek, addDays, parseISO } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
@@ -20,9 +21,11 @@ import {
   useListMealPreferences,
   useCreateMealPreference,
   useDeleteMealPreference,
+  usePushMissingToGroceriesBulk,
   getListMealPlansQueryKey,
   getGetMealPlanQueryKey,
   getListMealPreferencesQueryKey,
+  getListGroceryItemsQueryKey,
 } from "@workspace/api-client-react";
 import type { MealPlanItem, MealPlanEntryItem, MealPreferenceItem } from "@workspace/api-client-react";
 import { EmptyState } from "@/components/EmptyState";
@@ -329,6 +332,7 @@ export default function MealsPage() {
   const { data: prefsData, isLoading: prefsLoading, error: prefsError, refetch: refetchPrefs } = useListMealPreferences();
   const { mutateAsync: createPlan, isPending: creatingPlan } = useCreateMealPlan();
   const { mutateAsync: deletePlanEntry } = useDeleteMealPlanEntry();
+  const { mutateAsync: bulkPush, isPending: bulkPushPending } = usePushMissingToGroceriesBulk();
 
   const plans = plansData?.plans ?? [];
   const entries = planDetail?.entries ?? [];
@@ -344,6 +348,38 @@ export default function MealsPage() {
       toast({ title: `Plan "${name}" created` });
     } catch {
       toast({ title: "Failed to create plan", variant: "destructive" });
+    }
+  }
+
+  async function handleSendWeekMissing() {
+    if (!selectedPlanId) return;
+    const weekDates = new Set(days.map((d) => format(d, "yyyy-MM-dd")));
+    const recipeIds = Array.from(
+      new Set(
+        entries
+          .filter((e) => weekDates.has(e.scheduledDate) && !!e.recipeId)
+          .map((e) => e.recipeId as string),
+      ),
+    );
+    if (recipeIds.length === 0) {
+      toast({ title: "No planned recipes this week" });
+      return;
+    }
+    try {
+      const res = await bulkPush({ data: { recipeIds } });
+      await qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+      const recipeCount = res.results.filter((r) => r.status !== "not_found").length;
+      const total = res.totalAdded;
+      toast({
+        title:
+          total > 0
+            ? `Added ${total} item${total === 1 ? "" : "s"} to your list`
+            : "Nothing missing — you can cook all of them now",
+        description:
+          total > 0 ? `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}.` : undefined,
+      });
+    } catch {
+      toast({ title: "Failed to send missing ingredients", variant: "destructive" });
     }
   }
 
@@ -426,6 +462,16 @@ export default function MealsPage() {
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
+                {selectedPlanId && (
+                  <button
+                    onClick={() => void handleSendWeekMissing()}
+                    disabled={bulkPushPending}
+                    className="ml-2 flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-100 disabled:opacity-50 transition-colors"
+                  >
+                    <ShoppingCart className="h-3.5 w-3.5" />
+                    {bulkPushPending ? "Sending…" : "Send week's missing"}
+                  </button>
+                )}
               </div>
             </div>
 

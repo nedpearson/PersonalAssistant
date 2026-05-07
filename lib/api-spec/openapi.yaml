@@ -2923,6 +2923,19 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/PushMissingToGroceriesResponse" } } }
         "404": { description: Recipe not found }
 
+  /meals/missing-to-groceries/bulk:
+    post:
+      operationId: pushMissingToGroceriesBulk
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/BulkPushMissingRequest" } } }
+      responses:
+        "201":
+          description: Aggregated bulk push result. Recipes the user does not own come back as `not_found`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/BulkPushMissingToGroceriesResponse" } } }
+
   /meals/missing-to-doordash:
     post:
       operationId: pushMissingToDoordash
@@ -6593,6 +6606,37 @@ components:
           type: array
           items: { $ref: "#/components/schemas/MissingIngredient" }
       required: [status, listId, addedCount, itemIds, missing]
+    BulkPushMissingRequest:
+      type: object
+      properties:
+        recipeIds:
+          type: array
+          maxItems: 100
+          items: { type: string, format: uuid }
+      required: [recipeIds]
+    BulkPushMissingRecipeResult:
+      type: object
+      properties:
+        recipeId: { type: string, format: uuid }
+        recipeName: { type: string }
+        status: { type: string, enum: [added, nothing_missing, not_found] }
+        addedCount: { type: integer }
+        itemIds:
+          type: array
+          items: { type: string, format: uuid }
+        missing:
+          type: array
+          items: { $ref: "#/components/schemas/MissingIngredient" }
+      required: [recipeId, recipeName, status, addedCount, itemIds, missing]
+    BulkPushMissingToGroceriesResponse:
+      type: object
+      properties:
+        listId: { type: string, format: uuid }
+        totalAdded: { type: integer }
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/BulkPushMissingRecipeResult" }
+      required: [listId, totalAdded, results]
     PushMissingToDoordashResponse:
       type: object
       properties:

@@ -22,6 +22,8 @@ import type {
   ApplyTemplateResult,
   AuthResponse,
   BuildGroceryDraftRequest,
+  BulkPushMissingRequest,
+  BulkPushMissingToGroceriesResponse,
   CalendarAttendeeResponse,
   CalendarEventDetailResponse,
   CalendarEventListResponse,
@@ -11855,6 +11857,90 @@ export const usePushMissingToGroceries = <
   TContext
 > => {
   return useMutation(getPushMissingToGroceriesMutationOptions(options));
+};
+
+export const getPushMissingToGroceriesBulkUrl = () => {
+  return `/api/meals/missing-to-groceries/bulk`;
+};
+
+export const pushMissingToGroceriesBulk = async (
+  bulkPushMissingRequest: BulkPushMissingRequest,
+  options?: RequestInit,
+): Promise<BulkPushMissingToGroceriesResponse> => {
+  return customFetch<BulkPushMissingToGroceriesResponse>(
+    getPushMissingToGroceriesBulkUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(bulkPushMissingRequest),
+    },
+  );
+};
+
+export const getPushMissingToGroceriesBulkMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pushMissingToGroceriesBulk>>,
+    TError,
+    { data: BodyType<BulkPushMissingRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pushMissingToGroceriesBulk>>,
+  TError,
+  { data: BodyType<BulkPushMissingRequest> },
+  TContext
+> => {
+  const mutationKey = ["pushMissingToGroceriesBulk"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pushMissingToGroceriesBulk>>,
+    { data: BodyType<BulkPushMissingRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return pushMissingToGroceriesBulk(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PushMissingToGroceriesBulkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pushMissingToGroceriesBulk>>
+>;
+export type PushMissingToGroceriesBulkMutationBody =
+  BodyType<BulkPushMissingRequest>;
+export type PushMissingToGroceriesBulkMutationError = ErrorType<unknown>;
+
+export const usePushMissingToGroceriesBulk = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pushMissingToGroceriesBulk>>,
+    TError,
+    { data: BodyType<BulkPushMissingRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof pushMissingToGroceriesBulk>>,
+  TError,
+  { data: BodyType<BulkPushMissingRequest> },
+  TContext
+> => {
+  return useMutation(getPushMissingToGroceriesBulkMutationOptions(options));
 };
 
 export const getPushMissingToDoordashUrl = () => {

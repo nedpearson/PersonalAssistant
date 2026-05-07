@@ -2964,6 +2964,14 @@ export const PushMissingToGroceriesBody = zod.object({
   deliveryAddress: zod.string().nullish(),
 });
 
+export const pushMissingToGroceriesBulkBodyRecipeIdsMax = 100;
+
+export const PushMissingToGroceriesBulkBody = zod.object({
+  recipeIds: zod
+    .array(zod.string().uuid())
+    .max(pushMissingToGroceriesBulkBodyRecipeIdsMax),
+});
+
 export const PushMissingToDoordashBody = zod.object({
   recipeId: zod.string().uuid(),
   deliveryAddress: zod.string().nullish(),

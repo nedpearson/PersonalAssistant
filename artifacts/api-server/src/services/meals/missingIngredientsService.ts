@@ -4,6 +4,7 @@ import {
   groceryItemsTable,
   recipesTable,
   recipeIngredientsTable,
+  type Recipe,
   type RecipeIngredient,
 } from "@workspace/db";
 import { and, eq, ilike, inArray, isNull } from "drizzle-orm";
@@ -258,6 +259,170 @@ export async function pushMissingToGroceries(
     itemIds,
     missing: data.missing,
   };
+}
+
+export interface BulkPushRecipeResult {
+  recipeId: string;
+  recipeName: string;
+  status: "added" | "nothing_missing" | "not_found";
+  addedCount: number;
+  itemIds: string[];
+  missing: MissingIngredient[];
+}
+
+export interface BulkPushToGroceriesResult {
+  listId: string;
+  totalAdded: number;
+  results: BulkPushRecipeResult[];
+}
+
+/**
+ * Bulk version of `pushMissingToGroceries` that stages missing ingredients for
+ * many recipes against the same pantry/list in a single round-trip:
+ *
+ *   - one pantry index load
+ *   - one `WHERE recipeId IN (...)` ingredients query (scoped to user)
+ *   - one default-list lookup
+ *   - one staged-names lookup across the entire list (grouped in memory by
+ *     parsing the `from recipe: <name>` notes tag)
+ *   - one batched `INSERT … VALUES (…), (…), …` for every new grocery item
+ *
+ * Recipe ids that are not owned by the user (or have been deleted) come back
+ * with `status: "not_found"` so the caller can render a single accurate toast.
+ * Per-recipe `pushMissingToGroceries` is preserved for single-slot callers.
+ */
+export async function pushMissingToGroceriesBulk(
+  userId: string,
+  recipeIds: string[],
+  source: "web" | "mobile" | "siri" | "ai" | "google" | "system" = "web",
+): Promise<BulkPushToGroceriesResult> {
+  const uniqueIds = Array.from(new Set(recipeIds));
+  if (uniqueIds.length === 0) {
+    const list = await getOrCreateDefaultList(userId);
+    return { listId: list.id, totalAdded: 0, results: [] };
+  }
+
+  const ownedRecipes = await db
+    .select()
+    .from(recipesTable)
+    .where(
+      and(
+        eq(recipesTable.userId, userId),
+        isNull(recipesTable.deletedAt),
+        inArray(recipesTable.id, uniqueIds),
+      ),
+    );
+  const ownedIds = ownedRecipes.map((r) => r.id);
+  const recipesById = new Map<string, Recipe>(ownedRecipes.map((r) => [r.id, r]));
+
+  const [pantryByNorm, allIngredients, list] = await Promise.all([
+    loadPantryIndex(userId),
+    ownedIds.length === 0
+      ? Promise.resolve([] as RecipeIngredient[])
+      : db
+          .select()
+          .from(recipeIngredientsTable)
+          .where(
+            and(
+              eq(recipeIngredientsTable.userId, userId),
+              isNull(recipeIngredientsTable.deletedAt),
+              inArray(recipeIngredientsTable.recipeId, ownedIds),
+            ),
+          ),
+    getOrCreateDefaultList(userId),
+  ]);
+
+  const ingByRecipe = new Map<string, RecipeIngredient[]>();
+  for (const id of ownedIds) ingByRecipe.set(id, []);
+  for (const ing of allIngredients) ingByRecipe.get(ing.recipeId)?.push(ing);
+
+  type Plan =
+    | { kind: "ok"; recipeId: string; recipeName: string; missing: MissingIngredient[]; toInsert: MissingIngredient[] }
+    | { kind: "not_found"; recipeId: string };
+
+  // Staged-names lookup + insert run inside one transaction so concurrent
+  // bulk pushes can't double-stage the same items between the dedupe read
+  // and the batched insert.
+  const { plans, inserted, insertOwners } = await db.transaction(async (tx) => {
+    const stagedRows = await tx
+      .select({ name: groceryItemsTable.name, notes: groceryItemsTable.notes })
+      .from(groceryItemsTable)
+      .where(
+        and(
+          eq(groceryItemsTable.userId, userId),
+          eq(groceryItemsTable.listId, list.id),
+          eq(groceryItemsTable.mealGenerated, 1),
+          eq(groceryItemsTable.purchased, 0),
+          isNull(groceryItemsTable.deletedAt),
+        ),
+      );
+    const stagedByRecipeName = new Map<string, Set<string>>();
+    for (const row of stagedRows) {
+      const m = row.notes?.match(/from recipe:\s*(.+?)\s*$/im);
+      if (!m) continue;
+      const key = m[1].trim().toLowerCase();
+      if (!stagedByRecipeName.has(key)) stagedByRecipeName.set(key, new Set());
+      stagedByRecipeName.get(key)!.add(row.name.toLowerCase().trim());
+    }
+
+    const plans: Plan[] = uniqueIds.map((id) => {
+      const recipe = recipesById.get(id);
+      if (!recipe) return { kind: "not_found", recipeId: id };
+      const missing = diffIngredientsAgainstIndex(ingByRecipe.get(id) ?? [], pantryByNorm);
+      const stagedNames = stagedByRecipeName.get(recipe.name.toLowerCase()) ?? new Set<string>();
+      const toInsert = missing.filter((m) => !stagedNames.has(m.name.toLowerCase().trim()));
+      return { kind: "ok", recipeId: id, recipeName: recipe.name, missing, toInsert };
+    });
+
+    const inserts: (typeof groceryItemsTable.$inferInsert)[] = [];
+    const insertOwners: number[] = [];
+    for (let idx = 0; idx < plans.length; idx++) {
+      const p = plans[idx];
+      if (p.kind !== "ok") continue;
+      for (const m of p.toInsert) {
+        inserts.push({
+          userId,
+          listId: list.id,
+          name: m.name,
+          quantity: m.quantity,
+          unit: m.unit ?? null,
+          notes: `from recipe: ${p.recipeName}`,
+          mealGenerated: 1,
+          source,
+        });
+        insertOwners.push(idx);
+      }
+    }
+
+    let inserted: { id: string }[] = [];
+    if (inserts.length > 0) {
+      inserted = await tx
+        .insert(groceryItemsTable)
+        .values(inserts)
+        .returning({ id: groceryItemsTable.id });
+    }
+    return { plans, inserted, insertOwners };
+  });
+
+  const itemIdsByPlanIdx = new Map<number, string[]>();
+  for (let i = 0; i < inserted.length; i++) {
+    const ownerIdx = insertOwners[i]!;
+    if (!itemIdsByPlanIdx.has(ownerIdx)) itemIdsByPlanIdx.set(ownerIdx, []);
+    itemIdsByPlanIdx.get(ownerIdx)!.push(inserted[i].id);
+  }
+
+  let totalAdded = 0;
+  const results: BulkPushRecipeResult[] = plans.map((p, idx) => {
+    if (p.kind === "not_found") {
+      return { recipeId: p.recipeId, recipeName: "", status: "not_found", addedCount: 0, itemIds: [], missing: [] };
+    }
+    const itemIds = itemIdsByPlanIdx.get(idx) ?? [];
+    totalAdded += itemIds.length;
+    const status: BulkPushRecipeResult["status"] = p.missing.length === 0 ? "nothing_missing" : "added";
+    return { recipeId: p.recipeId, recipeName: p.recipeName, status, addedCount: itemIds.length, itemIds, missing: p.missing };
+  });
+
+  return { listId: list.id, totalAdded, results };
 }
 
 export interface PushToDoordashResult {

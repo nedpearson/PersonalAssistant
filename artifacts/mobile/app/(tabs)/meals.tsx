@@ -23,6 +23,7 @@ import {
   useFindCookableRecipes,
   useSuggestMeals,
   usePushMissingToGroceries,
+  usePushMissingToGroceriesBulk,
   usePushMissingToDoordash,
   getListMealPlansQueryKey,
   getGetMealPlanQueryKey,
@@ -182,6 +183,22 @@ export default function MealsScreen() {
       onError: () => Alert.alert("Error", "Could not create DoorDash draft."),
     },
   });
+  const bulkPushMissing = usePushMissingToGroceriesBulk({
+    mutation: {
+      onSuccess: (res) => {
+        void qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+        const total = res.totalAdded ?? 0;
+        const recipeCount = (res.results ?? []).filter((r) => r.status !== "not_found").length;
+        Alert.alert(
+          total > 0 ? "Sent to groceries" : "Already cookable",
+          total > 0
+            ? `Added ${total} missing item${total === 1 ? "" : "s"} across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}.`
+            : "Nothing was missing for this week — you can cook them all now!",
+        );
+      },
+      onError: () => Alert.alert("Error", "Could not send week's missing ingredients."),
+    },
+  });
   const pushMissing = usePushMissingToGroceries({
     mutation: {
       onSuccess: (res) => {
@@ -248,6 +265,32 @@ export default function MealsScreen() {
       >
         <Feather name="zap" size={14} color="#f97316" />
         <Text style={styles.suggestBtnText}>{suggest.isPending ? "Thinking…" : "Suggest meals for this week"}</Text>
+      </TouchableOpacity>
+
+      {/* Send week's missing → groceries (bulk) */}
+      <TouchableOpacity
+        onPress={() => {
+          const weekDates = new Set(days.map((d) => toIsoDate(d.date)));
+          const recipeIds = Array.from(
+            new Set(
+              entries
+                .filter((e) => weekDates.has(e.scheduledDate) && !!e.recipeId)
+                .map((e) => e.recipeId as string),
+            ),
+          );
+          if (recipeIds.length === 0) {
+            Alert.alert("No planned recipes", "Add a recipe to a slot this week first.");
+            return;
+          }
+          bulkPushMissing.mutate({ data: { recipeIds } });
+        }}
+        disabled={bulkPushMissing.isPending}
+        style={[styles.suggestBtn, { borderColor: "#16a34a" }]}
+      >
+        <Feather name="shopping-cart" size={14} color="#16a34a" />
+        <Text style={[styles.suggestBtnText, { color: "#16a34a" }]}>
+          {bulkPushMissing.isPending ? "Sending…" : "Send week's missing to groceries"}
+        </Text>
       </TouchableOpacity>
 
       {/* Week nav */}
