@@ -44,6 +44,7 @@ import {
 } from "../navigation/navigationService";
 import { createSavedLocation } from "../navigation/savedLocationService";
 import { createAlias } from "../navigation/locationAliasService";
+import { buildDailyBriefing } from "../briefing/dailyBriefingService";
 import { runMealAgent } from "../meals/mealActionAgent";
 import { findRecipeByPhrase } from "../meals/recipeService";
 import {
@@ -537,11 +538,62 @@ export async function executeIntent(
       }
 
       case "ask_today":
-      case "daily_briefing": {
+      case "daily_briefing":
+      case "kids_briefing":
+      case "order_briefing":
+      case "doordash_drafts_briefing":
+      case "reminders_alarms_briefing":
+      case "leave_soon_briefing": {
+        const scopeMap: Record<string, "full" | "kids" | "orders" | "doordash_drafts" | "reminders_alarms" | "leave_soon"> = {
+          ask_today: "full",
+          daily_briefing: "full",
+          kids_briefing: "kids",
+          order_briefing: "orders",
+          doordash_drafts_briefing: "doordash_drafts",
+          reminders_alarms_briefing: "reminders_alarms",
+          leave_soon_briefing: "leave_soon",
+        };
+        const scope = scopeMap[intent] ?? "full";
+        const briefing = await buildDailyBriefing(userId, { scope });
+        const deepLinkMap: Record<string, string> = {
+          full: lifeflowLink("today"),
+          kids: lifeflowLink("today/kids"),
+          orders: lifeflowLink("today/orders"),
+          doordash_drafts: lifeflowLink("doordash/drafts"),
+          reminders_alarms: lifeflowLink("today/reminders"),
+          leave_soon: briefing.leaveSoon
+            ? briefing.leaveSoon.nav?.waze ?? briefing.leaveSoon.nav?.googleMaps ?? lifeflowLink(`calendar/${briefing.leaveSoon.id}`)
+            : lifeflowLink("today"),
+        };
         return {
           status: "executed",
-          spokenReply: classified.reply ?? "Here's your day at a glance — open LifeFlow to see the full briefing.",
-          deepLink: lifeflowLink("today"),
+          spokenReply: briefing.spokenReply,
+          deepLink: deepLinkMap[scope],
+          data: {
+            scope,
+            summary: briefing.summary,
+            nextNavigation: briefing.nextNavigation
+              ? {
+                  eventId: briefing.nextNavigation.id,
+                  title: briefing.nextNavigation.title,
+                  startsAt: briefing.nextNavigation.startsAt,
+                  location: briefing.nextNavigation.location,
+                  leaveBy: briefing.nextNavigation.leaveBy,
+                  waze: briefing.nextNavigation.nav?.waze ?? null,
+                  googleMaps: briefing.nextNavigation.nav?.googleMaps ?? null,
+                }
+              : null,
+            leaveSoon: briefing.leaveSoon
+              ? {
+                  eventId: briefing.leaveSoon.id,
+                  title: briefing.leaveSoon.title,
+                  leaveBy: briefing.leaveSoon.leaveBy,
+                  location: briefing.leaveSoon.location,
+                  waze: briefing.leaveSoon.nav?.waze ?? null,
+                  googleMaps: briefing.leaveSoon.nav?.googleMaps ?? null,
+                }
+              : null,
+          },
         };
       }
 

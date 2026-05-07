@@ -2999,6 +2999,284 @@ export const GetFridgeScanResponse = zod.object({
   ),
 });
 
+export const GetDailyBriefingQueryParams = zod.object({
+  scope: zod
+    .enum([
+      "full",
+      "kids",
+      "orders",
+      "doordash_drafts",
+      "reminders_alarms",
+      "leave_soon",
+    ])
+    .optional(),
+});
+
+export const GetDailyBriefingResponse = zod.object({
+  scope: zod.enum([
+    "full",
+    "kids",
+    "orders",
+    "doordash_drafts",
+    "reminders_alarms",
+    "leave_soon",
+  ]),
+  generatedAt: zod.coerce.date(),
+  todayWindow: zod.object({
+    start: zod.coerce.date(),
+    end: zod.coerce.date(),
+  }),
+  spokenReply: zod.string(),
+  summary: zod.object({
+    events: zod.number(),
+    kidEvents: zod.number(),
+    tasksDue: zod.number(),
+    reminders: zod.number(),
+    alarms: zod.number(),
+    timers: zod.number(),
+    groceries: zod.number(),
+    mealPlan: zod.number(),
+    doordashDrafts: zod.number(),
+    importantEmails: zod.number(),
+    needsToLeaveSoon: zod.boolean(),
+  }),
+  events: zod.array(
+    zod
+      .object({
+        id: zod.string(),
+        title: zod.string(),
+        subtitle: zod.string().nullish(),
+        at: zod.string().nullish(),
+        deepLink: zod.string(),
+      })
+      .and(
+        zod.object({
+          startsAt: zod.coerce.date(),
+          endsAt: zod.string().nullish(),
+          location: zod.string().nullish(),
+          familyMember: zod
+            .union([
+              zod.object({
+                id: zod.string().uuid(),
+                name: zod.string(),
+              }),
+              zod.null(),
+            ])
+            .optional(),
+          hasLocation: zod.boolean(),
+          leaveBy: zod.string().nullish(),
+          nav: zod
+            .union([
+              zod.object({
+                waze: zod.string().nullish(),
+                googleMaps: zod.string().nullish(),
+              }),
+              zod.null(),
+            ])
+            .optional(),
+        }),
+      ),
+  ),
+  kidEvents: zod.array(
+    zod
+      .object({
+        id: zod.string(),
+        title: zod.string(),
+        subtitle: zod.string().nullish(),
+        at: zod.string().nullish(),
+        deepLink: zod.string(),
+      })
+      .and(
+        zod.object({
+          startsAt: zod.coerce.date(),
+          endsAt: zod.string().nullish(),
+          location: zod.string().nullish(),
+          familyMember: zod
+            .union([
+              zod.object({
+                id: zod.string().uuid(),
+                name: zod.string(),
+              }),
+              zod.null(),
+            ])
+            .optional(),
+          hasLocation: zod.boolean(),
+          leaveBy: zod.string().nullish(),
+          nav: zod
+            .union([
+              zod.object({
+                waze: zod.string().nullish(),
+                googleMaps: zod.string().nullish(),
+              }),
+              zod.null(),
+            ])
+            .optional(),
+        }),
+      ),
+  ),
+  tasks: zod.array(
+    zod.object({
+      id: zod.string(),
+      title: zod.string(),
+      subtitle: zod.string().nullish(),
+      at: zod.string().nullish(),
+      deepLink: zod.string(),
+    }),
+  ),
+  reminders: zod.array(
+    zod.object({
+      id: zod.string(),
+      title: zod.string(),
+      subtitle: zod.string().nullish(),
+      at: zod.string().nullish(),
+      deepLink: zod.string(),
+    }),
+  ),
+  alarms: zod.array(
+    zod.object({
+      id: zod.string(),
+      title: zod.string(),
+      subtitle: zod.string().nullish(),
+      at: zod.string().nullish(),
+      deepLink: zod.string(),
+    }),
+  ),
+  timers: zod.array(
+    zod.object({
+      id: zod.string(),
+      title: zod.string(),
+      subtitle: zod.string().nullish(),
+      at: zod.string().nullish(),
+      deepLink: zod.string(),
+    }),
+  ),
+  groceries: zod.array(
+    zod.object({
+      id: zod.string(),
+      title: zod.string(),
+      subtitle: zod.string().nullish(),
+      at: zod.string().nullish(),
+      deepLink: zod.string(),
+    }),
+  ),
+  mealPlan: zod.array(
+    zod.object({
+      id: zod.string(),
+      title: zod.string(),
+      subtitle: zod.string().nullish(),
+      at: zod.string().nullish(),
+      deepLink: zod.string(),
+    }),
+  ),
+  doordashDrafts: zod.array(
+    zod
+      .object({
+        id: zod.string(),
+        title: zod.string(),
+        subtitle: zod.string().nullish(),
+        at: zod.string().nullish(),
+        deepLink: zod.string(),
+      })
+      .and(
+        zod.object({
+          storeName: zod.string().nullish(),
+          vertical: zod.string(),
+          itemCount: zod.number(),
+          status: zod.string(),
+        }),
+      ),
+  ),
+  importantEmails: zod.array(
+    zod.object({
+      id: zod.string(),
+      title: zod.string(),
+      subtitle: zod.string().nullish(),
+      at: zod.string().nullish(),
+      deepLink: zod.string(),
+    }),
+  ),
+  nextNavigation: zod
+    .union([
+      zod
+        .object({
+          id: zod.string(),
+          title: zod.string(),
+          subtitle: zod.string().nullish(),
+          at: zod.string().nullish(),
+          deepLink: zod.string(),
+        })
+        .and(
+          zod.object({
+            startsAt: zod.coerce.date(),
+            endsAt: zod.string().nullish(),
+            location: zod.string().nullish(),
+            familyMember: zod
+              .union([
+                zod.object({
+                  id: zod.string().uuid(),
+                  name: zod.string(),
+                }),
+                zod.null(),
+              ])
+              .optional(),
+            hasLocation: zod.boolean(),
+            leaveBy: zod.string().nullish(),
+            nav: zod
+              .union([
+                zod.object({
+                  waze: zod.string().nullish(),
+                  googleMaps: zod.string().nullish(),
+                }),
+                zod.null(),
+              ])
+              .optional(),
+          }),
+        ),
+      zod.null(),
+    ])
+    .optional(),
+  leaveSoon: zod
+    .union([
+      zod
+        .object({
+          id: zod.string(),
+          title: zod.string(),
+          subtitle: zod.string().nullish(),
+          at: zod.string().nullish(),
+          deepLink: zod.string(),
+        })
+        .and(
+          zod.object({
+            startsAt: zod.coerce.date(),
+            endsAt: zod.string().nullish(),
+            location: zod.string().nullish(),
+            familyMember: zod
+              .union([
+                zod.object({
+                  id: zod.string().uuid(),
+                  name: zod.string(),
+                }),
+                zod.null(),
+              ])
+              .optional(),
+            hasLocation: zod.boolean(),
+            leaveBy: zod.string().nullish(),
+            nav: zod
+              .union([
+                zod.object({
+                  waze: zod.string().nullish(),
+                  googleMaps: zod.string().nullish(),
+                }),
+                zod.null(),
+              ])
+              .optional(),
+          }),
+        ),
+      zod.null(),
+    ])
+    .optional(),
+});
+
 export const findCookableRecipesBodyLimitMax = 100;
 
 export const FindCookableRecipesBody = zod.object({

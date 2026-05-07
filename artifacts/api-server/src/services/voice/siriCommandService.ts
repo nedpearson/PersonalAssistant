@@ -44,6 +44,11 @@ export const SUPPORTED_INTENTS = [
   "save_location_alias",
   "set_navigation_preference",
   "ask_today",
+  "kids_briefing",
+  "order_briefing",
+  "doordash_drafts_briefing",
+  "reminders_alarms_briefing",
+  "leave_soon_briefing",
   "set_alarm",
   "set_timer",
   "reminder_leave_early",
@@ -124,7 +129,13 @@ Slot guidance:
 - set_navigation_preference: { "preferredProvider"?: "waze"|"google_maps"|"apple_maps",
     "fallbackProvider"?: "waze"|"google_maps"|"apple_maps", "travelMode"?: "driving"|"walking"|"bicycling"|"transit" }
     ("always use Google Maps", "set Waze as my default navigation")
-- ask_today: {} (returns daily briefing)
+- ask_today: {} (returns daily briefing — same as daily_briefing)
+- daily_briefing: {} ("what's my day look like", "give me my daily briefing", "what's on my plate today")
+- kids_briefing: {} ("what do the kids have today", "what's on the kids' calendar", "Jack and Sophie's day")
+- order_briefing: {} ("what do I need to order", "what's on my grocery and DoorDash plate")
+- doordash_drafts_briefing: {} ("do I have any DoorDash drafts", "what DoorDash orders are pending")
+- reminders_alarms_briefing: {} ("what reminders and alarms do I have", "what alarms timers and reminders are set")
+- leave_soon_briefing: {} ("do I need to leave soon", "is it time to leave", "should I head out")
 - suggest_meal: { "ingredient"?: string, "kidFriendly"?: boolean, "maxBudgetCents"?: int, "mealType"?: "breakfast"|"lunch"|"dinner"|"snack" }
     Use ONLY for ambiguous "what should we eat tonight" / "plan dinner" with NO cook/order verb and NO restaurant brand.
     Returns 3 options (cook / order DoorDash / add to groceries).

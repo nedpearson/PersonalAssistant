@@ -44,6 +44,7 @@ import type {
   CreateRecipeRequest,
   CreateReminderRequest,
   CreateTaskRequest,
+  DailyBriefing,
   DeleteRecipe200,
   DeviceResponse,
   DoorDashAddressInput,
@@ -74,6 +75,7 @@ import type {
   FindCookableRecipesResponse,
   FrequentItemListResponse,
   FridgeScanWithDetections,
+  GetDailyBriefingParams,
   GetItemsForListParams,
   GoogleHomeCommandInput,
   GoogleHomeStatusResponse,
@@ -12182,6 +12184,96 @@ export function useGetFridgeScan<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetFridgeScanQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetDailyBriefingUrl = (params?: GetDailyBriefingParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/briefing/daily?${stringifiedParams}`
+    : `/api/briefing/daily`;
+};
+
+export const getDailyBriefing = async (
+  params?: GetDailyBriefingParams,
+  options?: RequestInit,
+): Promise<DailyBriefing> => {
+  return customFetch<DailyBriefing>(getGetDailyBriefingUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDailyBriefingQueryKey = (
+  params?: GetDailyBriefingParams,
+) => {
+  return [`/api/briefing/daily`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetDailyBriefingQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDailyBriefing>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetDailyBriefingParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDailyBriefing>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDailyBriefingQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDailyBriefing>>
+  > = ({ signal }) => getDailyBriefing(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDailyBriefing>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDailyBriefingQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDailyBriefing>>
+>;
+export type GetDailyBriefingQueryError = ErrorType<unknown>;
+
+export function useGetDailyBriefing<
+  TData = Awaited<ReturnType<typeof getDailyBriefing>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetDailyBriefingParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDailyBriefing>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDailyBriefingQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

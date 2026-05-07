@@ -2971,6 +2971,22 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/FridgeScanWithDetections" } } }
         "404": { description: Scan not found }
 
+  /briefing/daily:
+    get:
+      operationId: getDailyBriefing
+      tags: [briefing]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: scope
+          schema:
+            type: string
+            enum: [full, kids, orders, doordash_drafts, reminders_alarms, leave_soon]
+      responses:
+        "200":
+          description: Aggregated daily briefing
+          content: { application/json: { schema: { $ref: "#/components/schemas/DailyBriefing" } } }
+
   /pantry/cookable:
     post:
       operationId: findCookableRecipes
@@ -5903,3 +5919,106 @@ components:
           items: { $ref: "#/components/schemas/CookableRecipeRanked" }
         totalScanned: { type: integer }
       required: [cookableNow, almostCookable, others, totalScanned]
+
+    BriefingItem:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        subtitle: { type: string, nullable: true }
+        at: { type: string, nullable: true }
+        deepLink: { type: string }
+      required: [id, title, deepLink]
+
+    BriefingNav:
+      type: object
+      properties:
+        waze: { type: string, nullable: true }
+        googleMaps: { type: string, nullable: true }
+
+    BriefingFamilyMember:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+      required: [id, name]
+
+    BriefingEvent:
+      allOf:
+        - $ref: "#/components/schemas/BriefingItem"
+        - type: object
+          properties:
+            startsAt: { type: string, format: date-time }
+            endsAt: { type: string, nullable: true }
+            location: { type: string, nullable: true }
+            familyMember:
+              oneOf:
+                - $ref: "#/components/schemas/BriefingFamilyMember"
+                - type: "null"
+            hasLocation: { type: boolean }
+            leaveBy: { type: string, nullable: true }
+            nav:
+              oneOf:
+                - $ref: "#/components/schemas/BriefingNav"
+                - type: "null"
+          required: [startsAt, hasLocation]
+
+    BriefingDraft:
+      allOf:
+        - $ref: "#/components/schemas/BriefingItem"
+        - type: object
+          properties:
+            storeName: { type: string, nullable: true }
+            vertical: { type: string }
+            itemCount: { type: integer }
+            status: { type: string }
+          required: [vertical, itemCount, status]
+
+    BriefingSummary:
+      type: object
+      properties:
+        events: { type: integer }
+        kidEvents: { type: integer }
+        tasksDue: { type: integer }
+        reminders: { type: integer }
+        alarms: { type: integer }
+        timers: { type: integer }
+        groceries: { type: integer }
+        mealPlan: { type: integer }
+        doordashDrafts: { type: integer }
+        importantEmails: { type: integer }
+        needsToLeaveSoon: { type: boolean }
+      required: [events, kidEvents, tasksDue, reminders, alarms, timers, groceries, mealPlan, doordashDrafts, importantEmails, needsToLeaveSoon]
+
+    DailyBriefing:
+      type: object
+      properties:
+        scope: { type: string, enum: [full, kids, orders, doordash_drafts, reminders_alarms, leave_soon] }
+        generatedAt: { type: string, format: date-time }
+        todayWindow:
+          type: object
+          properties:
+            start: { type: string, format: date-time }
+            end: { type: string, format: date-time }
+          required: [start, end]
+        spokenReply: { type: string }
+        summary: { $ref: "#/components/schemas/BriefingSummary" }
+        events: { type: array, items: { $ref: "#/components/schemas/BriefingEvent" } }
+        kidEvents: { type: array, items: { $ref: "#/components/schemas/BriefingEvent" } }
+        tasks: { type: array, items: { $ref: "#/components/schemas/BriefingItem" } }
+        reminders: { type: array, items: { $ref: "#/components/schemas/BriefingItem" } }
+        alarms: { type: array, items: { $ref: "#/components/schemas/BriefingItem" } }
+        timers: { type: array, items: { $ref: "#/components/schemas/BriefingItem" } }
+        groceries: { type: array, items: { $ref: "#/components/schemas/BriefingItem" } }
+        mealPlan: { type: array, items: { $ref: "#/components/schemas/BriefingItem" } }
+        doordashDrafts: { type: array, items: { $ref: "#/components/schemas/BriefingDraft" } }
+        importantEmails: { type: array, items: { $ref: "#/components/schemas/BriefingItem" } }
+        nextNavigation:
+          oneOf:
+            - $ref: "#/components/schemas/BriefingEvent"
+            - type: "null"
+        leaveSoon:
+          oneOf:
+            - $ref: "#/components/schemas/BriefingEvent"
+            - type: "null"
+      required: [scope, generatedAt, todayWindow, spokenReply, summary, events, kidEvents, tasks, reminders, alarms, timers, groceries, mealPlan, doordashDrafts, importantEmails]

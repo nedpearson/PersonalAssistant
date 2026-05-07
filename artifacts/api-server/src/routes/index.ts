@@ -20,6 +20,7 @@ import googleHomeRouter from "./googleHome";
 import integrationsWebhookRouter from "./integrationsWebhook";
 import mealsRouter from "./meals";
 import pantryRouter from "./pantry";
+import briefingRouter from "./briefing";
 
 const router: IRouter = Router();
 
@@ -44,5 +45,6 @@ router.use(googleHomeRouter);
 router.use(integrationsWebhookRouter);
 router.use(mealsRouter);
 router.use(pantryRouter);
+router.use(briefingRouter);
 
 export default router;

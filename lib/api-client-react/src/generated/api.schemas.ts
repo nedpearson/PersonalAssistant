@@ -1916,6 +1916,92 @@ export interface FindCookableRecipesResponse {
   totalScanned: number;
 }
 
+export interface BriefingItem {
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  at?: string | null;
+  deepLink: string;
+}
+
+export interface BriefingNav {
+  waze?: string | null;
+  googleMaps?: string | null;
+}
+
+export interface BriefingFamilyMember {
+  id: string;
+  name: string;
+}
+
+export type BriefingEvent = BriefingItem & {
+  startsAt: string;
+  endsAt?: string | null;
+  location?: string | null;
+  familyMember?: BriefingFamilyMember | null;
+  hasLocation: boolean;
+  leaveBy?: string | null;
+  nav?: BriefingNav | null;
+};
+
+export type BriefingDraft = BriefingItem & {
+  storeName?: string | null;
+  vertical: string;
+  itemCount: number;
+  status: string;
+};
+
+export interface BriefingSummary {
+  events: number;
+  kidEvents: number;
+  tasksDue: number;
+  reminders: number;
+  alarms: number;
+  timers: number;
+  groceries: number;
+  mealPlan: number;
+  doordashDrafts: number;
+  importantEmails: number;
+  needsToLeaveSoon: boolean;
+}
+
+export type DailyBriefingScope =
+  (typeof DailyBriefingScope)[keyof typeof DailyBriefingScope];
+
+export const DailyBriefingScope = {
+  full: "full",
+  kids: "kids",
+  orders: "orders",
+  doordash_drafts: "doordash_drafts",
+  reminders_alarms: "reminders_alarms",
+  leave_soon: "leave_soon",
+} as const;
+
+export type DailyBriefingTodayWindow = {
+  start: string;
+  end: string;
+};
+
+export interface DailyBriefing {
+  scope: DailyBriefingScope;
+  generatedAt: string;
+  todayWindow: DailyBriefingTodayWindow;
+  spokenReply: string;
+  summary: BriefingSummary;
+  events: BriefingEvent[];
+  kidEvents: BriefingEvent[];
+  tasks: BriefingItem[];
+  reminders: BriefingItem[];
+  alarms: BriefingItem[];
+  timers: BriefingItem[];
+  groceries: BriefingItem[];
+  mealPlan: BriefingItem[];
+  doordashDrafts: BriefingDraft[];
+  importantEmails: BriefingItem[];
+  nextNavigation?: BriefingEvent | null;
+  leaveSoon?: BriefingEvent | null;
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;
@@ -2026,3 +2112,19 @@ export type ListFridgeScansParams = {
    */
   limit?: number;
 };
+
+export type GetDailyBriefingParams = {
+  scope?: GetDailyBriefingScope;
+};
+
+export type GetDailyBriefingScope =
+  (typeof GetDailyBriefingScope)[keyof typeof GetDailyBriefingScope];
+
+export const GetDailyBriefingScope = {
+  full: "full",
+  kids: "kids",
+  orders: "orders",
+  doordash_drafts: "doordash_drafts",
+  reminders_alarms: "reminders_alarms",
+  leave_soon: "leave_soon",
+} as const;
