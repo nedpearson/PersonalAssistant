@@ -11,6 +11,15 @@ export const SUPPORTED_INTENTS = [
   "create_family_calendar",
   "create_note",
   "open_app_section",
+  "search_in_app",
+  "mark_grocery_purchased",
+  "complete_task",
+  "reschedule_event",
+  "cancel_doordash_draft",
+  "delete_event",
+  "delete_task",
+  "delete_reminder",
+  "show_family_schedule",
   "daily_briefing",
   "meal_plan_request",
   "recipe_request",
@@ -129,6 +138,18 @@ Slot guidance:
 - set_navigation_preference: { "preferredProvider"?: "waze"|"google_maps"|"apple_maps",
     "fallbackProvider"?: "waze"|"google_maps"|"apple_maps", "travelMode"?: "driving"|"walking"|"bicycling"|"transit" }
     ("always use Google Maps", "set Waze as my default navigation")
+- search_in_app: { "section": "doordash"|"groceries"|"calendar"|"tasks"|"notes"|"email"|"meals", "query": string }
+    ("search Canes" → section:"doordash", query:"Canes"; "find pizza recipes" → section:"meals", query:"pizza")
+- mark_grocery_purchased: { "name": string, "listId"?: string } ("mark carrots purchased", "I got the milk")
+- complete_task: { "title": string } ("mark dentist call complete", "I finished the laundry task")
+- reschedule_event: { "title": string, "newStart": ISO8601, "newEnd"?: ISO8601, "confirmed"?: boolean }
+    ("move dentist to 4 PM" → title:"dentist", newStart:"<today 16:00>")
+- cancel_doordash_draft: { "merchant"?: string, "draftId"?: string, "confirmed"?: boolean }
+    ("cancel the DoorDash draft", "cancel my Canes order")
+- delete_event: { "title": string, "confirmed"?: boolean } ("delete soccer practice from my calendar")
+- delete_task: { "title": string, "confirmed"?: boolean } ("delete the laundry task")
+- delete_reminder: { "title": string, "confirmed"?: boolean } ("delete the leave-early reminder")
+- show_family_schedule: { "memberName": string } ("show Jack's schedule", "what's on Sophie's calendar")
 - ask_today: {} (returns daily briefing — same as daily_briefing)
 - daily_briefing: {} ("what's my day look like", "give me my daily briefing", "what's on my plate today")
 - kids_briefing: {} ("what do the kids have today", "what's on the kids' calendar", "Jack and Sophie's day")

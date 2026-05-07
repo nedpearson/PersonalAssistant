@@ -45,6 +45,22 @@ import {
 import { createSavedLocation } from "../navigation/savedLocationService";
 import { createAlias } from "../navigation/locationAliasService";
 import { buildDailyBriefing } from "../briefing/dailyBriefingService";
+import { markPurchasedByName } from "../groceryService";
+import { completeTaskByTitle } from "../taskService";
+import {
+  findEventByTitle,
+  rescheduleEvent,
+  cancelEvent,
+  listAttendees as listEventAttendees,
+} from "../calendar/calendarService";
+import {
+  findActiveDraftByMerchant,
+  cancelDraft,
+  getLatestDraft as getLatestDoorDashDraft,
+} from "../doordash/doordashCartDraftService";
+import { db } from "@workspace/db";
+import { tasksTable, remindersTable, familyMembersTable, doordashOrderDraftsTable } from "@workspace/db";
+import { eq, and, isNull, sql as drizzleSql } from "drizzle-orm";
 import { runMealAgent } from "../meals/mealActionAgent";
 import { findRecipeByPhrase } from "../meals/recipeService";
 import {
@@ -66,7 +82,15 @@ async function findRecipeIdByPhrase(userId: string, phrase: string): Promise<str
 }
 
 const APP_SCHEME = "lifeflow";
-const lifeflowLink = (path: string) => `${APP_SCHEME}://${path.replace(/^\//, "")}`;
+const lifeflowLink = (path: string) => {
+  const stripped = path.replace(/^\//, "");
+  const [pathPart, queryPart] = stripped.split("?", 2);
+  const safePath = pathPart
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+  return `${APP_SCHEME}://${safePath}${queryPart ? `?${queryPart}` : ""}`;
+};
 
 export type ExecutionStatus = "executed" | "draft" | "needs_confirmation" | "unknown" | "error";
 
@@ -302,6 +326,357 @@ export async function executeIntent(
           spokenReply: classified.reply ?? `Opening ${section}.`,
           deepLink: lifeflowLink(section),
           data: { section },
+        };
+      }
+
+      case "search_in_app": {
+        const section = asString(slots.section) ?? "dashboard";
+        const query = asString(slots.query) ?? "";
+        const path = query
+          ? `${section}?q=${encodeURIComponent(query)}`
+          : section;
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? (query ? `Searching ${section} for ${query}.` : `Opening ${section}.`),
+          deepLink: lifeflowLink(path),
+          data: { section, query },
+        };
+      }
+
+      case "mark_grocery_purchased": {
+        const name = asString(slots.name);
+        if (!name) {
+          return { status: "needs_confirmation", spokenReply: "Which item should I mark purchased?" };
+        }
+        const result = await markPurchasedByName(userId, name, asString(slots.listId));
+        if (result.status === "not_found") {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `I couldn't find "${name}" on any active grocery list.`,
+            data: { name },
+          };
+        }
+        if (result.status === "ambiguous") {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `I found ${result.candidates?.length} items matching "${name}". Which one?`,
+            data: { name, candidates: result.candidates?.map((c) => ({ id: c.id, name: c.name })) },
+          };
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Marked "${result.matched?.name}" purchased.`,
+          deepLink: lifeflowLink(`grocery/${result.matched?.id}`),
+          objectType: "grocery_item",
+          objectId: result.matched?.id,
+          data: { itemId: result.matched?.id, name: result.matched?.name },
+        };
+      }
+
+      case "complete_task": {
+        const title = asString(slots.title);
+        if (!title) {
+          return { status: "needs_confirmation", spokenReply: "Which task should I complete?" };
+        }
+        const result = await completeTaskByTitle(userId, title);
+        if (result.status === "not_found") {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `I couldn't find an open task matching "${title}".`,
+            data: { title },
+          };
+        }
+        if (result.status === "ambiguous") {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `I found ${result.candidates?.length} tasks matching "${title}". Which one?`,
+            data: { title, candidates: result.candidates?.map((c) => ({ id: c.id, title: c.title })) },
+          };
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Marked "${result.matched?.title}" complete.`,
+          deepLink: lifeflowLink(`tasks/${result.matched?.id}`),
+          objectType: "task",
+          objectId: result.matched?.id,
+          data: { taskId: result.matched?.id, title: result.matched?.title },
+        };
+      }
+
+      case "reschedule_event": {
+        const title = asString(slots.title);
+        const newStart = asDate(slots.newStart);
+        const newEnd = asDate(slots.newEnd);
+        const confirmed = slots.confirmed === true || /\b(yes|confirm|do it|go ahead)\b/i.test(rawText);
+        if (!title || !newStart) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: "I need the event title and a new time to reschedule.",
+          };
+        }
+        const matches = await findEventByTitle(userId, title, new Date(Date.now() - 24 * 60 * 60 * 1000));
+        if (matches.length === 0) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `I couldn't find an event matching "${title}".`,
+            data: { title },
+          };
+        }
+        if (matches.length > 1) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `I found ${matches.length} events matching "${title}". Which one?`,
+            data: { title, candidates: matches.map((m) => ({ id: m.id, title: m.title, startsAt: m.startsAt })) },
+          };
+        }
+        const target = matches[0];
+        const attendees = await listEventAttendees(target.id);
+        if (attendees.length > 0 && !confirmed) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `"${target.title}" has ${attendees.length} attendee${attendees.length === 1 ? "" : "s"}. Confirm reschedule to ${newStart.toLocaleString()}?`,
+            data: {
+              eventId: target.id,
+              title: target.title,
+              attendeeCount: attendees.length,
+              newStart: newStart.toISOString(),
+              requiresConfirm: true,
+            },
+          };
+        }
+        const updated = await rescheduleEvent(userId, target.id, newStart, newEnd);
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Moved "${target.title}" to ${newStart.toLocaleString()}.`,
+          deepLink: lifeflowLink(`calendar/${target.id}`),
+          objectType: "calendar_event",
+          objectId: target.id,
+          data: { eventId: target.id, title: target.title, newStart: updated?.startsAt, newEnd: updated?.endsAt },
+        };
+      }
+
+      case "cancel_doordash_draft": {
+        const merchant = asString(slots.merchant);
+        const draftId = asString(slots.draftId);
+        const confirmed = slots.confirmed === true || /\b(yes|confirm|do it|go ahead|cancel it)\b/i.test(rawText);
+
+        let target: { id: string; storeName: string | null } | null = null;
+        if (draftId) {
+          const [row] = await db
+            .select({ id: doordashOrderDraftsTable.id, storeName: doordashOrderDraftsTable.storeName })
+            .from(doordashOrderDraftsTable)
+            .where(
+              and(
+                eq(doordashOrderDraftsTable.id, draftId),
+                eq(doordashOrderDraftsTable.userId, userId),
+                isNull(doordashOrderDraftsTable.deletedAt),
+              ),
+            );
+          target = row ?? null;
+        } else if (!merchant) {
+          const latest = await getLatestDoorDashDraft(userId);
+          if (latest) target = { id: latest.draft.id, storeName: latest.draft.storeName };
+        } else {
+          const candidates = await findActiveDraftByMerchant(userId, merchant);
+          if (candidates.length === 1) {
+            target = { id: candidates[0].id, storeName: candidates[0].storeName };
+          } else if (candidates.length > 1) {
+            return {
+              status: "needs_confirmation",
+              spokenReply: `I found ${candidates.length} active drafts matching "${merchant}". Which one?`,
+              data: { candidates: candidates.map((c) => ({ id: c.id, storeName: c.storeName })) },
+            };
+          }
+        }
+
+        if (!target) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: merchant
+              ? `I couldn't find an active DoorDash draft matching "${merchant}".`
+              : "You don't have any active DoorDash drafts to cancel.",
+          };
+        }
+        if (!confirmed) {
+          const label = target.storeName ?? "your DoorDash draft";
+          return {
+            status: "needs_confirmation",
+            spokenReply: `Cancel ${label}? Say "yes, cancel it" to confirm.`,
+            data: { draftId: target.id, storeName: target.storeName, requiresConfirm: true },
+          };
+        }
+        const cancelled = await cancelDraft(userId, target.id);
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Cancelled ${cancelled?.storeName ?? "your DoorDash draft"}.`,
+          deepLink: lifeflowLink("doordash/drafts"),
+          objectType: "doordash_draft",
+          objectId: target.id,
+          data: { draftId: target.id, storeName: cancelled?.storeName },
+        };
+      }
+
+      case "delete_event": {
+        const title = asString(slots.title);
+        const confirmed = slots.confirmed === true || /\b(yes|confirm|do it|go ahead|delete it)\b/i.test(rawText);
+        if (!title) {
+          return { status: "needs_confirmation", spokenReply: "Which event should I delete?" };
+        }
+        const matches = await findEventByTitle(userId, title, new Date(Date.now() - 24 * 60 * 60 * 1000));
+        if (matches.length === 0) {
+          return { status: "needs_confirmation", spokenReply: `I couldn't find an event matching "${title}".` };
+        }
+        if (matches.length > 1) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `I found ${matches.length} events matching "${title}". Which one?`,
+            data: { candidates: matches.map((m) => ({ id: m.id, title: m.title, startsAt: m.startsAt })) },
+          };
+        }
+        const target = matches[0];
+        if (!confirmed) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `Delete "${target.title}" from your calendar? Say "yes, delete it" to confirm.`,
+            data: { eventId: target.id, title: target.title, requiresConfirm: true },
+          };
+        }
+        await cancelEvent(userId, target.id);
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Deleted "${target.title}".`,
+          deepLink: lifeflowLink("calendar"),
+          objectType: "calendar_event",
+          objectId: target.id,
+          data: { eventId: target.id, title: target.title },
+        };
+      }
+
+      case "delete_task": {
+        const title = asString(slots.title);
+        const confirmed = slots.confirmed === true || /\b(yes|confirm|do it|go ahead|delete it)\b/i.test(rawText);
+        if (!title) {
+          return { status: "needs_confirmation", spokenReply: "Which task should I delete?" };
+        }
+        const norm = title.trim().toLowerCase();
+        const candidates = await db
+          .select({ id: tasksTable.id, title: tasksTable.title })
+          .from(tasksTable)
+          .where(
+            and(
+              eq(tasksTable.userId, userId),
+              isNull(tasksTable.deletedAt),
+              drizzleSql`lower(${tasksTable.title}) like ${`%${norm}%`}`,
+            ),
+          )
+          .limit(5);
+        if (candidates.length === 0) {
+          return { status: "needs_confirmation", spokenReply: `I couldn't find a task matching "${title}".` };
+        }
+        if (candidates.length > 1) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `I found ${candidates.length} tasks matching "${title}". Which one?`,
+            data: { candidates },
+          };
+        }
+        const target = candidates[0];
+        if (!confirmed) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `Delete the task "${target.title}"? Say "yes, delete it" to confirm.`,
+            data: { taskId: target.id, title: target.title, requiresConfirm: true },
+          };
+        }
+        await tasks.deleteTask(userId, target.id);
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Deleted task "${target.title}".`,
+          deepLink: lifeflowLink("tasks"),
+          objectType: "task",
+          objectId: target.id,
+          data: { taskId: target.id, title: target.title },
+        };
+      }
+
+      case "delete_reminder": {
+        const title = asString(slots.title);
+        const confirmed = slots.confirmed === true || /\b(yes|confirm|do it|go ahead|delete it)\b/i.test(rawText);
+        if (!title) {
+          return { status: "needs_confirmation", spokenReply: "Which reminder should I delete?" };
+        }
+        const norm = title.trim().toLowerCase();
+        const candidates = await db
+          .select({ id: remindersTable.id, title: remindersTable.title })
+          .from(remindersTable)
+          .where(
+            and(
+              eq(remindersTable.userId, userId),
+              isNull(remindersTable.deletedAt),
+              drizzleSql`lower(${remindersTable.title}) like ${`%${norm}%`}`,
+            ),
+          )
+          .limit(5);
+        if (candidates.length === 0) {
+          return { status: "needs_confirmation", spokenReply: `I couldn't find a reminder matching "${title}".` };
+        }
+        if (candidates.length > 1) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `I found ${candidates.length} reminders matching "${title}". Which one?`,
+            data: { candidates },
+          };
+        }
+        const target = candidates[0];
+        if (!confirmed) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `Delete the reminder "${target.title}"? Say "yes, delete it" to confirm.`,
+            data: { reminderId: target.id, title: target.title, requiresConfirm: true },
+          };
+        }
+        await reminders.deleteReminder(userId, target.id);
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Deleted reminder "${target.title}".`,
+          deepLink: lifeflowLink("reminders"),
+          objectType: "reminder",
+          objectId: target.id,
+          data: { reminderId: target.id, title: target.title },
+        };
+      }
+
+      case "show_family_schedule": {
+        const memberName = asString(slots.memberName);
+        if (!memberName) {
+          return { status: "needs_confirmation", spokenReply: "Whose schedule should I show?" };
+        }
+        const norm = memberName.trim().toLowerCase();
+        const [member] = await db
+          .select({ id: familyMembersTable.id, name: familyMembersTable.name })
+          .from(familyMembersTable)
+          .where(
+            and(
+              eq(familyMembersTable.userId, userId),
+              isNull(familyMembersTable.deletedAt),
+              drizzleSql`lower(${familyMembersTable.name}) like ${`%${norm}%`}`,
+            ),
+          )
+          .limit(1);
+        if (!member) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: `I don't have a family member named "${memberName}" on file.`,
+            data: { memberName },
+          };
+        }
+        return {
+          status: "executed",
+          spokenReply: classified.reply ?? `Opening ${member.name}'s schedule.`,
+          deepLink: lifeflowLink(`today/family/${member.id}`),
+          objectType: "family_member",
+          objectId: member.id,
+          data: { familyMemberId: member.id, name: member.name },
         };
       }
 

@@ -505,3 +505,43 @@ export async function deleteGroceryCategory(userId: string, categoryId: string) 
     .returning();
   return deleted ?? null;
 }
+
+export async function findItemByName(userId: string, name: string, listId?: string) {
+  const norm = name.trim().toLowerCase();
+  if (!norm) return null;
+  const conditions = [
+    eq(groceryItemsTable.userId, userId),
+    isNull(groceryItemsTable.deletedAt),
+    eq(groceryItemsTable.purchased, 0),
+    sql`lower(${groceryItemsTable.name}) like ${`%${norm}%`}`,
+  ];
+  if (listId) conditions.push(eq(groceryItemsTable.listId, listId));
+  const rows = await db
+    .select()
+    .from(groceryItemsTable)
+    .where(and(...conditions))
+    .orderBy(asc(groceryItemsTable.purchased), asc(groceryItemsTable.name))
+    .limit(5);
+  return rows;
+}
+
+export async function markPurchasedByName(
+  userId: string,
+  name: string,
+  listId?: string,
+): Promise<{ status: "matched" | "ambiguous" | "not_found"; matched?: typeof groceryItemsTable.$inferSelect; candidates?: (typeof groceryItemsTable.$inferSelect)[] }> {
+  const matches = await findItemByName(userId, name, listId);
+  if (!matches || matches.length === 0) return { status: "not_found" };
+  const norm = name.trim().toLowerCase();
+  const exact = matches.find((m) => m.name.toLowerCase() === norm);
+  if (exact || matches.length === 1) {
+    const target = exact ?? matches[0];
+    const [updated] = await db
+      .update(groceryItemsTable)
+      .set({ purchased: 1, purchasedAt: new Date(), updatedAt: new Date() })
+      .where(eq(groceryItemsTable.id, target.id))
+      .returning();
+    return { status: "matched", matched: updated };
+  }
+  return { status: "ambiguous", candidates: matches };
+}

@@ -103,3 +103,42 @@ export async function getLatestDraft(userId: string) {
 
   return { draft, items };
 }
+
+import { sql } from "drizzle-orm";
+
+export async function findActiveDraftByMerchant(userId: string, merchantHint?: string) {
+  const conditions = [
+    eq(doordashOrderDraftsTable.userId, userId),
+    isNull(doordashOrderDraftsTable.deletedAt),
+    isNull(doordashOrderDraftsTable.handoffAt),
+  ];
+  if (merchantHint && merchantHint.trim()) {
+    const norm = merchantHint.trim().toLowerCase();
+    conditions.push(sql`lower(coalesce(${doordashOrderDraftsTable.storeName}, '')) like ${`%${norm}%`}`);
+  }
+  return db
+    .select()
+    .from(doordashOrderDraftsTable)
+    .where(and(...conditions))
+    .orderBy(desc(doordashOrderDraftsTable.createdAt))
+    .limit(5);
+}
+
+export async function cancelDraft(userId: string, draftId: string) {
+  const [updated] = await db
+    .update(doordashOrderDraftsTable)
+    .set({
+      status: "cancelled",
+      deletedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(doordashOrderDraftsTable.id, draftId),
+        eq(doordashOrderDraftsTable.userId, userId),
+        isNull(doordashOrderDraftsTable.deletedAt),
+      ),
+    )
+    .returning();
+  return updated ?? null;
+}

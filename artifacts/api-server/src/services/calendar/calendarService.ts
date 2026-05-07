@@ -245,3 +245,80 @@ export async function listEventsForUser(userId: string, from?: Date, to?: Date) 
     .where(and(...conditions))
     .orderBy(asc(calendarEventsTable.startsAt));
 }
+
+import { sql, ne } from "drizzle-orm";
+
+export async function findEventByTitle(userId: string, title: string, fromDate?: Date) {
+  const norm = title.trim().toLowerCase();
+  if (!norm) return [];
+  const conditions = [
+    eq(calendarEventsTable.userId, userId),
+    isNull(calendarEventsTable.deletedAt),
+    sql`lower(${calendarEventsTable.title}) like ${`%${norm}%`}`,
+  ];
+  if (fromDate) conditions.push(gte(calendarEventsTable.startsAt, fromDate));
+  const rows = await db
+    .select()
+    .from(calendarEventsTable)
+    .where(and(...conditions))
+    .orderBy(asc(calendarEventsTable.startsAt))
+    .limit(5);
+  return rows;
+}
+
+export async function rescheduleEvent(
+  userId: string,
+  eventId: string,
+  newStart: Date,
+  newEnd?: Date,
+) {
+  const [existing] = await db
+    .select()
+    .from(calendarEventsTable)
+    .where(
+      and(
+        eq(calendarEventsTable.id, eventId),
+        eq(calendarEventsTable.userId, userId),
+        isNull(calendarEventsTable.deletedAt),
+      ),
+    )
+    .limit(1);
+  if (!existing) return null;
+
+  const durationMs = existing.endsAt
+    ? existing.endsAt.getTime() - existing.startsAt.getTime()
+    : 60 * 60 * 1000;
+  const finalEnd = newEnd ?? new Date(newStart.getTime() + durationMs);
+
+  const [updated] = await db
+    .update(calendarEventsTable)
+    .set({
+      startsAt: newStart,
+      endsAt: finalEnd,
+      updatedAt: new Date(),
+      syncVersion: sql`${calendarEventsTable.syncVersion} + 1`,
+    })
+    .where(eq(calendarEventsTable.id, eventId))
+    .returning();
+  return updated ?? null;
+}
+
+export async function cancelEvent(userId: string, eventId: string) {
+  const [updated] = await db
+    .update(calendarEventsTable)
+    .set({
+      status: "cancelled",
+      deletedAt: new Date(),
+      updatedAt: new Date(),
+      syncVersion: sql`${calendarEventsTable.syncVersion} + 1`,
+    })
+    .where(
+      and(
+        eq(calendarEventsTable.id, eventId),
+        eq(calendarEventsTable.userId, userId),
+        isNull(calendarEventsTable.deletedAt),
+      ),
+    )
+    .returning();
+  return updated ?? null;
+}

@@ -167,3 +167,39 @@ export async function completeTask(userId: string, taskId: string) {
 export async function uncompleteTask(userId: string, taskId: string) {
   return updateTask(userId, taskId, { isCompleted: false });
 }
+
+import { sql } from "drizzle-orm";
+
+export async function findTaskByTitle(userId: string, title: string) {
+  const norm = title.trim().toLowerCase();
+  if (!norm) return [];
+  return db
+    .select()
+    .from(tasksTable)
+    .where(
+      and(
+        eq(tasksTable.userId, userId),
+        isNull(tasksTable.deletedAt),
+        eq(tasksTable.isCompleted, false),
+        sql`lower(${tasksTable.title}) like ${`%${norm}%`}`,
+      ),
+    )
+    .orderBy(desc(tasksTable.createdAt))
+    .limit(5);
+}
+
+export async function completeTaskByTitle(
+  userId: string,
+  title: string,
+): Promise<{ status: "matched" | "ambiguous" | "not_found"; matched?: typeof tasksTable.$inferSelect; candidates?: (typeof tasksTable.$inferSelect)[] }> {
+  const matches = await findTaskByTitle(userId, title);
+  if (matches.length === 0) return { status: "not_found" };
+  const norm = title.trim().toLowerCase();
+  const exact = matches.find((m) => m.title.toLowerCase() === norm);
+  if (exact || matches.length === 1) {
+    const target = exact ?? matches[0];
+    const updated = await completeTask(userId, target.id);
+    return { status: "matched", matched: updated ?? target };
+  }
+  return { status: "ambiguous", candidates: matches };
+}
