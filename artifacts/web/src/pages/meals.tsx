@@ -682,6 +682,12 @@ export default function MealsPage() {
     let added = 0;
     let alreadyCookable = 0;
     let failed = 0;
+    // Sum + de-dupe skipped staple names across the per-recipe loop. Same
+    // ingredient may be skipped by multiple recipes, so dedupe on normalized
+    // name (matches server-side normalization).
+    let totalSkippedStaples = 0;
+    const skippedStapleNamesSeen = new Set<string>();
+    const skippedStapleNames: string[] = [];
     for (const r of preview.recipes) {
       const onlyNames = r.missing
         .map((m) => m.name)
@@ -696,6 +702,13 @@ export default function MealsPage() {
         });
         if ((res.addedCount ?? 0) > 0) added += res.addedCount ?? 0;
         else if (onlyNames.length > 0) alreadyCookable += 1;
+        for (const name of res.skippedStapleNames ?? []) {
+          const norm = normalizeIngredient(name);
+          if (skippedStapleNamesSeen.has(norm)) continue;
+          skippedStapleNamesSeen.add(norm);
+          skippedStapleNames.push(name);
+          totalSkippedStaples += 1;
+        }
       } catch {
         failed += 1;
       }
@@ -712,9 +725,17 @@ export default function MealsPage() {
     if (added) parts.push(`Added ${added} item${added === 1 ? "" : "s" } to your grocery list`);
     if (alreadyCookable) parts.push(`${alreadyCookable} already on your list`);
     if (failed) parts.push(`${failed} failed`);
+    if (totalSkippedStaples > 0) {
+      parts.push(`skipped ${formatSkippedStaples(skippedStapleNames, totalSkippedStaples)}`);
+    }
     toast({
       title: added > 0 ? `Sent missing for ${preview.scopeLabel}` : "Nothing added",
       description: parts.join(" · ") || "No items were selected.",
+      action: totalSkippedStaples > 0 ? (
+        <ToastAction altText="Manage learned staples" onClick={() => { window.location.assign("/settings/memory"); }}>
+          Manage
+        </ToastAction>
+      ) : undefined,
     });
   }
 

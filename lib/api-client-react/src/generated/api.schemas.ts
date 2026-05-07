@@ -1825,6 +1825,10 @@ export interface PushMissingToGroceriesResponse {
   addedCount: number;
   itemIds: string[];
   missing: MissingIngredient[];
+  /** Number of missing ingredients silently dropped because they're learned pantry staples. Only non-zero when an `onlyNames` allow-list was supplied (preview flow) and `recordSkippedAsStaples` was true; in the legacy flow this is always 0. */
+  skippedStapleCount: number;
+  /** Distinct names of staples silently filtered (same gating as `skippedStapleCount`). Surfaced in the client toast as a 'you usually have this — skipped N' hint so the learning isn't invisible. */
+  skippedStapleNames: string[];
 }
 
 export interface BulkPushMissingRequest {

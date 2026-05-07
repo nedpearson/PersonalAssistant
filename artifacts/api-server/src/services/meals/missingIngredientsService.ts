@@ -239,6 +239,19 @@ export interface PushToGroceriesResult {
   addedCount: number;
   itemIds: string[];
   missing: MissingIngredient[];
+  /**
+   * Number of missing ingredients silently dropped because the caller passed
+   * `recordSkippedAsStaples: true` along with an `onlyNames` allow-list and
+   * those names were learned-as-staples (i.e. the user explicitly unchecked
+   * them in the preview). 0 in the legacy / no-allow-list flow.
+   */
+  skippedStapleCount: number;
+  /**
+   * Distinct original names of the skipped staples (same gating as
+   * `skippedStapleCount`). Surfaced in the client toast so the silent
+   * learning isn't invisible.
+   */
+  skippedStapleNames: string[];
 }
 
 export async function pushMissingToGroceries(
@@ -266,10 +279,16 @@ export async function pushMissingToGroceries(
   // When the caller opts in (preview UI), treat anything the user explicitly
   // unchecked as a learned "pantry staple" so future previews start with it
   // pre-unchecked. Fire-and-forget — never blocks or fails the request.
+  // Names dropped specifically because the caller is recording them as
+  // staples — surfaced back to the client so the toast can list them. We
+  // intentionally only populate this when `recordSkippedAsStaples` is true so
+  // the legacy callers see `[]` (matches their existing behavior).
+  let skippedStapleNames: string[] = [];
   if (opts.recordSkippedAsStaples && allow !== null) {
     const skipped = data.missing
       .filter((m) => !allow.has(m.name.toLowerCase().trim()))
       .map((m) => m.name);
+    skippedStapleNames = skipped;
     if (skipped.length > 0) {
       void recordPantryStaples(userId, skipped, {
         source: "explicit",
@@ -284,6 +303,8 @@ export async function pushMissingToGroceries(
       addedCount: 0,
       itemIds: [],
       missing: data.missing,
+      skippedStapleCount: skippedStapleNames.length,
+      skippedStapleNames,
     };
   }
   const alreadyStaged = await findAlreadyStagedNames(userId, list.id, data.recipe.name);
@@ -310,6 +331,8 @@ export async function pushMissingToGroceries(
     addedCount: itemIds.length,
     itemIds,
     missing: data.missing,
+    skippedStapleCount: skippedStapleNames.length,
+    skippedStapleNames,
   };
 }
 
