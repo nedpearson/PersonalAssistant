@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
+  Image,
 } from "react-native";
 import { useMemo, useState } from "react";
 import { Feather } from "@expo/vector-icons";
@@ -978,7 +979,41 @@ function ScansSection() {
   const analyze = useAnalyzeFridgeScan();
   const scans = scansQuery.data?.scans ?? [];
   const [openScanId, setOpenScanId] = useState<string | null>(null);
+  const [pendingAsset, setPendingAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [pendingSource, setPendingSource] = useState<"camera" | "library">("camera");
   const isScanning = analyze.isPending;
+
+  async function pickFromCamera(): Promise<ImagePicker.ImagePickerAsset | null> {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert("Camera access needed", "Enable camera access in Settings to scan your fridge.");
+      return null;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      base64: true,
+      quality: 0.6,
+      allowsEditing: false,
+    });
+    if (result.canceled || !result.assets[0]) return null;
+    return result.assets[0];
+  }
+
+  async function pickFromLibrary(): Promise<ImagePicker.ImagePickerAsset | null> {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert("Photo access needed", "Enable photo access in Settings to upload a fridge photo.");
+      return null;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      base64: true,
+      quality: 0.6,
+      allowsEditing: false,
+    });
+    if (result.canceled || !result.assets[0]) return null;
+    return result.assets[0];
+  }
 
   async function runScan(asset: ImagePicker.ImagePickerAsset) {
     if (!asset.base64) {
@@ -1014,36 +1049,40 @@ function ScansSection() {
 
   async function handleCamera() {
     if (isScanning) return;
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert("Camera access needed", "Enable camera access in Settings to scan your fridge.");
-      return;
-    }
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      base64: true,
-      quality: 0.6,
-      allowsEditing: false,
-    });
-    if (result.canceled || !result.assets[0]) return;
-    await runScan(result.assets[0]);
+    const asset = await pickFromCamera();
+    if (!asset) return;
+    setPendingSource("camera");
+    setPendingAsset(asset);
   }
 
   async function handleLibrary() {
     if (isScanning) return;
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert("Photo access needed", "Enable photo access in Settings to upload a fridge photo.");
+    const asset = await pickFromLibrary();
+    if (!asset) return;
+    setPendingSource("library");
+    setPendingAsset(asset);
+  }
+
+  async function handleRetake() {
+    if (isScanning) return;
+    const asset = pendingSource === "camera" ? await pickFromCamera() : await pickFromLibrary();
+    if (!asset) {
+      setPendingAsset(null);
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      base64: true,
-      quality: 0.6,
-      allowsEditing: false,
-    });
-    if (result.canceled || !result.assets[0]) return;
-    await runScan(result.assets[0]);
+    setPendingAsset(asset);
+  }
+
+  async function handleConfirmScan() {
+    if (!pendingAsset || isScanning) return;
+    const asset = pendingAsset;
+    setPendingAsset(null);
+    await runScan(asset);
+  }
+
+  function handleCancelPreview() {
+    if (isScanning) return;
+    setPendingAsset(null);
   }
 
   return (
@@ -1176,6 +1215,120 @@ function ScansSection() {
         visible={openScanId !== null}
         onClose={() => setOpenScanId(null)}
       />
+
+      <Modal
+        visible={pendingAsset !== null}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={handleCancelPreview}
+      >
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.border,
+            }}
+          >
+            <View style={[styles.iconBox, { backgroundColor: "#14b8a618" }]}>
+              <Feather name="camera" size={16} color="#14b8a6" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.foreground, fontSize: 15, fontFamily: "Inter_600SemiBold" }}>
+                Preview photo
+              </Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
+                Make sure items are clear and well-lit before scanning.
+              </Text>
+            </View>
+            <Pressable
+              onPress={handleCancelPreview}
+              disabled={isScanning}
+              style={{ padding: 6, opacity: isScanning ? 0.5 : 1 }}
+            >
+              <Feather name="x" size={20} color={colors.foreground} />
+            </Pressable>
+          </View>
+
+          <View style={{ flex: 1, padding: 16, gap: 12 }}>
+            <View
+              style={{
+                flex: 1,
+                borderRadius: 12,
+                overflow: "hidden",
+                backgroundColor: colors.muted,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              {pendingAsset ? (
+                <Image
+                  source={{ uri: pendingAsset.uri }}
+                  style={{ width: "100%", height: "100%" }}
+                  resizeMode="contain"
+                />
+              ) : null}
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <TouchableOpacity
+                onPress={handleRetake}
+                disabled={isScanning}
+                style={{
+                  flex: 1,
+                  backgroundColor: colors.muted,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  opacity: isScanning ? 0.6 : 1,
+                  paddingVertical: 12,
+                  borderRadius: 10,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 6,
+                }}
+              >
+                <Feather
+                  name={pendingSource === "camera" ? "camera" : "image"}
+                  size={14}
+                  color={colors.foreground}
+                />
+                <Text style={{ color: colors.foreground, fontSize: 13, fontFamily: "Inter_600SemiBold" }}>
+                  Retake
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleConfirmScan}
+                disabled={isScanning}
+                style={{
+                  flex: 1,
+                  backgroundColor: "#14b8a6",
+                  opacity: isScanning ? 0.6 : 1,
+                  paddingVertical: 12,
+                  borderRadius: 10,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 6,
+                }}
+              >
+                {isScanning ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Feather name="check" size={14} color="#fff" />
+                )}
+                <Text style={{ color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" }}>
+                  {isScanning ? "Scanning…" : "Scan this"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
