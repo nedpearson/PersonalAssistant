@@ -41,8 +41,10 @@ import type {
   CreateGroceryTemplateItemRequest,
   CreateGroceryTemplateRequest,
   CreateNoteRequest,
+  CreateRecipeRequest,
   CreateReminderRequest,
   CreateTaskRequest,
+  DeleteRecipe200,
   DeviceResponse,
   DoorDashAddressInput,
   DoorDashAddressListResponse,
@@ -95,6 +97,7 @@ import type {
   ListGroceryItemsParams,
   ListNavigationHistoryParams,
   ListNotesParams,
+  ListRecipesParams,
   ListRemindersParams,
   ListTasksParams,
   ListVoiceCapturesParams,
@@ -104,8 +107,11 @@ import type {
   LoginRequest,
   LogoutRequest,
   MarkEmailThreadRead200,
+  MealSuggestRequest,
+  MealSuggestResponse,
   MenuMatchRequest,
   MenuMatchResponse,
+  MissingIngredientsResponse,
   NavigateInput,
   NavigateResponse,
   NavigationHistoryResponse,
@@ -125,6 +131,11 @@ import type {
   ParseGroceryPhraseResponse,
   ParsedDoorDashOrder,
   PlaceholderResponse,
+  PushMissingRequest,
+  PushMissingToDoordashResponse,
+  PushMissingToGroceriesResponse,
+  RecipeListResponse,
+  RecipeResponse,
   RefreshRequest,
   RegisterDeviceRequest,
   RegisterRequest,
@@ -11188,4 +11199,657 @@ export const useIntegrationsVoiceWebhook = <
   TContext
 > => {
   return useMutation(getIntegrationsVoiceWebhookMutationOptions(options));
+};
+
+export const getListRecipesUrl = (params?: ListRecipesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/meals/recipes?${stringifiedParams}`
+    : `/api/meals/recipes`;
+};
+
+export const listRecipes = async (
+  params?: ListRecipesParams,
+  options?: RequestInit,
+): Promise<RecipeListResponse> => {
+  return customFetch<RecipeListResponse>(getListRecipesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListRecipesQueryKey = (params?: ListRecipesParams) => {
+  return [`/api/meals/recipes`, ...(params ? [params] : [])] as const;
+};
+
+export const getListRecipesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRecipes>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListRecipesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRecipes>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListRecipesQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listRecipes>>> = ({
+    signal,
+  }) => listRecipes(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRecipes>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRecipesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRecipes>>
+>;
+export type ListRecipesQueryError = ErrorType<unknown>;
+
+export function useListRecipes<
+  TData = Awaited<ReturnType<typeof listRecipes>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListRecipesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRecipes>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRecipesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getCreateRecipeUrl = () => {
+  return `/api/meals/recipes`;
+};
+
+export const createRecipe = async (
+  createRecipeRequest: CreateRecipeRequest,
+  options?: RequestInit,
+): Promise<RecipeResponse> => {
+  return customFetch<RecipeResponse>(getCreateRecipeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createRecipeRequest),
+  });
+};
+
+export const getCreateRecipeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRecipe>>,
+    TError,
+    { data: BodyType<CreateRecipeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createRecipe>>,
+  TError,
+  { data: BodyType<CreateRecipeRequest> },
+  TContext
+> => {
+  const mutationKey = ["createRecipe"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createRecipe>>,
+    { data: BodyType<CreateRecipeRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createRecipe(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateRecipeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createRecipe>>
+>;
+export type CreateRecipeMutationBody = BodyType<CreateRecipeRequest>;
+export type CreateRecipeMutationError = ErrorType<unknown>;
+
+export const useCreateRecipe = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRecipe>>,
+    TError,
+    { data: BodyType<CreateRecipeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createRecipe>>,
+  TError,
+  { data: BodyType<CreateRecipeRequest> },
+  TContext
+> => {
+  return useMutation(getCreateRecipeMutationOptions(options));
+};
+
+export const getGetRecipeUrl = (id: string) => {
+  return `/api/meals/recipes/${id}`;
+};
+
+export const getRecipe = async (
+  id: string,
+  options?: RequestInit,
+): Promise<RecipeResponse> => {
+  return customFetch<RecipeResponse>(getGetRecipeUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRecipeQueryKey = (id: string) => {
+  return [`/api/meals/recipes/${id}`] as const;
+};
+
+export const getGetRecipeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRecipe>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRecipe>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRecipeQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getRecipe>>> = ({
+    signal,
+  }) => getRecipe(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getRecipe>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetRecipeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRecipe>>
+>;
+export type GetRecipeQueryError = ErrorType<void>;
+
+export function useGetRecipe<
+  TData = Awaited<ReturnType<typeof getRecipe>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRecipe>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRecipeQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getDeleteRecipeUrl = (id: string) => {
+  return `/api/meals/recipes/${id}`;
+};
+
+export const deleteRecipe = async (
+  id: string,
+  options?: RequestInit,
+): Promise<DeleteRecipe200> => {
+  return customFetch<DeleteRecipe200>(getDeleteRecipeUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteRecipeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteRecipe>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteRecipe>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteRecipe"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteRecipe>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteRecipe(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteRecipeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteRecipe>>
+>;
+
+export type DeleteRecipeMutationError = ErrorType<unknown>;
+
+export const useDeleteRecipe = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteRecipe>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteRecipe>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteRecipeMutationOptions(options));
+};
+
+export const getGetMissingIngredientsUrl = (id: string) => {
+  return `/api/meals/recipes/${id}/missing-ingredients`;
+};
+
+export const getMissingIngredients = async (
+  id: string,
+  options?: RequestInit,
+): Promise<MissingIngredientsResponse> => {
+  return customFetch<MissingIngredientsResponse>(
+    getGetMissingIngredientsUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetMissingIngredientsQueryKey = (id: string) => {
+  return [`/api/meals/recipes/${id}/missing-ingredients`] as const;
+};
+
+export const getGetMissingIngredientsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMissingIngredients>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getMissingIngredients>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetMissingIngredientsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getMissingIngredients>>
+  > = ({ signal }) => getMissingIngredients(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMissingIngredients>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMissingIngredientsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMissingIngredients>>
+>;
+export type GetMissingIngredientsQueryError = ErrorType<void>;
+
+export function useGetMissingIngredients<
+  TData = Awaited<ReturnType<typeof getMissingIngredients>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getMissingIngredients>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMissingIngredientsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getPushMissingToGroceriesUrl = () => {
+  return `/api/meals/missing-to-groceries`;
+};
+
+export const pushMissingToGroceries = async (
+  pushMissingRequest: PushMissingRequest,
+  options?: RequestInit,
+): Promise<PushMissingToGroceriesResponse> => {
+  return customFetch<PushMissingToGroceriesResponse>(
+    getPushMissingToGroceriesUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(pushMissingRequest),
+    },
+  );
+};
+
+export const getPushMissingToGroceriesMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pushMissingToGroceries>>,
+    TError,
+    { data: BodyType<PushMissingRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pushMissingToGroceries>>,
+  TError,
+  { data: BodyType<PushMissingRequest> },
+  TContext
+> => {
+  const mutationKey = ["pushMissingToGroceries"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pushMissingToGroceries>>,
+    { data: BodyType<PushMissingRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return pushMissingToGroceries(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PushMissingToGroceriesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pushMissingToGroceries>>
+>;
+export type PushMissingToGroceriesMutationBody = BodyType<PushMissingRequest>;
+export type PushMissingToGroceriesMutationError = ErrorType<void>;
+
+export const usePushMissingToGroceries = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pushMissingToGroceries>>,
+    TError,
+    { data: BodyType<PushMissingRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof pushMissingToGroceries>>,
+  TError,
+  { data: BodyType<PushMissingRequest> },
+  TContext
+> => {
+  return useMutation(getPushMissingToGroceriesMutationOptions(options));
+};
+
+export const getPushMissingToDoordashUrl = () => {
+  return `/api/meals/missing-to-doordash`;
+};
+
+export const pushMissingToDoordash = async (
+  pushMissingRequest: PushMissingRequest,
+  options?: RequestInit,
+): Promise<PushMissingToDoordashResponse> => {
+  return customFetch<PushMissingToDoordashResponse>(
+    getPushMissingToDoordashUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(pushMissingRequest),
+    },
+  );
+};
+
+export const getPushMissingToDoordashMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pushMissingToDoordash>>,
+    TError,
+    { data: BodyType<PushMissingRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pushMissingToDoordash>>,
+  TError,
+  { data: BodyType<PushMissingRequest> },
+  TContext
+> => {
+  const mutationKey = ["pushMissingToDoordash"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pushMissingToDoordash>>,
+    { data: BodyType<PushMissingRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return pushMissingToDoordash(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PushMissingToDoordashMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pushMissingToDoordash>>
+>;
+export type PushMissingToDoordashMutationBody = BodyType<PushMissingRequest>;
+export type PushMissingToDoordashMutationError = ErrorType<void>;
+
+export const usePushMissingToDoordash = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pushMissingToDoordash>>,
+    TError,
+    { data: BodyType<PushMissingRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof pushMissingToDoordash>>,
+  TError,
+  { data: BodyType<PushMissingRequest> },
+  TContext
+> => {
+  return useMutation(getPushMissingToDoordashMutationOptions(options));
+};
+
+export const getSuggestMealsUrl = () => {
+  return `/api/meals/suggest`;
+};
+
+export const suggestMeals = async (
+  mealSuggestRequest: MealSuggestRequest,
+  options?: RequestInit,
+): Promise<MealSuggestResponse> => {
+  return customFetch<MealSuggestResponse>(getSuggestMealsUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(mealSuggestRequest),
+  });
+};
+
+export const getSuggestMealsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof suggestMeals>>,
+    TError,
+    { data: BodyType<MealSuggestRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof suggestMeals>>,
+  TError,
+  { data: BodyType<MealSuggestRequest> },
+  TContext
+> => {
+  const mutationKey = ["suggestMeals"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof suggestMeals>>,
+    { data: BodyType<MealSuggestRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return suggestMeals(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SuggestMealsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof suggestMeals>>
+>;
+export type SuggestMealsMutationBody = BodyType<MealSuggestRequest>;
+export type SuggestMealsMutationError = ErrorType<unknown>;
+
+export const useSuggestMeals = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof suggestMeals>>,
+    TError,
+    { data: BodyType<MealSuggestRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof suggestMeals>>,
+  TError,
+  { data: BodyType<MealSuggestRequest> },
+  TContext
+> => {
+  return useMutation(getSuggestMealsMutationOptions(options));
 };

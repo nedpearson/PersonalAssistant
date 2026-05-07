@@ -14,6 +14,9 @@ export const SUPPORTED_INTENTS = [
   "daily_briefing",
   "meal_plan_request",
   "recipe_request",
+  "suggest_meal",
+  "add_missing_ingredients_to_groceries",
+  "add_missing_ingredients_to_doordash",
   "doordash_restaurant_order",
   "doordash_grocery_order",
   "doordash_convenience_order",
@@ -119,6 +122,23 @@ Slot guidance:
     "fallbackProvider"?: "waze"|"google_maps"|"apple_maps", "travelMode"?: "driving"|"walking"|"bicycling"|"transit" }
     ("always use Google Maps", "set Waze as my default navigation")
 - ask_today: {} (returns daily briefing)
+- suggest_meal: { "ingredient"?: string, "kidFriendly"?: boolean, "maxBudgetCents"?: int, "mealType"?: "breakfast"|"lunch"|"dinner"|"snack" }
+    Use ONLY for ambiguous "what should we eat tonight" / "plan dinner" with NO cook/order verb and NO restaurant brand.
+    Returns 3 options (cook / order DoorDash / add to groceries).
+- meal_plan_request: { "ingredient"?: string, "kidFriendly"?: boolean, "mealType"?: "breakfast"|"lunch"|"dinner"|"snack" }
+    Use when the user wants to COOK at home: "plan dinner with chicken", "what can I make with rice", "give me a recipe with eggs", "cook something tonight".
+- recipe_request: { "ingredient"?: string, "recipeName"?: string }
+    Use for explicit recipe lookups: "find me a chicken recipe", "what's a good rice dish".
+- add_missing_ingredients_to_groceries: { "recipeId"?: uuid, "recipePhrase"?: string }
+    Use for "add missing ingredients to groceries", "I need what's missing for [recipe] on my list".
+- add_missing_ingredients_to_doordash: { "recipeId"?: uuid, "recipePhrase"?: string, "deliveryAddress"?: string }
+    Use for "add missing ingredients to DoorDash", "DoorDash what I'm missing for [recipe]".
+
+Decision rules between meal intents and DoorDash order intents:
+- A spoken restaurant brand ("Canes", "Chick-fil-A", "Popeyes", "Taco Bell", "Chipotle", etc.) ALWAYS implies doordash_restaurant_order (e.g. "order Canes for dinner").
+- "order"/"deliver"/"DoorDash" verbs imply doordash_restaurant_order even when "for dinner" is appended (e.g. "order something kid friendly for dinner").
+- "cook"/"make"/"recipe"/"prepare" verbs imply meal_plan_request or recipe_request.
+- "plan dinner"/"what should we eat" with NO verb above → suggest_meal.
 - set_alarm: { "label"?: string, "at": ISO8601 } (e.g. "wake me up at 6:30 am" → at: tomorrow 06:30)
 - set_timer: { "label"?: string, "durationSeconds": integer } (e.g. "set timer for 20 minutes" → 1200)
 - reminder_leave_early: { "filterTitle"?: string, "leadMinutes": integer } (e.g. "remind me to leave 20 min early for soccer practice")

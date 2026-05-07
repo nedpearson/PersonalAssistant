@@ -1593,6 +1593,182 @@ export interface GoogleHomeUnlinkResponse {
   unlinked: boolean;
 }
 
+export interface RecipeIngredient {
+  id: string;
+  recipeId: string;
+  name: string;
+  quantity: number;
+  unit?: string | null;
+  notes?: string | null;
+}
+
+export interface Recipe {
+  id: string;
+  name: string;
+  description?: string | null;
+  instructions?: string | null;
+  servings?: number | null;
+  prepMinutes?: number | null;
+  cookMinutes?: number | null;
+  category?: string | null;
+  sourceUrl?: string | null;
+}
+
+export type RecipeWithIngredients = Recipe & {
+  ingredients: RecipeIngredient[];
+};
+
+export interface RecipeListResponse {
+  recipes: Recipe[];
+}
+
+export interface RecipeResponse {
+  recipe: RecipeWithIngredients;
+}
+
+export type CreateRecipeRequestIngredientsItem = {
+  name: string;
+  quantity?: number;
+  unit?: string | null;
+  notes?: string | null;
+};
+
+export interface CreateRecipeRequest {
+  name: string;
+  description?: string | null;
+  instructions?: string | null;
+  servings?: number;
+  prepMinutes?: number | null;
+  cookMinutes?: number | null;
+  category?: string | null;
+  sourceUrl?: string | null;
+  ingredients?: CreateRecipeRequestIngredientsItem[];
+}
+
+export interface MissingIngredient {
+  name: string;
+  quantity: number;
+  unit?: string | null;
+  inPantry: boolean;
+  pantryQuantity?: number | null;
+}
+
+export interface MissingIngredientsResponse {
+  recipeId: string;
+  recipeName: string;
+  missing: MissingIngredient[];
+}
+
+export interface PushMissingRequest {
+  recipeId: string;
+  deliveryAddress?: string | null;
+}
+
+export type PushMissingToGroceriesResponseStatus =
+  (typeof PushMissingToGroceriesResponseStatus)[keyof typeof PushMissingToGroceriesResponseStatus];
+
+export const PushMissingToGroceriesResponseStatus = {
+  added: "added",
+  nothing_missing: "nothing_missing",
+} as const;
+
+export interface PushMissingToGroceriesResponse {
+  status: PushMissingToGroceriesResponseStatus;
+  listId: string;
+  addedCount: number;
+  itemIds: string[];
+  missing: MissingIngredient[];
+}
+
+export type PushMissingToDoordashResponseStatus =
+  (typeof PushMissingToDoordashResponseStatus)[keyof typeof PushMissingToDoordashResponseStatus];
+
+export const PushMissingToDoordashResponseStatus = {
+  draft: "draft",
+  nothing_missing: "nothing_missing",
+} as const;
+
+export interface PushMissingToDoordashResponse {
+  status: PushMissingToDoordashResponseStatus;
+  draftId?: string | null;
+  itemCount: number;
+  storeName?: string | null;
+  deepLinkUrl?: string | null;
+  spokenReply: string;
+  missing: MissingIngredient[];
+}
+
+export interface MealCookSuggestion {
+  recipeId?: string | null;
+  name: string;
+  description: string;
+  estimatedMinutes?: number | null;
+  matchedIngredients: string[];
+  kidFriendly: boolean;
+}
+
+export type MealOrderSuggestionVertical =
+  (typeof MealOrderSuggestionVertical)[keyof typeof MealOrderSuggestionVertical];
+
+export const MealOrderSuggestionVertical = {
+  restaurant: "restaurant",
+} as const;
+
+export interface MealOrderSuggestion {
+  merchantName: string;
+  vertical: MealOrderSuggestionVertical;
+  description: string;
+  estimatedPerPersonCents?: number | null;
+  kidFriendly: boolean;
+}
+
+export type MealOptionId = (typeof MealOptionId)[keyof typeof MealOptionId];
+
+export const MealOptionId = {
+  cook: "cook",
+  order: "order",
+  grocery: "grocery",
+} as const;
+
+export interface MealOption {
+  id: MealOptionId;
+  label: string;
+  spokenHint: string;
+}
+
+export interface MealSuggestRequest {
+  text?: string;
+  ingredient?: string | null;
+  kidFriendly?: boolean;
+  maxBudgetCents?: number | null;
+  mealType?: string | null;
+}
+
+export type MealSuggestResponseMode =
+  (typeof MealSuggestResponseMode)[keyof typeof MealSuggestResponseMode];
+
+export const MealSuggestResponseMode = {
+  cook: "cook",
+  order: "order",
+  ambiguous: "ambiguous",
+} as const;
+
+export type MealSuggestResponseSuggestions = {
+  cook: MealCookSuggestion[];
+  order: MealOrderSuggestion[];
+  rationale: string;
+};
+
+export type MealSuggestResponseFilters = { [key: string]: unknown };
+
+export interface MealSuggestResponse {
+  mode: MealSuggestResponseMode;
+  spokenReply: string;
+  suggestions: MealSuggestResponseSuggestions;
+  options: MealOption[];
+  filters?: MealSuggestResponseFilters;
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;
@@ -1680,4 +1856,18 @@ export type ListNavigationHistoryParams = {
    * @maximum 200
    */
   limit?: number;
+};
+
+export type ListRecipesParams = {
+  ingredient?: string;
+  category?: string;
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: number;
+};
+
+export type DeleteRecipe200 = {
+  deleted: boolean;
 };

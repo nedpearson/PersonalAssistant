@@ -2738,3 +2738,160 @@ export const IntegrationsVoiceWebhookResponse = zod.object({
   objectId: zod.string().nullish(),
   logId: zod.string().uuid(),
 });
+
+export const listRecipesQueryLimitMax = 200;
+
+export const ListRecipesQueryParams = zod.object({
+  ingredient: zod.coerce.string().optional(),
+  category: zod.coerce.string().optional(),
+  limit: zod.coerce.number().min(1).max(listRecipesQueryLimitMax).optional(),
+});
+
+export const ListRecipesResponse = zod.object({
+  recipes: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      name: zod.string(),
+      description: zod.string().nullish(),
+      instructions: zod.string().nullish(),
+      servings: zod.number().nullish(),
+      prepMinutes: zod.number().nullish(),
+      cookMinutes: zod.number().nullish(),
+      category: zod.string().nullish(),
+      sourceUrl: zod.string().nullish(),
+    }),
+  ),
+});
+
+export const CreateRecipeBody = zod.object({
+  name: zod.string(),
+  description: zod.string().nullish(),
+  instructions: zod.string().nullish(),
+  servings: zod.number().optional(),
+  prepMinutes: zod.number().nullish(),
+  cookMinutes: zod.number().nullish(),
+  category: zod.string().nullish(),
+  sourceUrl: zod.string().nullish(),
+  ingredients: zod
+    .array(
+      zod.object({
+        name: zod.string(),
+        quantity: zod.number().optional(),
+        unit: zod.string().nullish(),
+        notes: zod.string().nullish(),
+      }),
+    )
+    .optional(),
+});
+
+export const GetRecipeParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetRecipeResponse = zod.object({
+  recipe: zod
+    .object({
+      id: zod.string().uuid(),
+      name: zod.string(),
+      description: zod.string().nullish(),
+      instructions: zod.string().nullish(),
+      servings: zod.number().nullish(),
+      prepMinutes: zod.number().nullish(),
+      cookMinutes: zod.number().nullish(),
+      category: zod.string().nullish(),
+      sourceUrl: zod.string().nullish(),
+    })
+    .and(
+      zod.object({
+        ingredients: zod.array(
+          zod.object({
+            id: zod.string().uuid(),
+            recipeId: zod.string().uuid(),
+            name: zod.string(),
+            quantity: zod.number(),
+            unit: zod.string().nullish(),
+            notes: zod.string().nullish(),
+          }),
+        ),
+      }),
+    ),
+});
+
+export const DeleteRecipeParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteRecipeResponse = zod.object({
+  deleted: zod.boolean(),
+});
+
+export const GetMissingIngredientsParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetMissingIngredientsResponse = zod.object({
+  recipeId: zod.string().uuid(),
+  recipeName: zod.string(),
+  missing: zod.array(
+    zod.object({
+      name: zod.string(),
+      quantity: zod.number(),
+      unit: zod.string().nullish(),
+      inPantry: zod.boolean(),
+      pantryQuantity: zod.number().nullish(),
+    }),
+  ),
+});
+
+export const PushMissingToGroceriesBody = zod.object({
+  recipeId: zod.string().uuid(),
+  deliveryAddress: zod.string().nullish(),
+});
+
+export const PushMissingToDoordashBody = zod.object({
+  recipeId: zod.string().uuid(),
+  deliveryAddress: zod.string().nullish(),
+});
+
+export const SuggestMealsBody = zod.object({
+  text: zod.string().optional(),
+  ingredient: zod.string().nullish(),
+  kidFriendly: zod.boolean().optional(),
+  maxBudgetCents: zod.number().nullish(),
+  mealType: zod.string().nullish(),
+});
+
+export const SuggestMealsResponse = zod.object({
+  mode: zod.enum(["cook", "order", "ambiguous"]),
+  spokenReply: zod.string(),
+  suggestions: zod.object({
+    cook: zod.array(
+      zod.object({
+        recipeId: zod.string().uuid().nullish(),
+        name: zod.string(),
+        description: zod.string(),
+        estimatedMinutes: zod.number().nullish(),
+        matchedIngredients: zod.array(zod.string()),
+        kidFriendly: zod.boolean(),
+      }),
+    ),
+    order: zod.array(
+      zod.object({
+        merchantName: zod.string(),
+        vertical: zod.enum(["restaurant"]),
+        description: zod.string(),
+        estimatedPerPersonCents: zod.number().nullish(),
+        kidFriendly: zod.boolean(),
+      }),
+    ),
+    rationale: zod.string(),
+  }),
+  options: zod.array(
+    zod.object({
+      id: zod.enum(["cook", "order", "grocery"]),
+      label: zod.string(),
+      spokenHint: zod.string(),
+    }),
+  ),
+  filters: zod.record(zod.string(), zod.unknown()).optional(),
+});

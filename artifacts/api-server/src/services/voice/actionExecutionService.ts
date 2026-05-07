@@ -44,12 +44,23 @@ import {
 } from "../navigation/navigationService";
 import { createSavedLocation } from "../navigation/savedLocationService";
 import { createAlias } from "../navigation/locationAliasService";
+import { runMealAgent } from "../meals/mealActionAgent";
+import { findRecipeByPhrase } from "../meals/recipeService";
+import {
+  pushMissingToGroceries,
+  pushMissingToDoordash,
+} from "../meals/missingIngredientsService";
 import {
   createEventFromSlots,
   createFamilyCalendar,
   type CreateEventSlots,
 } from "../calendar/calendarAgent";
 import type { ClassifiedCommand, Intent } from "./siriCommandService";
+
+async function findRecipeIdByPhrase(userId: string, phrase: string): Promise<string | null> {
+  const r = await findRecipeByPhrase(userId, phrase);
+  return r?.id ?? null;
+}
 
 const APP_SCHEME = "lifeflow";
 const lifeflowLink = (path: string) => `${APP_SCHEME}://${path.replace(/^\//, "")}`;
@@ -833,11 +844,102 @@ export async function executeIntent(
       }
 
       case "meal_plan_request":
-      case "recipe_request": {
+      case "recipe_request":
+      case "suggest_meal": {
+        const filters = {
+          ingredient: asString(slots.ingredient) ?? null,
+          kidFriendly: slots.kidFriendly === true,
+          maxBudgetCents: asNumber(slots.maxBudgetCents) ?? null,
+          mealType: asString(slots.mealType) ?? null,
+        };
+        const result = await runMealAgent(userId, rawText, filters);
+        // Force the mode when the explicit cook/recipe intents are used; only
+        // suggest_meal honors the LLM heuristic from the raw text.
+        const mode =
+          intent === "meal_plan_request" || intent === "recipe_request" ? "cook" : result.mode;
         return {
-          status: "needs_confirmation",
-          spokenReply: `${intent.replace(/_/g, " ")} isn't wired up yet — I captured the request.`,
-          data: { intent, slots },
+          status: mode === "ambiguous" ? "needs_confirmation" : "executed",
+          spokenReply: classified.reply ?? result.spokenReply,
+          deepLink: lifeflowLink("meals"),
+          data: {
+            mode,
+            filters: result.filters,
+            cook: result.suggestions.cook,
+            order: result.suggestions.order,
+            options: result.options,
+            rationale: result.suggestions.rationale,
+          },
+        };
+      }
+
+      case "add_missing_ingredients_to_groceries": {
+        const recipeId = asString(slots.recipeId);
+        const phrase = asString(slots.recipePhrase) ?? rawText;
+        const targetId = recipeId ?? (await findRecipeIdByPhrase(userId, phrase));
+        if (!targetId) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: "Which recipe should I check for missing ingredients?",
+          };
+        }
+        const result = await pushMissingToGroceries(userId, targetId, "siri");
+        if (!result) {
+          return { status: "needs_confirmation", spokenReply: "I couldn't find that recipe." };
+        }
+        if (result.status === "nothing_missing") {
+          return {
+            status: "executed",
+            spokenReply: classified.reply ?? "You already have everything for that recipe.",
+            deepLink: lifeflowLink("groceries"),
+          };
+        }
+        return {
+          status: "executed",
+          spokenReply:
+            classified.reply ??
+            `Added ${result.addedCount} missing ingredient${result.addedCount === 1 ? "" : "s"} to your grocery list.`,
+          objectType: "grocery_list",
+          objectId: result.listId,
+          deepLink: lifeflowLink(`grocery/list/${result.listId}`),
+          data: { addedCount: result.addedCount, missing: result.missing },
+        };
+      }
+
+      case "add_missing_ingredients_to_doordash": {
+        const recipeId = asString(slots.recipeId);
+        const phrase = asString(slots.recipePhrase) ?? rawText;
+        const targetId = recipeId ?? (await findRecipeIdByPhrase(userId, phrase));
+        if (!targetId) {
+          return {
+            status: "needs_confirmation",
+            spokenReply: "Which recipe should I DoorDash the missing ingredients for?",
+          };
+        }
+        const result = await pushMissingToDoordash(userId, targetId, {
+          deliveryAddress: asString(slots.deliveryAddress) ?? null,
+          source: "siri",
+        });
+        if (!result) {
+          return { status: "needs_confirmation", spokenReply: "I couldn't find that recipe." };
+        }
+        if (result.status === "nothing_missing") {
+          return {
+            status: "executed",
+            spokenReply: classified.reply ?? result.spokenReply,
+            deepLink: lifeflowLink("groceries"),
+          };
+        }
+        return {
+          status: "draft",
+          spokenReply: classified.reply ?? result.spokenReply,
+          objectType: "doordash_draft",
+          objectId: result.draftId ?? undefined,
+          deepLink: result.deepLinkUrl ?? lifeflowLink("doordash"),
+          data: {
+            itemCount: result.itemCount,
+            storeName: result.storeName,
+            missing: result.missing,
+          },
         };
       }
 

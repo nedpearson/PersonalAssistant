@@ -38,6 +38,8 @@ tags:
     description: Google Home / Assistant / Gemini handoff (signed webhook + account linking)
   - name: integrations
     description: Generic external integration webhooks (IFTTT, Zapier)
+  - name: meals
+    description: Meal planning, recipes, and meal-to-DoorDash bridge
 paths:
   /healthz:
     get:
@@ -2795,6 +2797,123 @@ paths:
         "422":
           description: Validation or timestamp-skew error
           content: { application/json: { schema: { $ref: "#/components/schemas/ExternalVoiceErrorResponse" } } }
+  /meals/recipes:
+    get:
+      operationId: listRecipes
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: ingredient
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        "200":
+          description: Recipes
+          content: { application/json: { schema: { $ref: "#/components/schemas/RecipeListResponse" } } }
+    post:
+      operationId: createRecipe
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateRecipeRequest" } } }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/RecipeResponse" } } }
+
+  /meals/recipes/{id}:
+    get:
+      operationId: getRecipe
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Recipe
+          content: { application/json: { schema: { $ref: "#/components/schemas/RecipeResponse" } } }
+        "404": { description: Not found }
+    delete:
+      operationId: deleteRecipe
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Deleted
+          content: { application/json: { schema: { type: object, properties: { deleted: { type: boolean } }, required: [deleted] } } }
+
+  /meals/recipes/{id}/missing-ingredients:
+    get:
+      operationId: getMissingIngredients
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Missing ingredients
+          content: { application/json: { schema: { $ref: "#/components/schemas/MissingIngredientsResponse" } } }
+        "404": { description: Recipe not found }
+
+  /meals/missing-to-groceries:
+    post:
+      operationId: pushMissingToGroceries
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PushMissingRequest" } } }
+      responses:
+        "201":
+          description: Items added (or nothing missing)
+          content: { application/json: { schema: { $ref: "#/components/schemas/PushMissingToGroceriesResponse" } } }
+        "404": { description: Recipe not found }
+
+  /meals/missing-to-doordash:
+    post:
+      operationId: pushMissingToDoordash
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PushMissingRequest" } } }
+      responses:
+        "201":
+          description: DoorDash grocery draft created (or nothing missing)
+          content: { application/json: { schema: { $ref: "#/components/schemas/PushMissingToDoordashResponse" } } }
+        "404": { description: Recipe not found }
+
+  /meals/suggest:
+    post:
+      operationId: suggestMeals
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/MealSuggestRequest" } } }
+      responses:
+        "200":
+          description: Suggestions and decision
+          content: { application/json: { schema: { $ref: "#/components/schemas/MealSuggestResponse" } } }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -5387,3 +5506,179 @@ components:
       properties:
         unlinked: { type: boolean }
       required: [unlinked]
+
+    RecipeIngredient:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        recipeId: { type: string, format: uuid }
+        name: { type: string }
+        quantity: { type: number }
+        unit: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+      required: [id, recipeId, name, quantity]
+    Recipe:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        instructions: { type: string, nullable: true }
+        servings: { type: integer, nullable: true }
+        prepMinutes: { type: integer, nullable: true }
+        cookMinutes: { type: integer, nullable: true }
+        category: { type: string, nullable: true }
+        sourceUrl: { type: string, nullable: true }
+      required: [id, name]
+    RecipeWithIngredients:
+      allOf:
+        - $ref: "#/components/schemas/Recipe"
+        - type: object
+          properties:
+            ingredients:
+              type: array
+              items: { $ref: "#/components/schemas/RecipeIngredient" }
+          required: [ingredients]
+    RecipeListResponse:
+      type: object
+      properties:
+        recipes:
+          type: array
+          items: { $ref: "#/components/schemas/Recipe" }
+      required: [recipes]
+    RecipeResponse:
+      type: object
+      properties:
+        recipe: { $ref: "#/components/schemas/RecipeWithIngredients" }
+      required: [recipe]
+    CreateRecipeRequest:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string, nullable: true }
+        instructions: { type: string, nullable: true }
+        servings: { type: integer }
+        prepMinutes: { type: integer, nullable: true }
+        cookMinutes: { type: integer, nullable: true }
+        category: { type: string, nullable: true }
+        sourceUrl: { type: string, nullable: true }
+        ingredients:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              quantity: { type: number }
+              unit: { type: string, nullable: true }
+              notes: { type: string, nullable: true }
+            required: [name]
+      required: [name]
+    MissingIngredient:
+      type: object
+      properties:
+        name: { type: string }
+        quantity: { type: number }
+        unit: { type: string, nullable: true }
+        inPantry: { type: boolean }
+        pantryQuantity: { type: number, nullable: true }
+      required: [name, quantity, inPantry]
+    MissingIngredientsResponse:
+      type: object
+      properties:
+        recipeId: { type: string, format: uuid }
+        recipeName: { type: string }
+        missing:
+          type: array
+          items: { $ref: "#/components/schemas/MissingIngredient" }
+      required: [recipeId, recipeName, missing]
+    PushMissingRequest:
+      type: object
+      properties:
+        recipeId: { type: string, format: uuid }
+        deliveryAddress: { type: string, nullable: true }
+      required: [recipeId]
+    PushMissingToGroceriesResponse:
+      type: object
+      properties:
+        status: { type: string, enum: [added, nothing_missing] }
+        listId: { type: string, format: uuid }
+        addedCount: { type: integer }
+        itemIds:
+          type: array
+          items: { type: string, format: uuid }
+        missing:
+          type: array
+          items: { $ref: "#/components/schemas/MissingIngredient" }
+      required: [status, listId, addedCount, itemIds, missing]
+    PushMissingToDoordashResponse:
+      type: object
+      properties:
+        status: { type: string, enum: [draft, nothing_missing] }
+        draftId: { type: string, format: uuid, nullable: true }
+        itemCount: { type: integer }
+        storeName: { type: string, nullable: true }
+        deepLinkUrl: { type: string, nullable: true }
+        spokenReply: { type: string }
+        missing:
+          type: array
+          items: { $ref: "#/components/schemas/MissingIngredient" }
+      required: [status, itemCount, spokenReply, missing]
+    MealCookSuggestion:
+      type: object
+      properties:
+        recipeId: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        description: { type: string }
+        estimatedMinutes: { type: integer, nullable: true }
+        matchedIngredients:
+          type: array
+          items: { type: string }
+        kidFriendly: { type: boolean }
+      required: [name, description, kidFriendly, matchedIngredients]
+    MealOrderSuggestion:
+      type: object
+      properties:
+        merchantName: { type: string }
+        vertical: { type: string, enum: [restaurant] }
+        description: { type: string }
+        estimatedPerPersonCents: { type: integer, nullable: true }
+        kidFriendly: { type: boolean }
+      required: [merchantName, vertical, description, kidFriendly]
+    MealOption:
+      type: object
+      properties:
+        id: { type: string, enum: [cook, order, grocery] }
+        label: { type: string }
+        spokenHint: { type: string }
+      required: [id, label, spokenHint]
+    MealSuggestRequest:
+      type: object
+      properties:
+        text: { type: string }
+        ingredient: { type: string, nullable: true }
+        kidFriendly: { type: boolean }
+        maxBudgetCents: { type: integer, nullable: true }
+        mealType: { type: string, nullable: true }
+    MealSuggestResponse:
+      type: object
+      properties:
+        mode: { type: string, enum: [cook, order, ambiguous] }
+        spokenReply: { type: string }
+        suggestions:
+          type: object
+          properties:
+            cook:
+              type: array
+              items: { $ref: "#/components/schemas/MealCookSuggestion" }
+            order:
+              type: array
+              items: { $ref: "#/components/schemas/MealOrderSuggestion" }
+            rationale: { type: string }
+          required: [cook, order, rationale]
+        options:
+          type: array
+          items: { $ref: "#/components/schemas/MealOption" }
+        filters:
+          type: object
+          additionalProperties: true
+      required: [mode, spokenReply, suggestions, options]
