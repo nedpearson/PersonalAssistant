@@ -298,7 +298,7 @@ export default function DoorDashPage() {
               <h2 className="text-sm font-semibold text-zinc-800">Recent orders sent to DoorDash</h2>
             </div>
             <ul className="divide-y divide-zinc-100">
-              {drafts.slice(0, 5).map((draft) => (
+              {drafts.map((draft) => (
                 <li key={draft.id} className="px-5 py-3">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-medium text-zinc-800">

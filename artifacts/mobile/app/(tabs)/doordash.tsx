@@ -376,7 +376,7 @@ export default function DoorDashScreen() {
         <>
           <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>Recent Orders</Text>
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            {drafts.slice(0, 5).map((draft, idx) => (
+            {drafts.map((draft, idx) => (
               <View
                 key={draft.id}
                 style={[

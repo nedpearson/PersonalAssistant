@@ -6130,7 +6130,11 @@ components:
         externalOrderId: { type: string, nullable: true }
         orderStatus: { type: string }
         placedAt: { type: string, format: date-time }
-      required: [id, orderStatus, placedAt]
+        skippedStaples:
+          type: array
+          description: "Names of learned 'pantry staples' that were silently filtered out when the underlying draft was built. Joined from the linked draft so the order history surface can show the same un-skip controls. Empty array when there is no linked draft or nothing was skipped."
+          items: { type: string }
+      required: [id, orderStatus, placedAt, skippedStaples]
 
     DoorDashOrderHistoryResponse:
       type: object

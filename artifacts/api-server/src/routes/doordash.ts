@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod/v4";
-import { and, eq, isNull, desc } from "drizzle-orm";
+import { and, eq, isNull, desc, inArray } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   groceryItemsTable,
@@ -659,7 +659,37 @@ router.get("/doordash/order-history", requireAuth, async (req, res) => {
   }
   const limit = q.data.limit ?? 50;
   const rows = await historyService.listHistory(userId, limit);
-  res.json({ orders: rows });
+
+  // Join skippedStaples from the linked drafts so the order history surface
+  // can show the same un-skip controls that the recent-drafts list shows.
+  const draftIds = Array.from(
+    new Set(rows.map((r) => r.draftId).filter((d): d is string => !!d)),
+  );
+  const draftsById = new Map<string, string[]>();
+  if (draftIds.length > 0) {
+    const drafts = await db
+      .select({
+        id: doordashOrderDraftsTable.id,
+        skippedStaples: doordashOrderDraftsTable.skippedStaples,
+      })
+      .from(doordashOrderDraftsTable)
+      .where(
+        and(
+          eq(doordashOrderDraftsTable.userId, userId as UserId),
+          isNull(doordashOrderDraftsTable.deletedAt),
+          inArray(doordashOrderDraftsTable.id, draftIds),
+        ),
+      );
+    for (const d of drafts) {
+      draftsById.set(d.id, d.skippedStaples ?? []);
+    }
+  }
+
+  const orders = rows.map((r) => ({
+    ...r,
+    skippedStaples: r.draftId ? draftsById.get(r.draftId) ?? [] : [],
+  }));
+  res.json({ orders });
 });
 
 // ─── Phase 11: Restaurant draft (and other verticals) ───────────────────────

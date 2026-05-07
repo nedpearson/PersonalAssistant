@@ -1195,6 +1195,8 @@ export interface DoorDashOrderHistoryEntry {
   externalOrderId?: string | null;
   orderStatus: string;
   placedAt: string;
+  /** Names of learned 'pantry staples' that were silently filtered out when the underlying draft was built. Joined from the linked draft so the order history surface can show the same un-skip controls. Empty array when there is no linked draft or nothing was skipped. */
+  skippedStaples: string[];
 }
 
 export interface DoorDashOrderHistoryResponse {

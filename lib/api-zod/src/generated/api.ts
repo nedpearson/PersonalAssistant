@@ -2482,6 +2482,11 @@ export const ListDoorDashOrderHistoryResponse = zod.object({
       externalOrderId: zod.string().nullish(),
       orderStatus: zod.string(),
       placedAt: zod.coerce.date(),
+      skippedStaples: zod
+        .array(zod.string())
+        .describe(
+          "Names of learned 'pantry staples' that were silently filtered out when the underlying draft was built. Joined from the linked draft so the order history surface can show the same un-skip controls. Empty array when there is no linked draft or nothing was skipped.",
+        ),
     }),
   ),
 });
