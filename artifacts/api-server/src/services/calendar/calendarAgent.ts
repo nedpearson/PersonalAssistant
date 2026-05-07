@@ -241,6 +241,7 @@ export async function createEventFromSlots(
   }
 
   const google = await pushEventToGoogle({
+    userId,
     localEventId: event.id,
     providerCalendarId: calendar.providerCalendarId ?? null,
     existingProviderEventId: event.providerEventId ?? null,

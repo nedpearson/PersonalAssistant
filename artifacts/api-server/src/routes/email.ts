@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod/v4";
 import { requireAuth, type AuthRequest } from "../middleware/requireAuth";
+import { requireConnectorOwner } from "../middleware/requireConnectorOwner";
 import { syncEmails, getThreadsForUser, getMessagesForThread, markThreadRead } from "../services/emailSync";
 import { sendMessage, trashMessage, modifyLabels } from "../services/gmail";
 import { db, emailThreadsTable, emailMessagesTable } from "@workspace/db";
@@ -14,7 +15,7 @@ const syncSchema = z.object({
   query: z.string().optional(),
 });
 
-router.post("/email/sync", requireAuth, async (req, res) => {
+router.post("/email/sync", requireAuth, requireConnectorOwner, async (req, res) => {
   const parsed = syncSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
@@ -77,7 +78,7 @@ router.get("/email/threads/:id/messages", requireAuth, async (req, res) => {
 });
 
 // POST /email/threads/:id/read — mark thread as read
-router.post("/email/threads/:id/read", requireAuth, async (req, res) => {
+router.post("/email/threads/:id/read", requireAuth, requireConnectorOwner, async (req, res) => {
   const userId = (req as AuthRequest).userId;
   const threadId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
@@ -93,7 +94,7 @@ router.post("/email/threads/:id/read", requireAuth, async (req, res) => {
     for (const msg of messages) {
       if (!msg.isRead && msg.providerMessageId) {
         try {
-          await modifyLabels(msg.providerMessageId, [], ["UNREAD"]);
+          await modifyLabels(userId, msg.providerMessageId, [], ["UNREAD"]);
         } catch {
           // best-effort
         }
@@ -116,14 +117,14 @@ const sendSchema = z.object({
   threadId: z.string().optional(),
 });
 
-router.post("/email/send", requireAuth, async (req, res) => {
+router.post("/email/send", requireAuth, requireConnectorOwner, async (req, res) => {
   const parsed = sendSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
     return;
   }
   try {
-    const sent = await sendMessage(parsed.data);
+    const sent = await sendMessage((req as AuthRequest).userId, parsed.data);
     res.status(201).json({ messageId: sent.id, threadId: sent.threadId });
   } catch (err) {
     req.log.error({ err }, "send email failed");
@@ -133,7 +134,7 @@ router.post("/email/send", requireAuth, async (req, res) => {
 });
 
 // DELETE /email/messages/:id — trash a message
-router.delete("/email/messages/:id", requireAuth, async (req, res) => {
+router.delete("/email/messages/:id", requireAuth, requireConnectorOwner, async (req, res) => {
   const userId = (req as AuthRequest).userId;
   const msgId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
@@ -149,7 +150,7 @@ router.delete("/email/messages/:id", requireAuth, async (req, res) => {
 
   try {
     if (msg.providerMessageId) {
-      await trashMessage(msg.providerMessageId);
+      await trashMessage(userId, msg.providerMessageId);
     }
     await db
       .update(emailMessagesTable)

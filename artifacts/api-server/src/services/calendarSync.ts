@@ -7,8 +7,10 @@ import {
 } from "@workspace/db";
 import { eq, and, gte, lte } from "drizzle-orm";
 import { listCalendars, listEvents } from "./googleCalendar";
+import { assertConnectorOwner } from "./connectorOwnerGuard";
 
 export async function syncCalendars(userId: string): Promise<{ calendarsUpserted: number; eventsUpserted: number }> {
+  assertConnectorOwner(userId);
   const gcalCalendars = await listCalendars();
 
   let calendarsUpserted = 0;

@@ -1,11 +1,13 @@
 import { db, emailThreadsTable, emailMessagesTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 import { listThreads, getThread, getHeader, extractBody } from "./gmail";
+import { assertConnectorOwner } from "./connectorOwnerGuard";
 
 export async function syncEmails(
   userId: string,
   opts: { maxThreads?: number; query?: string } = {},
 ): Promise<{ threadsUpserted: number; messagesUpserted: number }> {
+  assertConnectorOwner(userId);
   const maxThreads = opts.maxThreads ?? 50;
   const query = opts.query ?? "in:inbox";
 

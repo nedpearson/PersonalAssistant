@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod/v4";
 import { requireAuth, type AuthRequest } from "../middleware/requireAuth";
+import { requireConnectorOwner } from "../middleware/requireConnectorOwner";
 import { syncCalendars, getCalendarsForUser, getEventsForUser } from "../services/calendarSync";
 import { deleteEvent } from "../services/googleCalendar";
 import {
@@ -20,7 +21,7 @@ import { eq, and, desc, isNull } from "drizzle-orm";
 const router: IRouter = Router();
 
 // POST /calendar/sync — pull from Google Calendar into DB
-router.post("/calendar/sync", requireAuth, async (req, res) => {
+router.post("/calendar/sync", requireAuth, requireConnectorOwner, async (req, res) => {
   try {
     const result = await syncCalendars((req as AuthRequest).userId);
     res.json({ ok: true, ...result });
@@ -110,7 +111,7 @@ const createEventSchema = z.object({
   durationMinutes: z.number().int().positive().max(60 * 24).optional(),
 });
 
-router.post("/calendar/events", requireAuth, async (req, res) => {
+router.post("/calendar/events", requireAuth, requireConnectorOwner, async (req, res) => {
   const parsed = createEventSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
@@ -210,7 +211,7 @@ router.get("/calendar/inbox", requireAuth, async (req, res) => {
 });
 
 // DELETE /calendar/events/:id
-router.delete("/calendar/events/:id", requireAuth, async (req, res) => {
+router.delete("/calendar/events/:id", requireAuth, requireConnectorOwner, async (req, res) => {
   const userId = (req as AuthRequest).userId;
 
   const eventId = String(req.params.id);

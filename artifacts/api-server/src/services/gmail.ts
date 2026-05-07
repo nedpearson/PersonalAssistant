@@ -1,4 +1,5 @@
 import { ReplitConnectors } from "@replit/connectors-sdk";
+import { assertConnectorOwner } from "./connectorOwnerGuard";
 
 // Never cache — tokens expire
 function getClient() {
@@ -118,13 +119,14 @@ export async function listLabels(): Promise<GmailLabel[]> {
   return body.labels ?? [];
 }
 
-export async function sendMessage(opts: {
+export async function sendMessage(userId: string, opts: {
   to: string;
   subject: string;
   body: string;
   replyToMessageId?: string;
   threadId?: string;
 }): Promise<GmailMessage> {
+  assertConnectorOwner(userId);
   const headers = [
     `To: ${opts.to}`,
     `Subject: ${opts.subject}`,
@@ -150,10 +152,12 @@ export async function sendMessage(opts: {
 }
 
 export async function modifyLabels(
+  userId: string,
   messageId: string,
   addLabelIds: string[],
   removeLabelIds: string[],
 ): Promise<void> {
+  assertConnectorOwner(userId);
   const c = getClient();
   await c.proxy("google-mail", `${GM}/messages/${encodeURIComponent(messageId)}/modify`, {
     method: "POST",
@@ -162,7 +166,8 @@ export async function modifyLabels(
   });
 }
 
-export async function trashMessage(messageId: string): Promise<void> {
+export async function trashMessage(userId: string, messageId: string): Promise<void> {
+  assertConnectorOwner(userId);
   const c = getClient();
   await c.proxy("google-mail", `${GM}/messages/${encodeURIComponent(messageId)}/trash`, {
     method: "POST",

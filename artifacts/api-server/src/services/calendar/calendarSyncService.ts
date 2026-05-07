@@ -13,8 +13,11 @@ import {
   setEventProviderId,
   type CreateLocalEventInput,
 } from "./calendarService";
+import { assertConnectorOwner } from "../connectorOwnerGuard";
 
 export interface PushEventInput {
+  /** LifeFlow userId of the caller — enforced against the connector owner. */
+  userId: string;
   localEventId: string;
   providerCalendarId: string | null;
   /** Existing Google event id, if any — used for idempotency. */
@@ -38,6 +41,15 @@ export interface PushEventResult {
 }
 
 export async function pushEventToGoogle(input: PushEventInput): Promise<PushEventResult> {
+  try {
+    assertConnectorOwner(input.userId);
+  } catch (err) {
+    return {
+      pushed: false,
+      providerEventId: null,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
   if (!input.providerCalendarId) {
     return { pushed: false, providerEventId: null, error: "Calendar is not synced with Google" };
   }
