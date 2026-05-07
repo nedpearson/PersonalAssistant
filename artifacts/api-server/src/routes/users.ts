@@ -4,6 +4,7 @@ import { userService } from "../services/user";
 import { encryptionService } from "../services/encryption";
 import { authService } from "../services/auth";
 import { requireAuth, type AuthRequest } from "../middleware/requireAuth";
+import { disconnectAllForUser } from "../services/integrations/googleHomeIntegrationService";
 
 const router: IRouter = Router();
 
@@ -63,6 +64,11 @@ router.patch("/users/me/password", requireAuth, async (req, res) => {
   // Revoke all existing sessions so any attacker holding a stolen token is
   // immediately evicted when the real user changes their password.
   await authService.revokeAllUserSessions(user.id);
+  // Disconnect all external voice integrations (Google Home, IFTTT, Zapier) so
+  // a stolen bearer token cannot be converted into a persistent webhook backdoor
+  // that survives session revocation. The attacker's minted integration row is
+  // severed here; the real user can re-link from scratch if needed.
+  await disconnectAllForUser(user.id);
   res.status(204).send();
 });
 

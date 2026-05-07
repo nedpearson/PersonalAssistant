@@ -70,12 +70,17 @@ export function verifyWebhookSignature(params: VerifyParams): VerifyResult {
 
   const expected = computeSignature(signingSecret, ts, accountLinkToken, text);
   const a = Buffer.from(expected, "hex");
-  let b: Buffer;
-  try {
-    b = Buffer.from(signature, "hex");
-  } catch {
+
+  // Strictly validate the caller-supplied signature before decoding.
+  // Node's Buffer.from("hex") is permissive: it silently stops at the first
+  // non-hex character and ignores the rest, so "abcdzz" decodes to the same
+  // bytes as "abcd" and would pass timingSafeEqual against a matching prefix.
+  // Reject any signature that is not valid hex or has the wrong byte length.
+  const HEX_RE = /^[0-9a-fA-F]+$/;
+  if (!HEX_RE.test(signature) || signature.length % 2 !== 0) {
     return { ok: false, reason: "mismatch" };
   }
+  const b = Buffer.from(signature, "hex");
   if (a.length !== b.length) return { ok: false, reason: "mismatch" };
   return timingSafeEqual(a, b) ? { ok: true } : { ok: false, reason: "mismatch" };
 }

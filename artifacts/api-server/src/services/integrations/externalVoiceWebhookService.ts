@@ -8,14 +8,19 @@
  * Pipeline:
  *   1. Look up integration by accountLinkToken (must be active).
  *   2. Verify HMAC-SHA256 signature (timestamp anti-replay).
- *   3. ALWAYS append a row to `external_voice_command_logs` — even on failure —
- *      so we have an audit trail.
+ *   3. Compute a replay nonce as SHA-256(integrationId + "." + timestamp + "." + signature).
+ *      All three inputs are authenticated (server-side ID or HMAC-covered fields).
+ *      requestId is intentionally excluded — it is unauthenticated and could be
+ *      mutated to bypass the unique constraint. Attempt to insert the audit log with
+ *      the nonce; a unique-constraint violation means this exact request was already
+ *      executed — reject 409 before running any command.
  *   4. On success, route through `executeVoiceCommand({source:"google"})`. The
  *      master persists the VoiceCapture, runs the master command router, and
  *      writes the standard voice audit row. Sync envelope on the capture
  *      propagates to web + mobile.
  *   5. Patch the log row with voiceCaptureId, executedIntent, and status.
  */
+import { createHash } from "node:crypto";
 import { db } from "@workspace/db";
 import {
   externalVoiceCommandLogsTable,
@@ -47,11 +52,12 @@ export type ExternalCommandError =
   | "missing_timestamp"
   | "missing_signature"
   | "skew"
-  | "mismatch";
+  | "mismatch"
+  | "replay_detected";
 
 export interface ExternalCommandFailure {
   ok: false;
-  status: 401 | 403 | 422;
+  status: 401 | 403 | 409 | 422;
   error: ExternalCommandError;
   message: string;
   logId: string;
@@ -66,6 +72,44 @@ export interface ExternalCommandSuccess {
 
 export type ExternalCommandOutcome = ExternalCommandSuccess | ExternalCommandFailure;
 
+/**
+ * Derive a stable, per-request replay nonce from authenticated data only.
+ *
+ * The nonce is SHA-256 of `integrationId + "." + timestamp + "." + canonicalSig`
+ * where `canonicalSig` is the signature normalized to lowercase hex. This is
+ * required because `verifyWebhookSignature` decodes the signature as hex bytes
+ * (case-insensitive), meaning `aAbBcC` and `aabbcc` represent the same valid
+ * signature and pass verification identically. Without lowercasing, an attacker
+ * could replay the exact same request by altering only the casing of the
+ * signature string, producing a different nonce that bypasses the unique index.
+ *
+ * requestId MUST NOT influence the nonce — it is not part of the HMAC-signed
+ * payload and an attacker could freely mutate it to generate a fresh nonce
+ * string that bypasses the unique constraint.
+ *
+ * The nonce is scoped to the integration via the DB unique index
+ * (integrationId, replayNonce), so the same nonce string across different
+ * integrations does not collide.
+ */
+function deriveReplayNonce(
+  integrationId: string,
+  timestamp: string | number,
+  signature: string,
+): string {
+  // Round-trip through Buffer bytes to obtain a truly canonical hex string.
+  // Even after lowercasing, Node's permissive Buffer.from("hex") parser can
+  // accept trailing non-hex junk (e.g. "abcdzz" decodes to the same bytes as
+  // "abcd"), so two strings representing the same HMAC bytes could still
+  // produce different nonces. Re-encoding from Buffer guarantees that any two
+  // signature strings that decode to identical bytes produce the same nonce,
+  // regardless of case or padding variations. By this point verifyWebhookSignature
+  // has already enforced strict hex — this is defence-in-depth.
+  const canonicalSig = Buffer.from(signature.toLowerCase(), "hex").toString("hex");
+  return createHash("sha256")
+    .update(`${integrationId}.${timestamp}.${canonicalSig}`)
+    .digest("hex");
+}
+
 async function writeLog(params: {
   userId: string | null;
   integrationId: string | null;
@@ -73,27 +117,39 @@ async function writeLog(params: {
   sourceLabel: string;
   rawText: string;
   requestId: string | null;
+  replayNonce: string | null;
   ipAddress: string | null;
   signatureValid: boolean;
   errorMessage: string | null;
-}): Promise<string> {
-  const [row] = await db
-    .insert(externalVoiceCommandLogsTable)
-    .values({
-      userId: params.userId,
-      integrationId: params.integrationId,
-      provider: params.provider,
-      sourceLabel: params.sourceLabel,
-      rawText: params.rawText,
-      requestId: params.requestId,
-      ipAddress: params.ipAddress,
-      signatureValid: params.signatureValid ? 1 : 0,
-      errorMessage: params.errorMessage,
-      source: "google",
-      status: params.signatureValid ? "received" : "rejected",
-    })
-    .returning({ id: externalVoiceCommandLogsTable.id });
-  return row.id;
+}): Promise<{ id: string; replayConflict: false } | { replayConflict: true }> {
+  try {
+    const [row] = await db
+      .insert(externalVoiceCommandLogsTable)
+      .values({
+        userId: params.userId,
+        integrationId: params.integrationId,
+        provider: params.provider,
+        sourceLabel: params.sourceLabel,
+        rawText: params.rawText,
+        requestId: params.requestId,
+        replayNonce: params.replayNonce,
+        ipAddress: params.ipAddress,
+        signatureValid: params.signatureValid ? 1 : 0,
+        errorMessage: params.errorMessage,
+        source: "google",
+        status: params.signatureValid ? "received" : "rejected",
+      })
+      .returning({ id: externalVoiceCommandLogsTable.id });
+    return { id: row.id, replayConflict: false };
+  } catch (err: unknown) {
+    const code =
+      (err as { code?: string })?.code ??
+      (err as { cause?: { code?: string } })?.cause?.code;
+    if (code === "23505" && params.replayNonce !== null) {
+      return { replayConflict: true };
+    }
+    throw err;
+  }
 }
 
 async function patchLog(
@@ -119,17 +175,19 @@ export async function processExternalCommand(req: ExternalCommandRequest): Promi
   // 1) Look up integration.
   const integration: ExternalVoiceIntegration | null = await findActiveByAccountLinkToken(req.accountLinkToken);
   if (!integration) {
-    const logId = await writeLog({
+    const result = await writeLog({
       userId: null,
       integrationId: null,
       provider: req.provider,
       sourceLabel: req.sourceLabel,
       rawText: req.text,
       requestId: req.requestId ?? null,
+      replayNonce: null,
       ipAddress: req.ipAddress ?? null,
       signatureValid: false,
       errorMessage: "unknown_account",
     });
+    const logId = result.replayConflict ? "unknown" : result.id;
     return {
       ok: false,
       status: 401,
@@ -141,17 +199,19 @@ export async function processExternalCommand(req: ExternalCommandRequest): Promi
 
   // 2) Provider must match the row.
   if (integration.provider !== req.provider) {
-    const logId = await writeLog({
+    const result = await writeLog({
       userId: integration.userId,
       integrationId: integration.id,
       provider: req.provider,
       sourceLabel: req.sourceLabel,
       rawText: req.text,
       requestId: req.requestId ?? null,
+      replayNonce: null,
       ipAddress: req.ipAddress ?? null,
       signatureValid: false,
       errorMessage: "provider_mismatch",
     });
+    const logId = result.replayConflict ? "unknown" : result.id;
     return {
       ok: false,
       status: 403,
@@ -170,13 +230,14 @@ export async function processExternalCommand(req: ExternalCommandRequest): Promi
     signature: req.signature,
   });
   if (!verify.ok) {
-    const logId = await writeLog({
+    const result = await writeLog({
       userId: integration.userId,
       integrationId: integration.id,
       provider: req.provider,
       sourceLabel: req.sourceLabel,
       rawText: req.text,
       requestId: req.requestId ?? null,
+      replayNonce: null,
       ipAddress: req.ipAddress ?? null,
       signatureValid: false,
       errorMessage: verify.reason,
@@ -188,6 +249,7 @@ export async function processExternalCommand(req: ExternalCommandRequest): Promi
       source: "google",
       ip: req.ipAddress ?? undefined,
     });
+    const logId = result.replayConflict ? "unknown" : result.id;
     return {
       ok: false,
       status: verify.reason === "skew" || verify.reason === "missing_timestamp" ? 422 : 401,
@@ -197,18 +259,59 @@ export async function processExternalCommand(req: ExternalCommandRequest): Promi
     };
   }
 
-  // 4) Persist log up-front so we can correlate even if execution crashes.
-  const logId = await writeLog({
+  // 4) Compute replay nonce and attempt to persist the audit log.
+  //    A unique-constraint violation on (integrationId, replayNonce) means
+  //    this exact request has already been executed — reject it immediately.
+  //
+  //    At-most-once semantics: the nonce is committed BEFORE the voice command
+  //    runs. This guarantees no duplicate execution, but has one known operator
+  //    concern: if the server crashes between the log INSERT and the end of
+  //    executeVoiceCommand, the identical request cannot be retried (it will
+  //    receive 409 "replay_detected"). This is the correct tradeoff for security
+  //    — the alternative (nonce committed after execution) would allow true
+  //    replay attacks on the crash window. Operators recovering from a mid-flight
+  //    crash should re-issue the command with a new timestamp+signature pair,
+  //    which produces a fresh nonce.
+  const ts = typeof req.timestamp === "number" ? req.timestamp : Number(req.timestamp);
+  const sig = req.signature as string;
+  // Nonce is derived from authenticated fields only — requestId is NOT included
+  // because it is unauthenticated and could be mutated by an attacker to
+  // generate a fresh nonce string that bypasses the unique constraint.
+  const replayNonce = deriveReplayNonce(integration.id, ts, sig);
+
+  const logResult = await writeLog({
     userId: integration.userId,
     integrationId: integration.id,
     provider: req.provider,
     sourceLabel: req.sourceLabel,
     rawText: req.text,
     requestId: req.requestId ?? null,
+    replayNonce,
     ipAddress: req.ipAddress ?? null,
     signatureValid: true,
     errorMessage: null,
   });
+
+  if (logResult.replayConflict) {
+    await auditLogService.log({
+      userId: integration.userId,
+      action: `external_voice.${req.provider}.replay_rejected`,
+      diff: { requestId: req.requestId ?? null, replayNonce },
+      source: "google",
+      ip: req.ipAddress ?? undefined,
+    });
+    // logId is prefixed with "nonce:" to distinguish it from a regular UUID
+    // audit-log row ID — no database row was inserted for this replay attempt.
+    return {
+      ok: false,
+      status: 409,
+      error: "replay_detected",
+      message: "This request has already been processed. Duplicate submissions are not allowed.",
+      logId: `nonce:${replayNonce}`,
+    };
+  }
+
+  const logId = logResult.id;
 
   // 5) Run through master command router. Source = "google" so audit/sync
   //    correctly attribute the action to the external integration.

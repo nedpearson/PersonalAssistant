@@ -103,6 +103,18 @@ export const externalVoiceCommandLogsTable = pgTable(
     sourceLabel: varchar("source_label", { length: 64 }).notNull(),
     rawText: text("raw_text").notNull(),
     requestId: varchar("request_id", { length: 128 }),
+    /**
+     * Replay-protection nonce. Set on every successfully-authenticated request.
+     * Always derived as SHA-256("integrationId.timestamp.signature") — all three
+     * values are either server-authoritative (integrationId) or covered by the
+     * HMAC verification step (timestamp, signature). requestId is deliberately
+     * excluded: it is not part of the signed payload and an attacker could freely
+     * mutate it to produce a fresh nonce string that bypasses the unique index.
+     * The (integrationId, replayNonce) unique index rejects duplicate submissions
+     * within the timestamp skew window, preventing the same signed request from
+     * being executed more than once.
+     */
+    replayNonce: varchar("replay_nonce", { length: 128 }),
     signatureValid: integer("signature_valid").notNull().default(0),
     voiceCaptureId: uuid("voice_capture_id"),
     executedIntent: varchar("executed_intent", { length: 64 }),
@@ -119,6 +131,7 @@ export const externalVoiceCommandLogsTable = pgTable(
     index("ext_voice_log_integration_idx").on(t.integrationId),
     index("ext_voice_log_provider_idx").on(t.provider),
     index("ext_voice_log_received_idx").on(t.receivedAt),
+    uniqueIndex("ext_voice_log_replay_nonce_uq").on(t.integrationId, t.replayNonce),
   ],
 );
 

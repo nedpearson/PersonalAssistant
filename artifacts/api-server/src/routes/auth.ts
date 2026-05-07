@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { authService } from "../services/auth";
 import { userService } from "../services/user";
 import { requireAuth, type AuthRequest } from "../middleware/requireAuth";
+import { disconnectAllForUser } from "../services/integrations/googleHomeIntegrationService";
 
 const router: IRouter = Router();
 
@@ -107,6 +108,24 @@ router.post("/auth/logout", requireAuth, async (req, res) => {
     await authService.logout(sessionId, userId, getMeta(req));
   } catch {
     // best-effort logout — always succeed from client perspective
+  }
+  // Disconnect all external voice integrations (Google Home / IFTTT / Zapier) on
+  // logout. An attacker who briefly steals a bearer token can call
+  // POST /google-home/link-account to mint webhook credentials that live entirely
+  // outside the bearer-token auth flow. Without this step, the webhook backdoor
+  // would persist indefinitely after the victim logs out. Reconnecting is the
+  // one-time cost of re-pasting credentials into the automation provider after
+  // each login, but it fully closes the persistence path.
+  //
+  // Password change (PATCH /users/me/password) also calls disconnectAllForUser
+  // after revokeAllUserSessions for the same reason.
+  try {
+    await disconnectAllForUser(userId);
+  } catch (err) {
+    // best-effort — session revocation already succeeded; don't block 204.
+    // Log server-side so silent DB failures don't leave webhook backdoors
+    // active without any visibility.
+    req.log.error({ err, userId }, "logout: disconnectAllForUser failed — external voice integrations may remain active");
   }
   res.status(204).send();
 });
