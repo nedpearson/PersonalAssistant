@@ -6,12 +6,15 @@
  * - GET / without expo-platform → landing page HTML
  * Everything else falls through to static file serving from ./static-build/.
  *
- * Zero external dependencies — uses only Node.js built-ins (http, fs, path).
+ * Dependencies: qrcode (for server-side QR generation); http, fs, path, crypto
+ * from Node.js built-ins.
  */
 
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
+const QRCode = require("qrcode");
 
 const STATIC_ROOT = path.resolve(__dirname, "..", "static-build");
 const TEMPLATE_PATH = path.resolve(__dirname, "templates", "landing-page.html");
@@ -118,10 +121,30 @@ function getTrustedHost() {
   return "localhost";
 }
 
-function serveLandingPage(_req, res, landingPageTemplate, appName) {
+async function serveLandingPage(_req, res, landingPageTemplate, appName) {
   const host = getTrustedHost();
   const protocol = "https";
   const baseUrl = `${protocol}://${host}`;
+
+  const deepLink = `exps://${host}`;
+
+  // Generate QR code as a base64 data URI server-side so no third-party
+  // scripts are needed on the page.
+  let qrDataUrl = "";
+  try {
+    qrDataUrl = await QRCode.toDataURL(deepLink, {
+      width: 200,
+      errorCorrectionLevel: "H",
+      color: { dark: "#333333", light: "#ffffff" },
+    });
+  } catch {
+    // Non-fatal: QR section simply shows a broken image placeholder.
+  }
+
+  // Per-request nonce for the Content-Security-Policy header.  The same value
+  // is injected into the inline <script> nonce attribute so browsers accept it
+  // while rejecting any other script source (including remote CDN URLs).
+  const nonce = crypto.randomBytes(16).toString("base64url");
 
   // The template uses two distinct placeholder names so each context gets the
   // correct escaping without any guessing:
@@ -131,11 +154,25 @@ function serveLandingPage(_req, res, landingPageTemplate, appName) {
     .replace(/BASE_URL_PLACEHOLDER/g, escapeHtml(baseUrl))
     .replace(/EXPS_URL_HTML_PLACEHOLDER/g, escapeHtml(host))
     .replace(/EXPS_URL_JS_PLACEHOLDER/g, escapeJsString(host))
-    .replace(/APP_NAME_PLACEHOLDER/g, escapeHtml(appName));
+    .replace(/APP_NAME_PLACEHOLDER/g, escapeHtml(appName))
+    .replace(/QR_CODE_DATA_PLACEHOLDER/g, qrDataUrl)
+    .replace(/SCRIPT_NONCE_PLACEHOLDER/g, escapeHtml(nonce));
 
   res.writeHead(200, {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
+    // Strict CSP: only same-origin resources and the one nonced inline script.
+    // External script sources (e.g. CDN URLs) are blocked by default-src 'none'.
+    "content-security-policy": [
+      "default-src 'none'",
+      `script-src 'nonce-${nonce}'`,
+      "style-src 'unsafe-inline'",
+      "img-src data:",
+      "connect-src 'none'",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "form-action 'none'",
+    ].join("; "),
   });
   res.end(html);
 }
@@ -198,7 +235,13 @@ const server = http.createServer((req, res) => {
     }
 
     if (pathname === "/") {
-      return serveLandingPage(req, res, landingPageTemplate, appName);
+      serveLandingPage(req, res, landingPageTemplate, appName).catch(() => {
+        if (!res.headersSent) {
+          res.writeHead(500, { "content-type": "text/plain" });
+          res.end("Internal Server Error");
+        }
+      });
+      return;
     }
   }
 

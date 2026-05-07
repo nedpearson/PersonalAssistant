@@ -385,7 +385,14 @@
               <h2 class="step-title">Scan QR Code</h2>
             </div>
             <p class="step-description">Use your phone's camera or Expo Go</p>
-            <div class="qr-code" id="qr-code"></div>
+            <img
+              class="qr-code"
+              id="qr-code"
+              src="QR_CODE_DATA_PLACEHOLDER"
+              alt="QR code to open in Expo Go"
+              width="200"
+              height="200"
+            />
             <a href="exps://EXPS_URL_HTML_PLACEHOLDER" class="open-button"
               >Open in Expo Go</a
             >
@@ -394,8 +401,7 @@
       </div>
     </div>
 
-    <script src="https://unpkg.com/qr-code-styling@1.6.0/lib/qr-code-styling.js"></script>
-    <script>
+    <script nonce="SCRIPT_NONCE_PLACEHOLDER">
       (function () {
         const ua = navigator.userAgent;
         const loadingEl = document.getElementById("loading");
@@ -420,30 +426,6 @@
           appStoreBtn.className = "store-link";
           storeButtonsContainer.insertBefore(playStoreBtn, appStoreBtn);
         }
-
-        const qrCode = new QRCodeStyling({
-          width: 400,
-          height: 400,
-          data: deepLink,
-          dotsOptions: {
-            color: "#333333",
-            type: "rounded",
-          },
-          backgroundOptions: {
-            color: "#ffffff",
-          },
-          cornersSquareOptions: {
-            type: "extra-rounded",
-          },
-          cornersDotOptions: {
-            type: "dot",
-          },
-          qrOptions: {
-            errorCorrectionLevel: "H",
-          },
-        });
-
-        qrCode.append(document.getElementById("qr-code"));
 
         if (isAndroid || isIOS) {
           loadingEl.style.display = "block";
