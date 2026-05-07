@@ -2,6 +2,7 @@ import {
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -78,3 +79,32 @@ export const insertVoiceCorrectionSchema = createInsertSchema(voiceCorrectionsTa
 export const selectVoiceCorrectionSchema = createSelectSchema(voiceCorrectionsTable);
 export type VoiceCorrection = typeof voiceCorrectionsTable.$inferSelect;
 export type InsertVoiceCorrection = typeof voiceCorrectionsTable.$inferInsert;
+
+/**
+ * Stateful pending-confirmation records for destructive voice actions.
+ * A record is created when a destructive intent fires without a prior pending
+ * state. A separate follow-up utterance containing confirmation words claims
+ * the record and triggers the stored action. Records expire after 5 minutes.
+ */
+export const voicePendingConfirmationsTable = pgTable(
+  "voice_pending_confirmations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .unique()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    intent: varchar("intent", { length: 64 }).notNull(),
+    objectId: varchar("object_id", { length: 128 }),
+    objectType: varchar("object_type", { length: 64 }),
+    payload: jsonb("payload").notNull().$type<Record<string, unknown>>(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("vpc_expires_idx").on(t.expiresAt),
+  ],
+);
+
+export type VoicePendingConfirmation = typeof voicePendingConfirmationsTable.$inferSelect;
+export type InsertVoicePendingConfirmation = typeof voicePendingConfirmationsTable.$inferInsert;

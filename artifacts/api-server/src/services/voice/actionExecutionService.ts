@@ -81,6 +81,11 @@ import {
   listLearned,
   deleteLearned,
 } from "../personalization/learnedPreferenceService";
+import {
+  CONFIRM_REGEX,
+  claimPendingConfirmation,
+  createPendingConfirmation,
+} from "./voicePendingConfirmationService";
 
 async function findRecipeIdByPhrase(userId: string, phrase: string): Promise<string | null> {
   const r = await findRecipeByPhrase(userId, phrase);
@@ -124,6 +129,101 @@ function asDate(v: unknown): Date | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d;
 }
 
+async function executePendingAction(
+  userId: string,
+  pending: Awaited<ReturnType<typeof claimPendingConfirmation>>,
+): Promise<ExecutionResult | null> {
+  if (!pending) return null;
+  const p = pending.payload;
+
+  switch (pending.intent) {
+    case "reschedule_event": {
+      const eventId = typeof p.eventId === "string" ? p.eventId : null;
+      const newStartRaw = typeof p.newStart === "string" ? p.newStart : null;
+      const newEndRaw = typeof p.newEnd === "string" ? p.newEnd : null;
+      if (!eventId || !newStartRaw) return null;
+      const newStart = new Date(newStartRaw);
+      const newEnd = newEndRaw ? new Date(newEndRaw) : undefined;
+      const updated = await rescheduleEvent(userId, eventId, newStart, newEnd);
+      return {
+        status: "executed",
+        spokenReply: `Moved "${p.title ?? "the event"}" to ${newStart.toLocaleString()}.`,
+        deepLink: lifeflowLink(`calendar/${eventId}`),
+        objectType: "calendar_event",
+        objectId: eventId,
+        data: { eventId, title: p.title, newStart: updated?.startsAt, newEnd: updated?.endsAt },
+      };
+    }
+    case "cancel_doordash_draft": {
+      const draftId = typeof p.draftId === "string" ? p.draftId : null;
+      if (!draftId) return null;
+      const cancelled = await cancelDraft(userId, draftId);
+      return {
+        status: "executed",
+        spokenReply: `Cancelled ${cancelled?.storeName ?? "your DoorDash draft"}.`,
+        deepLink: lifeflowLink("doordash/drafts"),
+        objectType: "doordash_draft",
+        objectId: draftId,
+        data: { draftId, storeName: cancelled?.storeName },
+      };
+    }
+    case "delete_event": {
+      const eventId = typeof p.eventId === "string" ? p.eventId : null;
+      if (!eventId) return null;
+      await cancelEvent(userId, eventId);
+      return {
+        status: "executed",
+        spokenReply: `Deleted "${p.title ?? "the event"}".`,
+        deepLink: lifeflowLink("calendar"),
+        objectType: "calendar_event",
+        objectId: eventId,
+        data: { eventId, title: p.title },
+      };
+    }
+    case "delete_task": {
+      const taskId = typeof p.taskId === "string" ? p.taskId : null;
+      if (!taskId) return null;
+      await tasks.deleteTask(userId, taskId);
+      return {
+        status: "executed",
+        spokenReply: `Deleted task "${p.title ?? "the task"}".`,
+        deepLink: lifeflowLink("tasks"),
+        objectType: "task",
+        objectId: taskId,
+        data: { taskId, title: p.title },
+      };
+    }
+    case "delete_reminder": {
+      const reminderId = typeof p.reminderId === "string" ? p.reminderId : null;
+      if (!reminderId) return null;
+      await reminders.deleteReminder(userId, reminderId);
+      return {
+        status: "executed",
+        spokenReply: `Deleted reminder "${p.title ?? "the reminder"}".`,
+        deepLink: lifeflowLink("reminders"),
+        objectType: "reminder",
+        objectId: reminderId,
+        data: { reminderId, title: p.title },
+      };
+    }
+    case "forget_preference": {
+      const matchIds = Array.isArray(p.matchIds) ? (p.matchIds as string[]) : [];
+      let removed = 0;
+      for (const id of matchIds) {
+        if (typeof id === "string" && (await deleteLearned(userId, id))) removed += 1;
+      }
+      return {
+        status: "executed",
+        spokenReply: `Forgot ${removed} preference${removed === 1 ? "" : "s"}.`,
+        deepLink: lifeflowLink("settings/memory"),
+        data: { removedCount: removed },
+      };
+    }
+    default:
+      return null;
+  }
+}
+
 export async function executeIntent(
   userId: string,
   rawText: string,
@@ -133,6 +233,19 @@ export async function executeIntent(
   const intent: Intent = classified.intent;
 
   try {
+    // Stateful confirmation gate — must come before the main switch.
+    // A destructive action is only executed when:
+    //   1) a prior request stored a pending confirmation record in the DB, AND
+    //   2) this separate follow-up request contains confirmation words.
+    // This prevents single-utterance bypass ("delete it, yes delete it").
+    if (CONFIRM_REGEX.test(rawText)) {
+      const pending = await claimPendingConfirmation(userId);
+      if (pending) {
+        const result = await executePendingAction(userId, pending);
+        if (result) return result;
+      }
+    }
+
     switch (intent) {
       case "add_grocery_item": {
         // Multi-item natural-language path. The classifier may emit either
@@ -413,7 +526,6 @@ export async function executeIntent(
         const title = asString(slots.title);
         const newStart = asDate(slots.newStart);
         const newEnd = asDate(slots.newEnd);
-        const confirmed = slots.confirmed === true || /\b(yes|confirm|do it|go ahead)\b/i.test(rawText);
         if (!title || !newStart) {
           return {
             status: "needs_confirmation",
@@ -437,10 +549,17 @@ export async function executeIntent(
         }
         const target = matches[0];
         const attendees = await listEventAttendees(target.id);
-        if (attendees.length > 0 && !confirmed) {
+        if (attendees.length > 0) {
+          await createPendingConfirmation(
+            userId,
+            "reschedule_event",
+            { eventId: target.id, title: target.title, newStart: newStart.toISOString(), newEnd: newEnd?.toISOString() ?? null },
+            target.id,
+            "calendar_event",
+          );
           return {
             status: "needs_confirmation",
-            spokenReply: `"${target.title}" has ${attendees.length} attendee${attendees.length === 1 ? "" : "s"}. Confirm reschedule to ${newStart.toLocaleString()}?`,
+            spokenReply: `"${target.title}" has ${attendees.length} attendee${attendees.length === 1 ? "" : "s"}. Confirm reschedule to ${newStart.toLocaleString()}? Say "yes, confirm" to proceed.`,
             data: {
               eventId: target.id,
               title: target.title,
@@ -464,7 +583,6 @@ export async function executeIntent(
       case "cancel_doordash_draft": {
         const merchant = asString(slots.merchant);
         const draftId = asString(slots.draftId);
-        const confirmed = slots.confirmed === true || /\b(yes|confirm|do it|go ahead|cancel it)\b/i.test(rawText);
 
         let target: { id: string; storeName: string | null } | null = null;
         if (draftId) {
@@ -503,28 +621,23 @@ export async function executeIntent(
               : "You don't have any active DoorDash drafts to cancel.",
           };
         }
-        if (!confirmed) {
-          const label = target.storeName ?? "your DoorDash draft";
-          return {
-            status: "needs_confirmation",
-            spokenReply: `Cancel ${label}? Say "yes, cancel it" to confirm.`,
-            data: { draftId: target.id, storeName: target.storeName, requiresConfirm: true },
-          };
-        }
-        const cancelled = await cancelDraft(userId, target.id);
+        const label = target.storeName ?? "your DoorDash draft";
+        await createPendingConfirmation(
+          userId,
+          "cancel_doordash_draft",
+          { draftId: target.id, storeName: target.storeName },
+          target.id,
+          "doordash_draft",
+        );
         return {
-          status: "executed",
-          spokenReply: classified.reply ?? `Cancelled ${cancelled?.storeName ?? "your DoorDash draft"}.`,
-          deepLink: lifeflowLink("doordash/drafts"),
-          objectType: "doordash_draft",
-          objectId: target.id,
-          data: { draftId: target.id, storeName: cancelled?.storeName },
+          status: "needs_confirmation",
+          spokenReply: `Cancel ${label}? Say "yes, cancel it" to confirm.`,
+          data: { draftId: target.id, storeName: target.storeName, requiresConfirm: true },
         };
       }
 
       case "delete_event": {
         const title = asString(slots.title);
-        const confirmed = slots.confirmed === true || /\b(yes|confirm|do it|go ahead|delete it)\b/i.test(rawText);
         if (!title) {
           return { status: "needs_confirmation", spokenReply: "Which event should I delete?" };
         }
@@ -540,27 +653,22 @@ export async function executeIntent(
           };
         }
         const target = matches[0];
-        if (!confirmed) {
-          return {
-            status: "needs_confirmation",
-            spokenReply: `Delete "${target.title}" from your calendar? Say "yes, delete it" to confirm.`,
-            data: { eventId: target.id, title: target.title, requiresConfirm: true },
-          };
-        }
-        await cancelEvent(userId, target.id);
+        await createPendingConfirmation(
+          userId,
+          "delete_event",
+          { eventId: target.id, title: target.title },
+          target.id,
+          "calendar_event",
+        );
         return {
-          status: "executed",
-          spokenReply: classified.reply ?? `Deleted "${target.title}".`,
-          deepLink: lifeflowLink("calendar"),
-          objectType: "calendar_event",
-          objectId: target.id,
-          data: { eventId: target.id, title: target.title },
+          status: "needs_confirmation",
+          spokenReply: `Delete "${target.title}" from your calendar? Say "yes, delete it" to confirm.`,
+          data: { eventId: target.id, title: target.title, requiresConfirm: true },
         };
       }
 
       case "delete_task": {
         const title = asString(slots.title);
-        const confirmed = slots.confirmed === true || /\b(yes|confirm|do it|go ahead|delete it)\b/i.test(rawText);
         if (!title) {
           return { status: "needs_confirmation", spokenReply: "Which task should I delete?" };
         }
@@ -587,27 +695,22 @@ export async function executeIntent(
           };
         }
         const target = candidates[0];
-        if (!confirmed) {
-          return {
-            status: "needs_confirmation",
-            spokenReply: `Delete the task "${target.title}"? Say "yes, delete it" to confirm.`,
-            data: { taskId: target.id, title: target.title, requiresConfirm: true },
-          };
-        }
-        await tasks.deleteTask(userId, target.id);
+        await createPendingConfirmation(
+          userId,
+          "delete_task",
+          { taskId: target.id, title: target.title },
+          target.id,
+          "task",
+        );
         return {
-          status: "executed",
-          spokenReply: classified.reply ?? `Deleted task "${target.title}".`,
-          deepLink: lifeflowLink("tasks"),
-          objectType: "task",
-          objectId: target.id,
-          data: { taskId: target.id, title: target.title },
+          status: "needs_confirmation",
+          spokenReply: `Delete the task "${target.title}"? Say "yes, delete it" to confirm.`,
+          data: { taskId: target.id, title: target.title, requiresConfirm: true },
         };
       }
 
       case "delete_reminder": {
         const title = asString(slots.title);
-        const confirmed = slots.confirmed === true || /\b(yes|confirm|do it|go ahead|delete it)\b/i.test(rawText);
         if (!title) {
           return { status: "needs_confirmation", spokenReply: "Which reminder should I delete?" };
         }
@@ -634,21 +737,17 @@ export async function executeIntent(
           };
         }
         const target = candidates[0];
-        if (!confirmed) {
-          return {
-            status: "needs_confirmation",
-            spokenReply: `Delete the reminder "${target.title}"? Say "yes, delete it" to confirm.`,
-            data: { reminderId: target.id, title: target.title, requiresConfirm: true },
-          };
-        }
-        await reminders.deleteReminder(userId, target.id);
+        await createPendingConfirmation(
+          userId,
+          "delete_reminder",
+          { reminderId: target.id, title: target.title },
+          target.id,
+          "reminder",
+        );
         return {
-          status: "executed",
-          spokenReply: classified.reply ?? `Deleted reminder "${target.title}".`,
-          deepLink: lifeflowLink("reminders"),
-          objectType: "reminder",
-          objectId: target.id,
-          data: { reminderId: target.id, title: target.title },
+          status: "needs_confirmation",
+          spokenReply: `Delete the reminder "${target.title}"? Say "yes, delete it" to confirm.`,
+          data: { reminderId: target.id, title: target.title, requiresConfirm: true },
         };
       }
 
@@ -1481,7 +1580,6 @@ export async function executeIntent(
         const category = asString(slots.category);
         const key = asString(slots.key);
         const phrase = asString(slots.phrase);
-        const confirmed = slots.confirmed === true || /\b(yes|confirm|do it|go ahead|forget it)\b/i.test(rawText);
         if (!category && !key && !phrase) {
           return {
             status: "needs_confirmation",
@@ -1501,27 +1599,20 @@ export async function executeIntent(
         if (matches.length === 0) {
           return { status: "needs_confirmation", spokenReply: "I couldn't find a learned preference matching that." };
         }
-        if (!confirmed) {
-          return {
-            status: "needs_confirmation",
-            spokenReply: matches.length === 1
-              ? `Forget "${matches[0].value.label ?? matches[0].key}"? Say "yes, forget it" to confirm.`
-              : `Forget ${matches.length} learned preferences? Say "yes, forget it" to confirm.`,
-            data: {
-              requiresConfirm: true,
-              candidates: matches.map((m) => ({ id: m.id, category: m.category, key: m.key, label: m.value.label })),
-            },
-          };
-        }
-        let removed = 0;
-        for (const m of matches) {
-          if (await deleteLearned(userId, m.id)) removed += 1;
-        }
+        await createPendingConfirmation(
+          userId,
+          "forget_preference",
+          { matchIds: matches.map((m) => m.id) },
+        );
         return {
-          status: "executed",
-          spokenReply: classified.reply ?? `Forgot ${removed} preference${removed === 1 ? "" : "s"}.`,
-          deepLink: lifeflowLink("settings/memory"),
-          data: { removedCount: removed },
+          status: "needs_confirmation",
+          spokenReply: matches.length === 1
+            ? `Forget "${matches[0].value.label ?? matches[0].key}"? Say "yes, forget it" to confirm.`
+            : `Forget ${matches.length} learned preferences? Say "yes, forget it" to confirm.`,
+          data: {
+            requiresConfirm: true,
+            candidates: matches.map((m) => ({ id: m.id, category: m.category, key: m.key, label: m.value.label })),
+          },
         };
       }
 
