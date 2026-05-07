@@ -6,9 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type GetMealPlanForWeekParams = {
+export type ListPantryItemsParams = {
+  category?: string;
+  location?: string;
   /**
-   * ISO date (YYYY-MM-DD) for the Monday that starts the week
+   * @minimum 1
+   * @maximum 200
    */
-  weekStart: Date;
+  limit?: number;
 };

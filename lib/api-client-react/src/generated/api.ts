@@ -29,8 +29,7 @@ import type {
   CalendarListResponse,
   CalendarSyncResult,
   ChangePasswordRequest,
-  ConvertNoteToEventRequest,
-  ConvertNoteToEventResponse,
+  ConfirmScanItemBody,
   ConvertNoteToTaskResponse,
   CreateCalendarEventRequest,
   CreateCalendarEventResult,
@@ -43,14 +42,17 @@ import type {
   CreateGroceryListRequest,
   CreateGroceryTemplateItemRequest,
   CreateGroceryTemplateRequest,
+  CreateKidProfileRequest,
   CreateLearnedPreferenceRequest,
+  CreateMealPlanEntryRequest,
+  CreateMealPlanRequest,
+  CreateMealPreferenceRequest,
   CreateNoteRequest,
+  CreatePantryItemRequest,
   CreateRecipeRequest,
   CreateReminderRequest,
   CreateTaskRequest,
   DailyBriefing,
-  DeleteFamilyMember200,
-  DeleteMealPlanEntry200,
   DeleteRecipe200,
   DeviceResponse,
   DismissPrediction200,
@@ -78,16 +80,14 @@ import type {
   ExecuteCommandResponse,
   ExternalVoiceCommandResponse,
   ExternalVoiceErrorResponse,
+  FamilyMemberListResponse,
   FamilyMemberResponse,
-  FamilyScheduleResponse,
   FindCookableRecipesRequest,
   FindCookableRecipesResponse,
   FrequentItemListResponse,
   FridgeScanWithDetections,
   GetDailyBriefingParams,
-  GetFamilyScheduleParams,
   GetItemsForListParams,
-  GetMealPlanForWeekParams,
   GetSyncChangesParams,
   GetTimelineConflictsParams,
   GetTimelineNext200,
@@ -111,13 +111,14 @@ import type {
   GroceryTemplateResponse,
   HealthStatus,
   IntegrationWebhookInput,
+  KidProfileListResponse,
+  KidProfileResponse,
   LearnedPreference,
   LearnedPreferenceList,
   ListActivePredictionsParams,
   ListCalendarEventsParams,
   ListDoorDashOrderHistoryParams,
   ListEmailThreadsParams,
-  ListFamilyMembersResponse,
   ListFrequentGroceryItemsParams,
   ListFridgeScansParams,
   ListFridgeScansResponse,
@@ -126,6 +127,7 @@ import type {
   ListNavigationHistoryParams,
   ListNotesParams,
   ListNotificationsParams,
+  ListPantryItemsParams,
   ListRecentSituations200,
   ListRecentSituationsParams,
   ListRecipesParams,
@@ -139,8 +141,13 @@ import type {
   LoginRequest,
   LogoutRequest,
   MarkEmailThreadRead200,
+  MealPlanDetailResponse,
+  MealPlanEntryListResponse,
   MealPlanEntryResponse,
-  MealPlanWeekResponse,
+  MealPlanListResponse,
+  MealPlanResponse,
+  MealPreferenceListResponse,
+  MealPreferenceResponse,
   MealSuggestRequest,
   MealSuggestResponse,
   MenuMatchRequest,
@@ -167,6 +174,8 @@ import type {
   OrchestratorSnapshot,
   OrderSimilarMealRequest,
   OrderSimilarMealResponse,
+  PantryItemListResponse,
+  PantryItemResponse,
   ParseDoorDashOrderRequest,
   ParseGroceryPhraseRequest,
   ParseGroceryPhraseResponse,
@@ -212,12 +221,15 @@ import type {
   UpdateGroceryListRequest,
   UpdateGroceryTemplateItemRequest,
   UpdateGroceryTemplateRequest,
+  UpdateKidProfileRequest,
   UpdateLearnedPreferenceRequest,
+  UpdateMealPlanEntryRequest,
+  UpdateMealPlanRequest,
   UpdateNoteRequest,
+  UpdatePantryItemRequest,
   UpdateProfileRequest,
   UpdateReminderRequest,
   UpdateTaskRequest,
-  UpsertMealPlanEntryRequest,
   UserProfile,
   VoiceCaptureListResponse,
   VoiceCommandRequest,
@@ -4573,50 +4585,43 @@ export const useConvertNoteToTask = <
 };
 
 /**
- * Runs the note body through the calendar parser. If a start time is
-found (or supplied in the request body), the event is created via the
-calendar agent. If the note is ambiguous (no time), returns
-`status: "needs_datetime"` along with the parsed `suggestedTitle` /
-`suggestedLocation` so the client can prompt the user to pick a time
-and call this endpoint again with `startsAt`.
-
- * @summary Convert a note into a calendar event (parses date/time from the note body)
+ * @summary Placeholder — convert note to calendar event (future phase)
  */
-export const getConvertNoteToEventUrl = (id: string) => {
-  return `/api/notes/${id}/convert-to-event`;
+export const getConvertNoteToEventPlaceholderUrl = (id: string) => {
+  return `/api/notes/${id}/convert-to-event-placeholder`;
 };
 
-export const convertNoteToEvent = async (
+export const convertNoteToEventPlaceholder = async (
   id: string,
-  convertNoteToEventRequest?: ConvertNoteToEventRequest,
   options?: RequestInit,
-): Promise<ConvertNoteToEventResponse> => {
-  return customFetch<ConvertNoteToEventResponse>(getConvertNoteToEventUrl(id), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(convertNoteToEventRequest),
-  });
+): Promise<PlaceholderResponse> => {
+  return customFetch<PlaceholderResponse>(
+    getConvertNoteToEventPlaceholderUrl(id),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
 };
 
-export const getConvertNoteToEventMutationOptions = <
+export const getConvertNoteToEventPlaceholderMutationOptions = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof convertNoteToEvent>>,
+    Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
     TError,
-    { id: string; data: BodyType<ConvertNoteToEventRequest> },
+    { id: string },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof convertNoteToEvent>>,
+  Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
   TError,
-  { id: string; data: BodyType<ConvertNoteToEventRequest> },
+  { id: string },
   TContext
 > => {
-  const mutationKey = ["convertNoteToEvent"];
+  const mutationKey = ["convertNoteToEventPlaceholder"];
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation &&
       "mutationKey" in options.mutation &&
@@ -4626,45 +4631,44 @@ export const getConvertNoteToEventMutationOptions = <
     : { mutation: { mutationKey }, request: undefined };
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof convertNoteToEvent>>,
-    { id: string; data: BodyType<ConvertNoteToEventRequest> }
+    Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
+    { id: string }
   > = (props) => {
-    const { id, data } = props ?? {};
+    const { id } = props ?? {};
 
-    return convertNoteToEvent(id, data, requestOptions);
+    return convertNoteToEventPlaceholder(id, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
 };
 
-export type ConvertNoteToEventMutationResult = NonNullable<
-  Awaited<ReturnType<typeof convertNoteToEvent>>
+export type ConvertNoteToEventPlaceholderMutationResult = NonNullable<
+  Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>
 >;
-export type ConvertNoteToEventMutationBody =
-  BodyType<ConvertNoteToEventRequest>;
-export type ConvertNoteToEventMutationError = ErrorType<unknown>;
+
+export type ConvertNoteToEventPlaceholderMutationError = ErrorType<unknown>;
 
 /**
- * @summary Convert a note into a calendar event (parses date/time from the note body)
+ * @summary Placeholder — convert note to calendar event (future phase)
  */
-export const useConvertNoteToEvent = <
+export const useConvertNoteToEventPlaceholder = <
   TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof convertNoteToEvent>>,
+    Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
     TError,
-    { id: string; data: BodyType<ConvertNoteToEventRequest> },
+    { id: string },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
-  Awaited<ReturnType<typeof convertNoteToEvent>>,
+  Awaited<ReturnType<typeof convertNoteToEventPlaceholder>>,
   TError,
-  { id: string; data: BodyType<ConvertNoteToEventRequest> },
+  { id: string },
   TContext
 > => {
-  return useMutation(getConvertNoteToEventMutationOptions(options));
+  return useMutation(getConvertNoteToEventPlaceholderMutationOptions(options));
 };
 
 /**
@@ -11998,6 +12002,1643 @@ export const useOrderSimilarMeal = <
   return useMutation(getOrderSimilarMealMutationOptions(options));
 };
 
+export const getListMealPlansUrl = () => {
+  return `/api/meals/plans`;
+};
+
+export const listMealPlans = async (
+  options?: RequestInit,
+): Promise<MealPlanListResponse> => {
+  return customFetch<MealPlanListResponse>(getListMealPlansUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListMealPlansQueryKey = () => {
+  return [`/api/meals/plans`] as const;
+};
+
+export const getListMealPlansQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMealPlans>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMealPlans>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMealPlansQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listMealPlans>>> = ({
+    signal,
+  }) => listMealPlans({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMealPlans>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListMealPlansQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMealPlans>>
+>;
+export type ListMealPlansQueryError = ErrorType<unknown>;
+
+export function useListMealPlans<
+  TData = Awaited<ReturnType<typeof listMealPlans>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMealPlans>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListMealPlansQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getCreateMealPlanUrl = () => {
+  return `/api/meals/plans`;
+};
+
+export const createMealPlan = async (
+  createMealPlanRequest: CreateMealPlanRequest,
+  options?: RequestInit,
+): Promise<MealPlanResponse> => {
+  return customFetch<MealPlanResponse>(getCreateMealPlanUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createMealPlanRequest),
+  });
+};
+
+export const getCreateMealPlanMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createMealPlan>>,
+    TError,
+    { data: BodyType<CreateMealPlanRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createMealPlan>>,
+  TError,
+  { data: BodyType<CreateMealPlanRequest> },
+  TContext
+> => {
+  const mutationKey = ["createMealPlan"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createMealPlan>>,
+    { data: BodyType<CreateMealPlanRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createMealPlan(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateMealPlanMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createMealPlan>>
+>;
+export type CreateMealPlanMutationBody = BodyType<CreateMealPlanRequest>;
+export type CreateMealPlanMutationError = ErrorType<void>;
+
+export const useCreateMealPlan = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createMealPlan>>,
+    TError,
+    { data: BodyType<CreateMealPlanRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createMealPlan>>,
+  TError,
+  { data: BodyType<CreateMealPlanRequest> },
+  TContext
+> => {
+  return useMutation(getCreateMealPlanMutationOptions(options));
+};
+
+export const getGetMealPlanUrl = (id: string) => {
+  return `/api/meals/plans/${id}`;
+};
+
+export const getMealPlan = async (
+  id: string,
+  options?: RequestInit,
+): Promise<MealPlanDetailResponse> => {
+  return customFetch<MealPlanDetailResponse>(getGetMealPlanUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMealPlanQueryKey = (id: string) => {
+  return [`/api/meals/plans/${id}`] as const;
+};
+
+export const getGetMealPlanQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMealPlan>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getMealPlan>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMealPlanQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMealPlan>>> = ({
+    signal,
+  }) => getMealPlan(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMealPlan>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMealPlanQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMealPlan>>
+>;
+export type GetMealPlanQueryError = ErrorType<void>;
+
+export function useGetMealPlan<
+  TData = Awaited<ReturnType<typeof getMealPlan>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getMealPlan>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMealPlanQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getUpdateMealPlanUrl = (id: string) => {
+  return `/api/meals/plans/${id}`;
+};
+
+export const updateMealPlan = async (
+  id: string,
+  updateMealPlanRequest: UpdateMealPlanRequest,
+  options?: RequestInit,
+): Promise<MealPlanResponse> => {
+  return customFetch<MealPlanResponse>(getUpdateMealPlanUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateMealPlanRequest),
+  });
+};
+
+export const getUpdateMealPlanMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMealPlan>>,
+    TError,
+    { id: string; data: BodyType<UpdateMealPlanRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMealPlan>>,
+  TError,
+  { id: string; data: BodyType<UpdateMealPlanRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateMealPlan"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMealPlan>>,
+    { id: string; data: BodyType<UpdateMealPlanRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateMealPlan(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateMealPlanMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateMealPlan>>
+>;
+export type UpdateMealPlanMutationBody = BodyType<UpdateMealPlanRequest>;
+export type UpdateMealPlanMutationError = ErrorType<void>;
+
+export const useUpdateMealPlan = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMealPlan>>,
+    TError,
+    { id: string; data: BodyType<UpdateMealPlanRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateMealPlan>>,
+  TError,
+  { id: string; data: BodyType<UpdateMealPlanRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateMealPlanMutationOptions(options));
+};
+
+export const getDeleteMealPlanUrl = (id: string) => {
+  return `/api/meals/plans/${id}`;
+};
+
+export const deleteMealPlan = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteMealPlanUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteMealPlanMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMealPlan>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteMealPlan>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteMealPlan"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteMealPlan>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteMealPlan(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteMealPlanMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteMealPlan>>
+>;
+
+export type DeleteMealPlanMutationError = ErrorType<void>;
+
+export const useDeleteMealPlan = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMealPlan>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteMealPlan>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteMealPlanMutationOptions(options));
+};
+
+export const getListMealPlanEntriesUrl = (id: string) => {
+  return `/api/meals/plans/${id}/entries`;
+};
+
+export const listMealPlanEntries = async (
+  id: string,
+  options?: RequestInit,
+): Promise<MealPlanEntryListResponse> => {
+  return customFetch<MealPlanEntryListResponse>(getListMealPlanEntriesUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListMealPlanEntriesQueryKey = (id: string) => {
+  return [`/api/meals/plans/${id}/entries`] as const;
+};
+
+export const getListMealPlanEntriesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMealPlanEntries>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listMealPlanEntries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMealPlanEntriesQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listMealPlanEntries>>
+  > = ({ signal }) => listMealPlanEntries(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMealPlanEntries>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListMealPlanEntriesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMealPlanEntries>>
+>;
+export type ListMealPlanEntriesQueryError = ErrorType<unknown>;
+
+export function useListMealPlanEntries<
+  TData = Awaited<ReturnType<typeof listMealPlanEntries>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listMealPlanEntries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListMealPlanEntriesQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getCreateMealPlanEntryUrl = (id: string) => {
+  return `/api/meals/plans/${id}/entries`;
+};
+
+export const createMealPlanEntry = async (
+  id: string,
+  createMealPlanEntryRequest: CreateMealPlanEntryRequest,
+  options?: RequestInit,
+): Promise<MealPlanEntryResponse> => {
+  return customFetch<MealPlanEntryResponse>(getCreateMealPlanEntryUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createMealPlanEntryRequest),
+  });
+};
+
+export const getCreateMealPlanEntryMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createMealPlanEntry>>,
+    TError,
+    { id: string; data: BodyType<CreateMealPlanEntryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createMealPlanEntry>>,
+  TError,
+  { id: string; data: BodyType<CreateMealPlanEntryRequest> },
+  TContext
+> => {
+  const mutationKey = ["createMealPlanEntry"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createMealPlanEntry>>,
+    { id: string; data: BodyType<CreateMealPlanEntryRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return createMealPlanEntry(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateMealPlanEntryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createMealPlanEntry>>
+>;
+export type CreateMealPlanEntryMutationBody =
+  BodyType<CreateMealPlanEntryRequest>;
+export type CreateMealPlanEntryMutationError = ErrorType<void>;
+
+export const useCreateMealPlanEntry = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createMealPlanEntry>>,
+    TError,
+    { id: string; data: BodyType<CreateMealPlanEntryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createMealPlanEntry>>,
+  TError,
+  { id: string; data: BodyType<CreateMealPlanEntryRequest> },
+  TContext
+> => {
+  return useMutation(getCreateMealPlanEntryMutationOptions(options));
+};
+
+export const getUpdateMealPlanEntryUrl = (id: string, entryId: string) => {
+  return `/api/meals/plans/${id}/entries/${entryId}`;
+};
+
+export const updateMealPlanEntry = async (
+  id: string,
+  entryId: string,
+  updateMealPlanEntryRequest: UpdateMealPlanEntryRequest,
+  options?: RequestInit,
+): Promise<MealPlanEntryResponse> => {
+  return customFetch<MealPlanEntryResponse>(
+    getUpdateMealPlanEntryUrl(id, entryId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateMealPlanEntryRequest),
+    },
+  );
+};
+
+export const getUpdateMealPlanEntryMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMealPlanEntry>>,
+    TError,
+    { id: string; entryId: string; data: BodyType<UpdateMealPlanEntryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMealPlanEntry>>,
+  TError,
+  { id: string; entryId: string; data: BodyType<UpdateMealPlanEntryRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateMealPlanEntry"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMealPlanEntry>>,
+    { id: string; entryId: string; data: BodyType<UpdateMealPlanEntryRequest> }
+  > = (props) => {
+    const { id, entryId, data } = props ?? {};
+
+    return updateMealPlanEntry(id, entryId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateMealPlanEntryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateMealPlanEntry>>
+>;
+export type UpdateMealPlanEntryMutationBody =
+  BodyType<UpdateMealPlanEntryRequest>;
+export type UpdateMealPlanEntryMutationError = ErrorType<void>;
+
+export const useUpdateMealPlanEntry = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMealPlanEntry>>,
+    TError,
+    { id: string; entryId: string; data: BodyType<UpdateMealPlanEntryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateMealPlanEntry>>,
+  TError,
+  { id: string; entryId: string; data: BodyType<UpdateMealPlanEntryRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateMealPlanEntryMutationOptions(options));
+};
+
+export const getDeleteMealPlanEntryUrl = (id: string, entryId: string) => {
+  return `/api/meals/plans/${id}/entries/${entryId}`;
+};
+
+export const deleteMealPlanEntry = async (
+  id: string,
+  entryId: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteMealPlanEntryUrl(id, entryId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteMealPlanEntryMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMealPlanEntry>>,
+    TError,
+    { id: string; entryId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteMealPlanEntry>>,
+  TError,
+  { id: string; entryId: string },
+  TContext
+> => {
+  const mutationKey = ["deleteMealPlanEntry"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteMealPlanEntry>>,
+    { id: string; entryId: string }
+  > = (props) => {
+    const { id, entryId } = props ?? {};
+
+    return deleteMealPlanEntry(id, entryId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteMealPlanEntryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteMealPlanEntry>>
+>;
+
+export type DeleteMealPlanEntryMutationError = ErrorType<void>;
+
+export const useDeleteMealPlanEntry = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMealPlanEntry>>,
+    TError,
+    { id: string; entryId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteMealPlanEntry>>,
+  TError,
+  { id: string; entryId: string },
+  TContext
+> => {
+  return useMutation(getDeleteMealPlanEntryMutationOptions(options));
+};
+
+export const getListMealPreferencesUrl = () => {
+  return `/api/meals/preferences`;
+};
+
+export const listMealPreferences = async (
+  options?: RequestInit,
+): Promise<MealPreferenceListResponse> => {
+  return customFetch<MealPreferenceListResponse>(getListMealPreferencesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListMealPreferencesQueryKey = () => {
+  return [`/api/meals/preferences`] as const;
+};
+
+export const getListMealPreferencesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMealPreferences>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMealPreferences>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMealPreferencesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listMealPreferences>>
+  > = ({ signal }) => listMealPreferences({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMealPreferences>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListMealPreferencesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMealPreferences>>
+>;
+export type ListMealPreferencesQueryError = ErrorType<unknown>;
+
+export function useListMealPreferences<
+  TData = Awaited<ReturnType<typeof listMealPreferences>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMealPreferences>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListMealPreferencesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getCreateMealPreferenceUrl = () => {
+  return `/api/meals/preferences`;
+};
+
+export const createMealPreference = async (
+  createMealPreferenceRequest: CreateMealPreferenceRequest,
+  options?: RequestInit,
+): Promise<MealPreferenceResponse> => {
+  return customFetch<MealPreferenceResponse>(getCreateMealPreferenceUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createMealPreferenceRequest),
+  });
+};
+
+export const getCreateMealPreferenceMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createMealPreference>>,
+    TError,
+    { data: BodyType<CreateMealPreferenceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createMealPreference>>,
+  TError,
+  { data: BodyType<CreateMealPreferenceRequest> },
+  TContext
+> => {
+  const mutationKey = ["createMealPreference"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createMealPreference>>,
+    { data: BodyType<CreateMealPreferenceRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createMealPreference(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateMealPreferenceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createMealPreference>>
+>;
+export type CreateMealPreferenceMutationBody =
+  BodyType<CreateMealPreferenceRequest>;
+export type CreateMealPreferenceMutationError = ErrorType<void>;
+
+export const useCreateMealPreference = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createMealPreference>>,
+    TError,
+    { data: BodyType<CreateMealPreferenceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createMealPreference>>,
+  TError,
+  { data: BodyType<CreateMealPreferenceRequest> },
+  TContext
+> => {
+  return useMutation(getCreateMealPreferenceMutationOptions(options));
+};
+
+export const getDeleteMealPreferenceUrl = (id: string) => {
+  return `/api/meals/preferences/${id}`;
+};
+
+export const deleteMealPreference = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteMealPreferenceUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteMealPreferenceMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMealPreference>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteMealPreference>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteMealPreference"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteMealPreference>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteMealPreference(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteMealPreferenceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteMealPreference>>
+>;
+
+export type DeleteMealPreferenceMutationError = ErrorType<void>;
+
+export const useDeleteMealPreference = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMealPreference>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteMealPreference>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteMealPreferenceMutationOptions(options));
+};
+
+export const getListFamilyMembersUrl = () => {
+  return `/api/family/members`;
+};
+
+export const listFamilyMembers = async (
+  options?: RequestInit,
+): Promise<FamilyMemberListResponse> => {
+  return customFetch<FamilyMemberListResponse>(getListFamilyMembersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListFamilyMembersQueryKey = () => {
+  return [`/api/family/members`] as const;
+};
+
+export const getListFamilyMembersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFamilyMembers>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listFamilyMembers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFamilyMembersQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listFamilyMembers>>
+  > = ({ signal }) => listFamilyMembers({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFamilyMembers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListFamilyMembersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFamilyMembers>>
+>;
+export type ListFamilyMembersQueryError = ErrorType<unknown>;
+
+export function useListFamilyMembers<
+  TData = Awaited<ReturnType<typeof listFamilyMembers>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listFamilyMembers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListFamilyMembersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getCreateFamilyMemberUrl = () => {
+  return `/api/family/members`;
+};
+
+export const createFamilyMember = async (
+  createFamilyMemberRequest: CreateFamilyMemberRequest,
+  options?: RequestInit,
+): Promise<FamilyMemberResponse> => {
+  return customFetch<FamilyMemberResponse>(getCreateFamilyMemberUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createFamilyMemberRequest),
+  });
+};
+
+export const getCreateFamilyMemberMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFamilyMember>>,
+    TError,
+    { data: BodyType<CreateFamilyMemberRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createFamilyMember>>,
+  TError,
+  { data: BodyType<CreateFamilyMemberRequest> },
+  TContext
+> => {
+  const mutationKey = ["createFamilyMember"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createFamilyMember>>,
+    { data: BodyType<CreateFamilyMemberRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createFamilyMember(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateFamilyMemberMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createFamilyMember>>
+>;
+export type CreateFamilyMemberMutationBody =
+  BodyType<CreateFamilyMemberRequest>;
+export type CreateFamilyMemberMutationError = ErrorType<void>;
+
+export const useCreateFamilyMember = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFamilyMember>>,
+    TError,
+    { data: BodyType<CreateFamilyMemberRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createFamilyMember>>,
+  TError,
+  { data: BodyType<CreateFamilyMemberRequest> },
+  TContext
+> => {
+  return useMutation(getCreateFamilyMemberMutationOptions(options));
+};
+
+export const getGetFamilyMemberUrl = (id: string) => {
+  return `/api/family/members/${id}`;
+};
+
+export const getFamilyMember = async (
+  id: string,
+  options?: RequestInit,
+): Promise<FamilyMemberResponse> => {
+  return customFetch<FamilyMemberResponse>(getGetFamilyMemberUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetFamilyMemberQueryKey = (id: string) => {
+  return [`/api/family/members/${id}`] as const;
+};
+
+export const getGetFamilyMemberQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFamilyMember>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFamilyMember>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFamilyMemberQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFamilyMember>>> = ({
+    signal,
+  }) => getFamilyMember(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFamilyMember>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetFamilyMemberQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFamilyMember>>
+>;
+export type GetFamilyMemberQueryError = ErrorType<void>;
+
+export function useGetFamilyMember<
+  TData = Awaited<ReturnType<typeof getFamilyMember>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFamilyMember>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFamilyMemberQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getUpdateFamilyMemberUrl = (id: string) => {
+  return `/api/family/members/${id}`;
+};
+
+export const updateFamilyMember = async (
+  id: string,
+  updateFamilyMemberRequest: UpdateFamilyMemberRequest,
+  options?: RequestInit,
+): Promise<FamilyMemberResponse> => {
+  return customFetch<FamilyMemberResponse>(getUpdateFamilyMemberUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateFamilyMemberRequest),
+  });
+};
+
+export const getUpdateFamilyMemberMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFamilyMember>>,
+    TError,
+    { id: string; data: BodyType<UpdateFamilyMemberRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateFamilyMember>>,
+  TError,
+  { id: string; data: BodyType<UpdateFamilyMemberRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateFamilyMember"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateFamilyMember>>,
+    { id: string; data: BodyType<UpdateFamilyMemberRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateFamilyMember(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateFamilyMemberMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateFamilyMember>>
+>;
+export type UpdateFamilyMemberMutationBody =
+  BodyType<UpdateFamilyMemberRequest>;
+export type UpdateFamilyMemberMutationError = ErrorType<void>;
+
+export const useUpdateFamilyMember = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFamilyMember>>,
+    TError,
+    { id: string; data: BodyType<UpdateFamilyMemberRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateFamilyMember>>,
+  TError,
+  { id: string; data: BodyType<UpdateFamilyMemberRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateFamilyMemberMutationOptions(options));
+};
+
+export const getDeleteFamilyMemberUrl = (id: string) => {
+  return `/api/family/members/${id}`;
+};
+
+export const deleteFamilyMember = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteFamilyMemberUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteFamilyMemberMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFamilyMember>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteFamilyMember>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteFamilyMember"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteFamilyMember>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteFamilyMember(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteFamilyMemberMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteFamilyMember>>
+>;
+
+export type DeleteFamilyMemberMutationError = ErrorType<void>;
+
+export const useDeleteFamilyMember = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteFamilyMember>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteFamilyMember>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteFamilyMemberMutationOptions(options));
+};
+
+export const getListKidProfilesUrl = () => {
+  return `/api/family/kids`;
+};
+
+export const listKidProfiles = async (
+  options?: RequestInit,
+): Promise<KidProfileListResponse> => {
+  return customFetch<KidProfileListResponse>(getListKidProfilesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListKidProfilesQueryKey = () => {
+  return [`/api/family/kids`] as const;
+};
+
+export const getListKidProfilesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listKidProfiles>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listKidProfiles>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListKidProfilesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listKidProfiles>>> = ({
+    signal,
+  }) => listKidProfiles({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listKidProfiles>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListKidProfilesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listKidProfiles>>
+>;
+export type ListKidProfilesQueryError = ErrorType<unknown>;
+
+export function useListKidProfiles<
+  TData = Awaited<ReturnType<typeof listKidProfiles>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listKidProfiles>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListKidProfilesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getCreateKidProfileUrl = () => {
+  return `/api/family/kids`;
+};
+
+export const createKidProfile = async (
+  createKidProfileRequest: CreateKidProfileRequest,
+  options?: RequestInit,
+): Promise<KidProfileResponse> => {
+  return customFetch<KidProfileResponse>(getCreateKidProfileUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createKidProfileRequest),
+  });
+};
+
+export const getCreateKidProfileMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createKidProfile>>,
+    TError,
+    { data: BodyType<CreateKidProfileRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createKidProfile>>,
+  TError,
+  { data: BodyType<CreateKidProfileRequest> },
+  TContext
+> => {
+  const mutationKey = ["createKidProfile"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createKidProfile>>,
+    { data: BodyType<CreateKidProfileRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createKidProfile(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateKidProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createKidProfile>>
+>;
+export type CreateKidProfileMutationBody = BodyType<CreateKidProfileRequest>;
+export type CreateKidProfileMutationError = ErrorType<void>;
+
+export const useCreateKidProfile = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createKidProfile>>,
+    TError,
+    { data: BodyType<CreateKidProfileRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createKidProfile>>,
+  TError,
+  { data: BodyType<CreateKidProfileRequest> },
+  TContext
+> => {
+  return useMutation(getCreateKidProfileMutationOptions(options));
+};
+
+export const getUpdateKidProfileUrl = (id: string) => {
+  return `/api/family/kids/${id}`;
+};
+
+export const updateKidProfile = async (
+  id: string,
+  updateKidProfileRequest: UpdateKidProfileRequest,
+  options?: RequestInit,
+): Promise<KidProfileResponse> => {
+  return customFetch<KidProfileResponse>(getUpdateKidProfileUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateKidProfileRequest),
+  });
+};
+
+export const getUpdateKidProfileMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateKidProfile>>,
+    TError,
+    { id: string; data: BodyType<UpdateKidProfileRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateKidProfile>>,
+  TError,
+  { id: string; data: BodyType<UpdateKidProfileRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateKidProfile"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateKidProfile>>,
+    { id: string; data: BodyType<UpdateKidProfileRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateKidProfile(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateKidProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateKidProfile>>
+>;
+export type UpdateKidProfileMutationBody = BodyType<UpdateKidProfileRequest>;
+export type UpdateKidProfileMutationError = ErrorType<void>;
+
+export const useUpdateKidProfile = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateKidProfile>>,
+    TError,
+    { id: string; data: BodyType<UpdateKidProfileRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateKidProfile>>,
+  TError,
+  { id: string; data: BodyType<UpdateKidProfileRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateKidProfileMutationOptions(options));
+};
+
+export const getDeleteKidProfileUrl = (id: string) => {
+  return `/api/family/kids/${id}`;
+};
+
+export const deleteKidProfile = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteKidProfileUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteKidProfileMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteKidProfile>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteKidProfile>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteKidProfile"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteKidProfile>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteKidProfile(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteKidProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteKidProfile>>
+>;
+
+export type DeleteKidProfileMutationError = ErrorType<void>;
+
+export const useDeleteKidProfile = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteKidProfile>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteKidProfile>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteKidProfileMutationOptions(options));
+};
+
 export const getListFridgeScansUrl = (params?: ListFridgeScansParams) => {
   const normalizedParams = new URLSearchParams();
 
@@ -12244,6 +13885,493 @@ export function useGetFridgeScan<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+export const getConfirmScanItemUrl = (id: string, itemId: string) => {
+  return `/api/pantry/scans/${id}/items/${itemId}/confirm`;
+};
+
+export const confirmScanItem = async (
+  id: string,
+  itemId: string,
+  confirmScanItemBody: ConfirmScanItemBody,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getConfirmScanItemUrl(id, itemId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(confirmScanItemBody),
+  });
+};
+
+export const getConfirmScanItemMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmScanItem>>,
+    TError,
+    { id: string; itemId: string; data: BodyType<ConfirmScanItemBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof confirmScanItem>>,
+  TError,
+  { id: string; itemId: string; data: BodyType<ConfirmScanItemBody> },
+  TContext
+> => {
+  const mutationKey = ["confirmScanItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof confirmScanItem>>,
+    { id: string; itemId: string; data: BodyType<ConfirmScanItemBody> }
+  > = (props) => {
+    const { id, itemId, data } = props ?? {};
+
+    return confirmScanItem(id, itemId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConfirmScanItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof confirmScanItem>>
+>;
+export type ConfirmScanItemMutationBody = BodyType<ConfirmScanItemBody>;
+export type ConfirmScanItemMutationError = ErrorType<void>;
+
+export const useConfirmScanItem = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmScanItem>>,
+    TError,
+    { id: string; itemId: string; data: BodyType<ConfirmScanItemBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof confirmScanItem>>,
+  TError,
+  { id: string; itemId: string; data: BodyType<ConfirmScanItemBody> },
+  TContext
+> => {
+  return useMutation(getConfirmScanItemMutationOptions(options));
+};
+
+export const getRejectScanItemUrl = (id: string, itemId: string) => {
+  return `/api/pantry/scans/${id}/items/${itemId}/reject`;
+};
+
+export const rejectScanItem = async (
+  id: string,
+  itemId: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getRejectScanItemUrl(id, itemId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRejectScanItemMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rejectScanItem>>,
+    TError,
+    { id: string; itemId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof rejectScanItem>>,
+  TError,
+  { id: string; itemId: string },
+  TContext
+> => {
+  const mutationKey = ["rejectScanItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof rejectScanItem>>,
+    { id: string; itemId: string }
+  > = (props) => {
+    const { id, itemId } = props ?? {};
+
+    return rejectScanItem(id, itemId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RejectScanItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof rejectScanItem>>
+>;
+
+export type RejectScanItemMutationError = ErrorType<void>;
+
+export const useRejectScanItem = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rejectScanItem>>,
+    TError,
+    { id: string; itemId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof rejectScanItem>>,
+  TError,
+  { id: string; itemId: string },
+  TContext
+> => {
+  return useMutation(getRejectScanItemMutationOptions(options));
+};
+
+export const getListPantryItemsUrl = (params?: ListPantryItemsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/pantry/items?${stringifiedParams}`
+    : `/api/pantry/items`;
+};
+
+export const listPantryItems = async (
+  params?: ListPantryItemsParams,
+  options?: RequestInit,
+): Promise<PantryItemListResponse> => {
+  return customFetch<PantryItemListResponse>(getListPantryItemsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListPantryItemsQueryKey = (params?: ListPantryItemsParams) => {
+  return [`/api/pantry/items`, ...(params ? [params] : [])] as const;
+};
+
+export const getListPantryItemsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listPantryItems>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListPantryItemsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listPantryItems>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListPantryItemsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listPantryItems>>> = ({
+    signal,
+  }) => listPantryItems(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listPantryItems>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListPantryItemsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listPantryItems>>
+>;
+export type ListPantryItemsQueryError = ErrorType<unknown>;
+
+export function useListPantryItems<
+  TData = Awaited<ReturnType<typeof listPantryItems>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListPantryItemsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listPantryItems>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListPantryItemsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getCreatePantryItemUrl = () => {
+  return `/api/pantry/items`;
+};
+
+export const createPantryItem = async (
+  createPantryItemRequest: CreatePantryItemRequest,
+  options?: RequestInit,
+): Promise<PantryItemResponse> => {
+  return customFetch<PantryItemResponse>(getCreatePantryItemUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createPantryItemRequest),
+  });
+};
+
+export const getCreatePantryItemMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createPantryItem>>,
+    TError,
+    { data: BodyType<CreatePantryItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createPantryItem>>,
+  TError,
+  { data: BodyType<CreatePantryItemRequest> },
+  TContext
+> => {
+  const mutationKey = ["createPantryItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createPantryItem>>,
+    { data: BodyType<CreatePantryItemRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createPantryItem(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreatePantryItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createPantryItem>>
+>;
+export type CreatePantryItemMutationBody = BodyType<CreatePantryItemRequest>;
+export type CreatePantryItemMutationError = ErrorType<void>;
+
+export const useCreatePantryItem = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createPantryItem>>,
+    TError,
+    { data: BodyType<CreatePantryItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createPantryItem>>,
+  TError,
+  { data: BodyType<CreatePantryItemRequest> },
+  TContext
+> => {
+  return useMutation(getCreatePantryItemMutationOptions(options));
+};
+
+export const getUpdatePantryItemUrl = (id: string) => {
+  return `/api/pantry/items/${id}`;
+};
+
+export const updatePantryItem = async (
+  id: string,
+  updatePantryItemRequest: UpdatePantryItemRequest,
+  options?: RequestInit,
+): Promise<PantryItemResponse> => {
+  return customFetch<PantryItemResponse>(getUpdatePantryItemUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updatePantryItemRequest),
+  });
+};
+
+export const getUpdatePantryItemMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updatePantryItem>>,
+    TError,
+    { id: string; data: BodyType<UpdatePantryItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updatePantryItem>>,
+  TError,
+  { id: string; data: BodyType<UpdatePantryItemRequest> },
+  TContext
+> => {
+  const mutationKey = ["updatePantryItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updatePantryItem>>,
+    { id: string; data: BodyType<UpdatePantryItemRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updatePantryItem(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdatePantryItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updatePantryItem>>
+>;
+export type UpdatePantryItemMutationBody = BodyType<UpdatePantryItemRequest>;
+export type UpdatePantryItemMutationError = ErrorType<void>;
+
+export const useUpdatePantryItem = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updatePantryItem>>,
+    TError,
+    { id: string; data: BodyType<UpdatePantryItemRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updatePantryItem>>,
+  TError,
+  { id: string; data: BodyType<UpdatePantryItemRequest> },
+  TContext
+> => {
+  return useMutation(getUpdatePantryItemMutationOptions(options));
+};
+
+export const getDeletePantryItemUrl = (id: string) => {
+  return `/api/pantry/items/${id}`;
+};
+
+export const deletePantryItem = async (
+  id: string,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeletePantryItemUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeletePantryItemMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deletePantryItem>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deletePantryItem>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deletePantryItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deletePantryItem>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deletePantryItem(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeletePantryItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deletePantryItem>>
+>;
+
+export type DeletePantryItemMutationError = ErrorType<void>;
+
+export const useDeletePantryItem = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deletePantryItem>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deletePantryItem>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeletePantryItemMutationOptions(options));
+};
 
 export const getGetDailyBriefingUrl = (params?: GetDailyBriefingParams) => {
   const normalizedParams = new URLSearchParams();
@@ -14227,658 +16355,3 @@ export function useListRecentSituations<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
-
-export const getListFamilyMembersUrl = () => {
-  return `/api/family/members`;
-};
-
-export const listFamilyMembers = async (
-  options?: RequestInit,
-): Promise<ListFamilyMembersResponse> => {
-  return customFetch<ListFamilyMembersResponse>(getListFamilyMembersUrl(), {
-    ...options,
-    method: "GET",
-  });
-};
-
-export const getListFamilyMembersQueryKey = () => {
-  return [`/api/family/members`] as const;
-};
-
-export const getListFamilyMembersQueryOptions = <
-  TData = Awaited<ReturnType<typeof listFamilyMembers>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listFamilyMembers>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getListFamilyMembersQueryKey();
-
-  const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof listFamilyMembers>>
-  > = ({ signal }) => listFamilyMembers({ signal, ...requestOptions });
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof listFamilyMembers>>,
-    TError,
-    TData
-  > & { queryKey: QueryKey };
-};
-
-export type ListFamilyMembersQueryResult = NonNullable<
-  Awaited<ReturnType<typeof listFamilyMembers>>
->;
-export type ListFamilyMembersQueryError = ErrorType<unknown>;
-
-export function useListFamilyMembers<
-  TData = Awaited<ReturnType<typeof listFamilyMembers>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listFamilyMembers>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListFamilyMembersQueryOptions(options);
-
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-  };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-export const getCreateFamilyMemberUrl = () => {
-  return `/api/family/members`;
-};
-
-export const createFamilyMember = async (
-  createFamilyMemberRequest: CreateFamilyMemberRequest,
-  options?: RequestInit,
-): Promise<FamilyMemberResponse> => {
-  return customFetch<FamilyMemberResponse>(getCreateFamilyMemberUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(createFamilyMemberRequest),
-  });
-};
-
-export const getCreateFamilyMemberMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createFamilyMember>>,
-    TError,
-    { data: BodyType<CreateFamilyMemberRequest> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof createFamilyMember>>,
-  TError,
-  { data: BodyType<CreateFamilyMemberRequest> },
-  TContext
-> => {
-  const mutationKey = ["createFamilyMember"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof createFamilyMember>>,
-    { data: BodyType<CreateFamilyMemberRequest> }
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return createFamilyMember(data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type CreateFamilyMemberMutationResult = NonNullable<
-  Awaited<ReturnType<typeof createFamilyMember>>
->;
-export type CreateFamilyMemberMutationBody =
-  BodyType<CreateFamilyMemberRequest>;
-export type CreateFamilyMemberMutationError = ErrorType<unknown>;
-
-export const useCreateFamilyMember = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createFamilyMember>>,
-    TError,
-    { data: BodyType<CreateFamilyMemberRequest> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof createFamilyMember>>,
-  TError,
-  { data: BodyType<CreateFamilyMemberRequest> },
-  TContext
-> => {
-  return useMutation(getCreateFamilyMemberMutationOptions(options));
-};
-
-/**
- * @summary List upcoming events grouped by family member
- */
-export const getGetFamilyScheduleUrl = (params?: GetFamilyScheduleParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? "null" : value.toString());
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/family/schedule?${stringifiedParams}`
-    : `/api/family/schedule`;
-};
-
-export const getFamilySchedule = async (
-  params?: GetFamilyScheduleParams,
-  options?: RequestInit,
-): Promise<FamilyScheduleResponse> => {
-  return customFetch<FamilyScheduleResponse>(getGetFamilyScheduleUrl(params), {
-    ...options,
-    method: "GET",
-  });
-};
-
-export const getGetFamilyScheduleQueryKey = (
-  params?: GetFamilyScheduleParams,
-) => {
-  return [`/api/family/schedule`, ...(params ? [params] : [])] as const;
-};
-
-export const getGetFamilyScheduleQueryOptions = <
-  TData = Awaited<ReturnType<typeof getFamilySchedule>>,
-  TError = ErrorType<unknown>,
->(
-  params?: GetFamilyScheduleParams,
-  options?: {
-    query?: UseQueryOptions<
-      Awaited<ReturnType<typeof getFamilySchedule>>,
-      TError,
-      TData
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-
-  const queryKey =
-    queryOptions?.queryKey ?? getGetFamilyScheduleQueryKey(params);
-
-  const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof getFamilySchedule>>
-  > = ({ signal }) => getFamilySchedule(params, { signal, ...requestOptions });
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getFamilySchedule>>,
-    TError,
-    TData
-  > & { queryKey: QueryKey };
-};
-
-export type GetFamilyScheduleQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getFamilySchedule>>
->;
-export type GetFamilyScheduleQueryError = ErrorType<unknown>;
-
-/**
- * @summary List upcoming events grouped by family member
- */
-
-export function useGetFamilySchedule<
-  TData = Awaited<ReturnType<typeof getFamilySchedule>>,
-  TError = ErrorType<unknown>,
->(
-  params?: GetFamilyScheduleParams,
-  options?: {
-    query?: UseQueryOptions<
-      Awaited<ReturnType<typeof getFamilySchedule>>,
-      TError,
-      TData
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetFamilyScheduleQueryOptions(params, options);
-
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-  };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-export const getUpdateFamilyMemberUrl = (id: string) => {
-  return `/api/family/members/${id}`;
-};
-
-export const updateFamilyMember = async (
-  id: string,
-  updateFamilyMemberRequest: UpdateFamilyMemberRequest,
-  options?: RequestInit,
-): Promise<FamilyMemberResponse> => {
-  return customFetch<FamilyMemberResponse>(getUpdateFamilyMemberUrl(id), {
-    ...options,
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(updateFamilyMemberRequest),
-  });
-};
-
-export const getUpdateFamilyMemberMutationOptions = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof updateFamilyMember>>,
-    TError,
-    { id: string; data: BodyType<UpdateFamilyMemberRequest> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof updateFamilyMember>>,
-  TError,
-  { id: string; data: BodyType<UpdateFamilyMemberRequest> },
-  TContext
-> => {
-  const mutationKey = ["updateFamilyMember"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof updateFamilyMember>>,
-    { id: string; data: BodyType<UpdateFamilyMemberRequest> }
-  > = (props) => {
-    const { id, data } = props ?? {};
-
-    return updateFamilyMember(id, data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type UpdateFamilyMemberMutationResult = NonNullable<
-  Awaited<ReturnType<typeof updateFamilyMember>>
->;
-export type UpdateFamilyMemberMutationBody =
-  BodyType<UpdateFamilyMemberRequest>;
-export type UpdateFamilyMemberMutationError = ErrorType<void>;
-
-export const useUpdateFamilyMember = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof updateFamilyMember>>,
-    TError,
-    { id: string; data: BodyType<UpdateFamilyMemberRequest> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof updateFamilyMember>>,
-  TError,
-  { id: string; data: BodyType<UpdateFamilyMemberRequest> },
-  TContext
-> => {
-  return useMutation(getUpdateFamilyMemberMutationOptions(options));
-};
-
-export const getDeleteFamilyMemberUrl = (id: string) => {
-  return `/api/family/members/${id}`;
-};
-
-export const deleteFamilyMember = async (
-  id: string,
-  options?: RequestInit,
-): Promise<DeleteFamilyMember200> => {
-  return customFetch<DeleteFamilyMember200>(getDeleteFamilyMemberUrl(id), {
-    ...options,
-    method: "DELETE",
-  });
-};
-
-export const getDeleteFamilyMemberMutationOptions = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteFamilyMember>>,
-    TError,
-    { id: string },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof deleteFamilyMember>>,
-  TError,
-  { id: string },
-  TContext
-> => {
-  const mutationKey = ["deleteFamilyMember"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof deleteFamilyMember>>,
-    { id: string }
-  > = (props) => {
-    const { id } = props ?? {};
-
-    return deleteFamilyMember(id, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type DeleteFamilyMemberMutationResult = NonNullable<
-  Awaited<ReturnType<typeof deleteFamilyMember>>
->;
-
-export type DeleteFamilyMemberMutationError = ErrorType<void>;
-
-export const useDeleteFamilyMember = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteFamilyMember>>,
-    TError,
-    { id: string },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof deleteFamilyMember>>,
-  TError,
-  { id: string },
-  TContext
-> => {
-  return useMutation(getDeleteFamilyMemberMutationOptions(options));
-};
-
-export const getGetMealPlanForWeekUrl = (params: GetMealPlanForWeekParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? "null" : value.toString());
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/meals/plans?${stringifiedParams}`
-    : `/api/meals/plans`;
-};
-
-export const getMealPlanForWeek = async (
-  params: GetMealPlanForWeekParams,
-  options?: RequestInit,
-): Promise<MealPlanWeekResponse> => {
-  return customFetch<MealPlanWeekResponse>(getGetMealPlanForWeekUrl(params), {
-    ...options,
-    method: "GET",
-  });
-};
-
-export const getGetMealPlanForWeekQueryKey = (
-  params?: GetMealPlanForWeekParams,
-) => {
-  return [`/api/meals/plans`, ...(params ? [params] : [])] as const;
-};
-
-export const getGetMealPlanForWeekQueryOptions = <
-  TData = Awaited<ReturnType<typeof getMealPlanForWeek>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetMealPlanForWeekParams,
-  options?: {
-    query?: UseQueryOptions<
-      Awaited<ReturnType<typeof getMealPlanForWeek>>,
-      TError,
-      TData
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-
-  const queryKey =
-    queryOptions?.queryKey ?? getGetMealPlanForWeekQueryKey(params);
-
-  const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof getMealPlanForWeek>>
-  > = ({ signal }) => getMealPlanForWeek(params, { signal, ...requestOptions });
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getMealPlanForWeek>>,
-    TError,
-    TData
-  > & { queryKey: QueryKey };
-};
-
-export type GetMealPlanForWeekQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getMealPlanForWeek>>
->;
-export type GetMealPlanForWeekQueryError = ErrorType<unknown>;
-
-export function useGetMealPlanForWeek<
-  TData = Awaited<ReturnType<typeof getMealPlanForWeek>>,
-  TError = ErrorType<unknown>,
->(
-  params: GetMealPlanForWeekParams,
-  options?: {
-    query?: UseQueryOptions<
-      Awaited<ReturnType<typeof getMealPlanForWeek>>,
-      TError,
-      TData
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetMealPlanForWeekQueryOptions(params, options);
-
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-  };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-export const getUpsertMealPlanEntryUrl = () => {
-  return `/api/meals/plans/entries`;
-};
-
-export const upsertMealPlanEntry = async (
-  upsertMealPlanEntryRequest: UpsertMealPlanEntryRequest,
-  options?: RequestInit,
-): Promise<MealPlanEntryResponse> => {
-  return customFetch<MealPlanEntryResponse>(getUpsertMealPlanEntryUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(upsertMealPlanEntryRequest),
-  });
-};
-
-export const getUpsertMealPlanEntryMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof upsertMealPlanEntry>>,
-    TError,
-    { data: BodyType<UpsertMealPlanEntryRequest> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof upsertMealPlanEntry>>,
-  TError,
-  { data: BodyType<UpsertMealPlanEntryRequest> },
-  TContext
-> => {
-  const mutationKey = ["upsertMealPlanEntry"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof upsertMealPlanEntry>>,
-    { data: BodyType<UpsertMealPlanEntryRequest> }
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return upsertMealPlanEntry(data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type UpsertMealPlanEntryMutationResult = NonNullable<
-  Awaited<ReturnType<typeof upsertMealPlanEntry>>
->;
-export type UpsertMealPlanEntryMutationBody =
-  BodyType<UpsertMealPlanEntryRequest>;
-export type UpsertMealPlanEntryMutationError = ErrorType<unknown>;
-
-export const useUpsertMealPlanEntry = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof upsertMealPlanEntry>>,
-    TError,
-    { data: BodyType<UpsertMealPlanEntryRequest> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof upsertMealPlanEntry>>,
-  TError,
-  { data: BodyType<UpsertMealPlanEntryRequest> },
-  TContext
-> => {
-  return useMutation(getUpsertMealPlanEntryMutationOptions(options));
-};
-
-export const getDeleteMealPlanEntryUrl = (id: string) => {
-  return `/api/meals/plans/entries/${id}`;
-};
-
-export const deleteMealPlanEntry = async (
-  id: string,
-  options?: RequestInit,
-): Promise<DeleteMealPlanEntry200> => {
-  return customFetch<DeleteMealPlanEntry200>(getDeleteMealPlanEntryUrl(id), {
-    ...options,
-    method: "DELETE",
-  });
-};
-
-export const getDeleteMealPlanEntryMutationOptions = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteMealPlanEntry>>,
-    TError,
-    { id: string },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof deleteMealPlanEntry>>,
-  TError,
-  { id: string },
-  TContext
-> => {
-  const mutationKey = ["deleteMealPlanEntry"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof deleteMealPlanEntry>>,
-    { id: string }
-  > = (props) => {
-    const { id } = props ?? {};
-
-    return deleteMealPlanEntry(id, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type DeleteMealPlanEntryMutationResult = NonNullable<
-  Awaited<ReturnType<typeof deleteMealPlanEntry>>
->;
-
-export type DeleteMealPlanEntryMutationError = ErrorType<void>;
-
-export const useDeleteMealPlanEntry = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteMealPlanEntry>>,
-    TError,
-    { id: string },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof deleteMealPlanEntry>>,
-  TError,
-  { id: string },
-  TContext
-> => {
-  return useMutation(getDeleteMealPlanEntryMutationOptions(options));
-};

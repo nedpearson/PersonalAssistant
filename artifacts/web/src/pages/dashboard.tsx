@@ -6,6 +6,8 @@ import {
   useListOpenaiConversations,
   useHealthCheck,
   getHealthCheckQueryKey,
+  useListTasks,
+  getListTasksQueryKey,
 } from "@workspace/api-client-react";
 import type { CalendarEventItem, EmailThreadItem } from "@workspace/api-client-react";
 import {
@@ -123,6 +125,9 @@ export default function DashboardPage() {
   });
   const { data: emailData, isLoading: emailLoading } = useListEmailThreads();
   const { data: convsData } = useListOpenaiConversations();
+  const { data: tasksData, isLoading: tasksLoading } = useListTasks({}, {
+    query: { queryKey: getListTasksQueryKey() },
+  });
   const health = useHealthCheck({
     query: { refetchInterval: 10000, queryKey: getHealthCheckQueryKey() },
   });
@@ -176,10 +181,11 @@ export default function DashboardPage() {
           />
           <StatCard
             label="Tasks"
-            value={0}
+            value={tasksLoading ? "–" : (tasksData?.tasks ?? []).length}
             href="/tasks"
             icon={CheckSquare2}
             color="bg-amber-500"
+            loading={tasksLoading}
           />
           <StatCard
             label="AI Conversations"

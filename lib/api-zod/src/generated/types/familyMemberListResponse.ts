@@ -5,8 +5,8 @@
  * LifeFlow AI API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { FamilyMember } from "./familyMember";
+import type { FamilyMemberItem } from "./familyMemberItem";
 
-export interface ListFamilyMembersResponse {
-  members: FamilyMember[];
+export interface FamilyMemberListResponse {
+  members: FamilyMemberItem[];
 }

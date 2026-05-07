@@ -1,245 +1,371 @@
-import { UtensilsCrossed, ChevronLeft, ChevronRight, X, Loader2, BookOpen, Sparkles, ShoppingCart, Truck } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { format, startOfWeek, addDays } from "date-fns";
+import { useState } from "react";
 import {
-  useGetMealPlanForWeek,
-  useUpsertMealPlanEntry,
-  useDeleteMealPlanEntry,
-  useListRecipes,
-  useFindCookableRecipes,
-  useSuggestMeals,
-  usePushMissingToGroceries,
-  usePushMissingToDoordash,
-  getGetMealPlanForWeekQueryKey,
-  getListGroceryItemsQueryKey,
-} from "@workspace/api-client-react";
-import type {
-  MealPlanEntry,
-  Recipe,
-  UpsertMealPlanEntryRequestMealType,
-} from "@workspace/api-client-react";
+  UtensilsCrossed,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  Trash2,
+  Tag,
+  AlertCircle,
+} from "lucide-react";
+import { format, startOfWeek, addDays, parseISO } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  useListMealPlans,
+  useGetMealPlan,
+  useCreateMealPlan,
+  useDeleteMealPlan,
+  useCreateMealPlanEntry,
+  useDeleteMealPlanEntry,
+  useListMealPreferences,
+  useCreateMealPreference,
+  useDeleteMealPreference,
+  getListMealPlansQueryKey,
+  getGetMealPlanQueryKey,
+  getListMealPreferencesQueryKey,
+} from "@workspace/api-client-react";
+import type { MealPlanItem, MealPlanEntryItem, MealPreferenceItem } from "@workspace/api-client-react";
+import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
 import { ErrorState } from "@/components/ErrorState";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
-const MEAL_TYPES = [
-  { id: "breakfast", label: "Breakfast" },
-  { id: "lunch", label: "Lunch" },
-  { id: "dinner", label: "Dinner" },
-] as const;
+const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
+type MealType = (typeof MEAL_TYPES)[number];
 
-function isoDate(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const MEAL_COLORS: Record<MealType, string> = {
+  breakfast: "bg-amber-50 text-amber-700 border-amber-200",
+  lunch: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  dinner: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  snack: "bg-rose-50 text-rose-700 border-rose-200",
+};
+
+const SEVERITY_COLORS: Record<string, string> = {
+  preference: "bg-blue-50 text-blue-700",
+  dislike: "bg-amber-50 text-amber-700",
+  allergy: "bg-red-50 text-red-700",
+};
+
+function PlanSelector({
+  plans,
+  selectedId,
+  onSelect,
+  onCreate,
+  creating,
+}: {
+  plans: MealPlanItem[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onCreate: (name: string, weekStart: string) => Promise<void>;
+  creating: boolean;
+}) {
+  const [showForm, setShowForm] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [weekStart] = useState(() => format(startOfWeek(new Date(), { weekStartsOn: 1 }), "yyyy-MM-dd"));
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    await onCreate(newName.trim(), weekStart);
+    setNewName("");
+    setShowForm(false);
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <select
+        value={selectedId ?? ""}
+        onChange={(e) => onSelect(e.target.value)}
+        className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm text-zinc-700 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+      >
+        <option value="" disabled>Select a plan…</option>
+        {plans.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name} ({format(parseISO(p.weekStart), "MMM d")})
+          </option>
+        ))}
+      </select>
+      {showForm ? (
+        <form onSubmit={handleCreate} className="flex items-center gap-2">
+          <input
+            autoFocus
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Plan name…"
+            className="w-36 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm text-zinc-700 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+          />
+          <button
+            type="submit"
+            disabled={creating || !newName.trim()}
+            className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-orange-600 disabled:opacity-50 transition-colors"
+          >
+            {creating ? "…" : "Create"}
+          </button>
+          <button type="button" onClick={() => setShowForm(false)} className="text-xs text-zinc-500 hover:text-zinc-800">
+            Cancel
+          </button>
+        </form>
+      ) : (
+        <button
+          onClick={() => setShowForm(true)}
+          className="flex items-center gap-1.5 rounded-lg border border-dashed border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-500 hover:border-orange-400 hover:text-orange-600 transition-colors"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          New plan
+        </button>
+      )}
+    </div>
+  );
 }
 
-function entryLabel(e: MealPlanEntry | undefined): string | null {
-  if (!e) return null;
-  if (e.recipeName) return e.recipeName;
-  if (e.notes) {
-    const m = e.notes.match(/^label:\s*(.+)$/m);
-    if (m) return m[1].trim();
+function EntryCell({
+  entry,
+  planId,
+  onDelete,
+}: {
+  entry: MealPlanEntryItem | undefined;
+  planId: string;
+  onDelete: () => void;
+}) {
+  if (!entry) return null;
+  return (
+    <div className={cn("flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium", MEAL_COLORS[entry.mealType as MealType] ?? "bg-zinc-50 text-zinc-700 border-zinc-200")}>
+      <span className="truncate flex-1">{entry.recipeName ?? "Custom meal"}</span>
+      <button onClick={onDelete} className="shrink-0 text-current opacity-50 hover:opacity-100">
+        <Trash2 className="h-3 w-3" />
+      </button>
+    </div>
+  );
+}
+
+function AddEntryCell({
+  date,
+  mealType,
+  planId,
+  onAdd,
+}: {
+  date: string;
+  mealType: MealType;
+  planId: string;
+  onAdd: (date: string, mealType: MealType) => void;
+}) {
+  return (
+    <button
+      onClick={() => onAdd(date, mealType)}
+      className="flex h-full w-full items-center justify-center rounded-lg border border-dashed border-zinc-200 py-2 text-zinc-300 hover:border-orange-300 hover:text-orange-400 transition-colors"
+    >
+      <Plus className="h-3 w-3" />
+    </button>
+  );
+}
+
+function AddEntryModal({
+  date,
+  mealType,
+  planId,
+  onClose,
+  onDone,
+}: {
+  date: string;
+  mealType: MealType;
+  planId: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { toast } = useToast();
+  const { mutateAsync, isPending } = useCreateMealPlanEntry();
+  const [recipeName, setRecipeName] = useState("");
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      await mutateAsync({ id: planId, data: { scheduledDate: date, mealType, servings: 1, notes: recipeName.trim() || undefined } });
+      onDone();
+    } catch {
+      toast({ title: "Failed to add entry", variant: "destructive" });
+    }
   }
-  return "Planned";
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
+      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-xl">
+        <div>
+          <h3 className="text-base font-semibold text-zinc-900">Add meal</h3>
+          <p className="text-xs text-zinc-500 mt-1">{format(parseISO(date), "EEEE, MMM d")} · {mealType}</p>
+        </div>
+        <input
+          autoFocus
+          value={recipeName}
+          onChange={(e) => setRecipeName(e.target.value)}
+          placeholder="Meal or recipe name (optional)"
+          className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+        />
+        <div className="flex gap-2 pt-1">
+          <button
+            type="submit"
+            disabled={isPending}
+            className="flex-1 rounded-lg bg-orange-500 py-2 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-50 transition-colors"
+          >
+            {isPending ? "Adding…" : "Add"}
+          </button>
+          <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-zinc-200 py-2 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function PreferenceBadge({ pref }: { pref: MealPreferenceItem }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { mutateAsync } = useDeleteMealPreference();
+  const [pending, setPending] = useState(false);
+
+  async function handleDelete() {
+    setPending(true);
+    try {
+      await mutateAsync({ id: pref.id });
+      await qc.invalidateQueries({ queryKey: getListMealPreferencesQueryKey() });
+    } catch {
+      toast({ title: "Failed to remove", variant: "destructive" });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className={cn("flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium", SEVERITY_COLORS[pref.severity] ?? "bg-zinc-100 text-zinc-700")}>
+      <span>{pref.label}: {pref.value}</span>
+      <button
+        onClick={handleDelete}
+        disabled={pending}
+        className="opacity-60 hover:opacity-100 transition-opacity"
+      >
+        ×
+      </button>
+    </div>
+  );
+}
+
+function AddPreferenceForm({ onClose }: { onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { mutateAsync, isPending } = useCreateMealPreference();
+  const [label, setLabel] = useState("");
+  const [value, setValue] = useState("");
+  const [severity, setSeverity] = useState<"preference" | "dislike" | "allergy">("preference");
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!label.trim() || !value.trim()) return;
+    try {
+      await mutateAsync({ data: { label: label.trim(), value: value.trim(), severity } });
+      await qc.invalidateQueries({ queryKey: getListMealPreferencesQueryKey() });
+      toast({ title: "Preference added" });
+      onClose();
+    } catch {
+      toast({ title: "Failed to add preference", variant: "destructive" });
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3">
+      <input
+        autoFocus
+        value={label}
+        onChange={(e) => setLabel(e.target.value)}
+        placeholder="Category (e.g. Nut)"
+        required
+        className="w-28 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+      />
+      <input
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="Value (e.g. peanuts)"
+        required
+        className="w-36 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+      />
+      <select
+        value={severity}
+        onChange={(e) => setSeverity(e.target.value as "preference" | "dislike" | "allergy")}
+        className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+      >
+        <option value="preference">Preference</option>
+        <option value="dislike">Dislike</option>
+        <option value="allergy">Allergy</option>
+      </select>
+      <button
+        type="submit"
+        disabled={isPending || !label.trim() || !value.trim()}
+        className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-orange-600 disabled:opacity-50 transition-colors"
+      >
+        {isPending ? "…" : "Add"}
+      </button>
+      <button type="button" onClick={onClose} className="text-xs text-zinc-500 hover:text-zinc-800">
+        Cancel
+      </button>
+    </form>
+  );
 }
 
 export default function MealsPage() {
-  const qc = useQueryClient();
   const { toast } = useToast();
+  const qc = useQueryClient();
+
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
-  const weekStartStr = isoDate(weekStart);
-  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
+  const [addEntryTarget, setAddEntryTarget] = useState<{ date: string; mealType: MealType } | null>(null);
+  const [showAddPref, setShowAddPref] = useState(false);
+  const [activeTab, setActiveTab] = useState<"planner" | "preferences">("planner");
 
-  const planQuery = useGetMealPlanForWeek({ weekStart: weekStartStr });
-  const entries = planQuery.data?.entries ?? [];
-  const entryByKey = useMemo(() => {
-    const m = new Map<string, MealPlanEntry>();
-    for (const e of entries) m.set(`${e.scheduledDate}|${e.mealType}`, e);
-    return m;
-  }, [entries]);
-
-  const recipesQuery = useListRecipes();
-  const recipes: Recipe[] = (recipesQuery.data?.recipes ?? []) as Recipe[];
-
-  const cookable = useFindCookableRecipes();
-  const plannedRecipeIdsKey = useMemo(
-    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))).sort().join(","),
-    [entries],
-  );
-  useEffect(() => {
-    cookable.mutate({ data: {} });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weekStartStr, plannedRecipeIdsKey]);
-  const cookableNames = new Set<string>(
-    (cookable.data?.cookableNow ?? []).map((r: { name: string }) => r.name),
-  );
-  const missingByRecipeId = useMemo(() => {
-    const m = new Map<string, number>();
-    const buckets = [
-      cookable.data?.cookableNow ?? [],
-      cookable.data?.almostCookable ?? [],
-      cookable.data?.others ?? [],
-    ];
-    for (const bucket of buckets) {
-      for (const r of bucket) m.set(r.recipeId, r.missingCount);
-    }
-    return m;
-  }, [cookable.data]);
-
-  const invalidate = () => qc.invalidateQueries({ queryKey: getGetMealPlanForWeekQueryKey({ weekStart: weekStartStr }) });
-  const upsert = useUpsertMealPlanEntry({
-    mutation: {
-      onSuccess: () => { invalidate(); setPicker(null); setSearch(""); },
-      onError: () => toast({ title: "Failed", description: "Could not save meal", variant: "destructive" }),
-    },
+  const { data: plansData, isLoading: plansLoading, error: plansError, refetch: refetchPlans } = useListMealPlans();
+  const { data: planDetail, isLoading: detailLoading } = useGetMealPlan(selectedPlanId ?? "", {
+    query: { enabled: !!selectedPlanId, queryKey: getGetMealPlanQueryKey(selectedPlanId ?? "") },
   });
-  const remove = useDeleteMealPlanEntry({
-    mutation: {
-      onSuccess: invalidate,
-      onError: () => toast({ title: "Failed", description: "Could not clear meal", variant: "destructive" }),
-    },
-  });
-  const suggest = useSuggestMeals({
-    mutation: {
-      onSuccess: async (res) => {
-        const cooks = res.suggestions?.cook ?? [];
-        if (!cooks.length) {
-          toast({ title: "No suggestions", description: res.spokenReply || "Add a few recipes first." });
-          return;
-        }
-        const slots = days.map((d) => isoDate(d));
-        const existingDinners = new Set(
-          entries.filter((e) => e.mealType === "dinner").map((e) => e.scheduledDate),
-        );
-        const open = slots.filter((s) => !existingDinners.has(s));
-        const toFill = Math.min(open.length, cooks.length);
-        for (let i = 0; i < toFill; i++) {
-          const c = cooks[i]!;
-          await upsert.mutateAsync({
-            data: {
-              weekStart: weekStartStr,
-              scheduledDate: open[i]!,
-              mealType: "dinner" as UpsertMealPlanEntryRequestMealType,
-              recipeId: c.recipeId ?? null,
-              recipeName: c.recipeId ? null : c.name,
-            },
-          });
-        }
-        toast({
-          title: toFill > 0 ? "Meals planned" : "Already planned",
-          description: toFill > 0
-            ? `Added ${toFill} dinner${toFill === 1 ? "" : "s"} to this week.`
-            : res.spokenReply || "Your dinners are already planned.",
-        });
-      },
-      onError: () => toast({ title: "Failed", description: "Could not get suggestions", variant: "destructive" }),
-    },
-  });
-  const bulkSendingRef = useRef(false);
-  const pushMissingDoordash = usePushMissingToDoordash({
-    mutation: {
-      onSuccess: (res) => toast({
-        title: res.itemCount > 0 ? "DoorDash draft created" : "Already cookable",
-        description: res.spokenReply || `${res.itemCount} item(s) added to ${res.storeName ?? "draft"}.`,
-      }),
-      onError: () => toast({ title: "Failed", description: "Could not create DoorDash draft", variant: "destructive" }),
-    },
-  });
-  const pushMissing = usePushMissingToGroceries({
-    mutation: {
-      onSuccess: (res) => {
-        qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
-        if (bulkSendingRef.current) return;
-        toast({
-          title: res.addedCount > 0 ? "Sent to groceries" : "Already cookable",
-          description: res.addedCount > 0
-            ? `Added ${res.addedCount} missing item${res.addedCount === 1 ? "" : "s"} to your default list.`
-            : "Nothing was missing — you can cook this now!",
-        });
-      },
-      onError: () => {
-        if (bulkSendingRef.current) return;
-        toast({ title: "Failed", description: "Could not push missing ingredients", variant: "destructive" });
-      },
-    },
-  });
+  const { data: prefsData, isLoading: prefsLoading, error: prefsError, refetch: refetchPrefs } = useListMealPreferences();
+  const { mutateAsync: createPlan, isPending: creatingPlan } = useCreateMealPlan();
+  const { mutateAsync: deletePlanEntry } = useDeleteMealPlanEntry();
 
-  const [picker, setPicker] = useState<{ date: string; mealType: string } | null>(null);
-  const [search, setSearch] = useState("");
-  const [sendingScope, setSendingScope] = useState<string | null>(null);
-  const filtered = recipes.filter((r) => !search.trim() || r.name.toLowerCase().includes(search.toLowerCase()));
+  const plans = plansData?.plans ?? [];
+  const entries = planDetail?.entries ?? [];
+  const prefs = prefsData?.preferences ?? [];
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const today = format(new Date(), "yyyy-MM-dd");
 
-  async function sendMissingForRecipes(recipeIds: string[], scopeKey: string, scopeLabel: string) {
-    const ids = Array.from(new Set(recipeIds));
-    if (ids.length === 0) {
-      toast({ title: "Nothing planned", description: `No recipes planned for ${scopeLabel}.` });
-      return;
-    }
-    setSendingScope(scopeKey);
-    bulkSendingRef.current = true;
-    let added = 0;
-    let alreadyCookable = 0;
-    let failed = 0;
+  async function handleCreatePlan(name: string, ws: string) {
     try {
-      for (const recipeId of ids) {
-        try {
-          const res = await pushMissing.mutateAsync({ data: { recipeId } });
-          if ((res.addedCount ?? 0) > 0) added += res.addedCount ?? 0;
-          else alreadyCookable += 1;
-        } catch {
-          failed += 1;
-        }
-      }
-    } finally {
-      bulkSendingRef.current = false;
-      setSendingScope(null);
+      const res = await createPlan({ data: { name, weekStart: ws } });
+      await qc.invalidateQueries({ queryKey: getListMealPlansQueryKey() });
+      setSelectedPlanId(res.plan.id);
+      toast({ title: `Plan "${name}" created` });
+    } catch {
+      toast({ title: "Failed to create plan", variant: "destructive" });
     }
-    qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
-    cookable.mutate({ data: {} });
-    if (failed && added === 0 && alreadyCookable === 0) {
-      toast({ title: "Failed", description: "Could not send missing ingredients.", variant: "destructive" });
-      return;
-    }
-    const parts: string[] = [];
-    if (added) parts.push(`Added ${added} item${added === 1 ? "" : "s"} to your grocery list`);
-    if (alreadyCookable) parts.push(`${alreadyCookable} already cookable`);
-    if (failed) parts.push(`${failed} failed`);
-    toast({
-      title: added > 0 ? `Sent missing for ${scopeLabel}` : `Already cookable`,
-      description: parts.join(" · ") || "Nothing was missing.",
-    });
   }
 
-  function plannedRecipeIdsForDay(dateStr: string): string[] {
-    return Array.from(
-      new Set(entries.filter((e) => e.scheduledDate === dateStr && e.recipeId).map((e) => e.recipeId!)),
+  async function handleDeleteEntry(entryId: string) {
+    if (!selectedPlanId) return;
+    try {
+      await deletePlanEntry({ id: selectedPlanId, entryId });
+      await qc.invalidateQueries({ queryKey: getGetMealPlanQueryKey(selectedPlanId) });
+    } catch {
+      toast({ title: "Failed to remove entry", variant: "destructive" });
+    }
+  }
+
+  function getEntry(date: string, mealType: MealType): MealPlanEntryItem | undefined {
+    return entries.find(
+      (e) => e.scheduledDate === date && e.mealType === mealType,
     );
-  }
-  const weekRecipeIds = useMemo(
-    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))),
-    [entries],
-  );
-  function plannedRecipeIdsForWeek(): string[] {
-    return weekRecipeIds;
-  }
-
-  function selectRecipe(recipe: Recipe | null, label?: string) {
-    if (!picker) return;
-    upsert.mutate({
-      data: {
-        weekStart: weekStartStr,
-        scheduledDate: picker.date,
-        mealType: picker.mealType as UpsertMealPlanEntryRequestMealType,
-        recipeId: recipe?.id ?? null,
-        recipeName: recipe ? null : label ?? null,
-        servings: recipe?.servings ?? 1,
-      },
-    });
   }
 
   return (
     <div className="flex h-full flex-col">
+      {/* Header */}
       <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-6 py-4">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50">
@@ -247,272 +373,198 @@ export default function MealsPage() {
           </div>
           <div>
             <h1 className="text-base font-semibold text-zinc-900">Meals</h1>
-            <p className="text-xs text-zinc-500">Plan your weekly meals from your saved recipes</p>
+            <p className="text-xs text-zinc-500">Plan your weekly meals and track dietary preferences</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => sendMissingForRecipes(plannedRecipeIdsForWeek(), "week", "this week")}
-            disabled={sendingScope !== null || plannedRecipeIdsForWeek().length === 0}
-            className="flex items-center gap-1.5 rounded-lg border border-green-300 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-50 disabled:opacity-50"
-            title="Send all missing ingredients for this week to your default grocery list"
+            onClick={() => setActiveTab("planner")}
+            className={cn("rounded-lg px-3 py-1.5 text-xs font-medium transition-colors", activeTab === "planner" ? "bg-orange-500 text-white" : "text-zinc-600 hover:bg-zinc-100")}
           >
-            <ShoppingCart className="h-3.5 w-3.5" />
-            {sendingScope === "week" ? "Sending…" : "Send week's missing"}
+            Planner
           </button>
           <button
-            onClick={() => suggest.mutate({ data: { text: "Suggest meals for this week" } })}
-            disabled={suggest.isPending}
-            className="flex items-center gap-1.5 rounded-lg border border-orange-300 px-3 py-1.5 text-xs font-medium text-orange-600 hover:bg-orange-50 disabled:opacity-50"
+            onClick={() => setActiveTab("preferences")}
+            className={cn("rounded-lg px-3 py-1.5 text-xs font-medium transition-colors", activeTab === "preferences" ? "bg-orange-500 text-white" : "text-zinc-600 hover:bg-zinc-100")}
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            {suggest.isPending ? "Thinking…" : "Suggest meals"}
+            Preferences
           </button>
         </div>
       </div>
 
       <div className="flex-1 overflow-auto">
-        <div className="flex items-center justify-between border-b border-zinc-100 bg-white px-6 py-3">
-          <button
-            onClick={() => setWeekStart((w) => addDays(w, -7))}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <p className="text-sm font-medium text-zinc-700">
-            {format(weekStart, "MMM d")} – {format(addDays(weekStart, 6), "MMM d, yyyy")}
-          </p>
-          <button
-            onClick={() => setWeekStart((w) => addDays(w, 7))}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
+        {activeTab === "planner" && (
+          <>
+            {/* Plan selector + week nav */}
+            <div className="flex flex-col gap-3 border-b border-zinc-100 bg-white px-6 py-3 sm:flex-row sm:items-center sm:justify-between">
+              {plansLoading ? (
+                <div className="h-8 w-48 animate-pulse rounded-lg bg-zinc-100" />
+              ) : plansError ? (
+                <button onClick={() => void refetchPlans()} className="text-xs text-red-500 hover:underline">Retry loading plans</button>
+              ) : (
+                <PlanSelector
+                  plans={plans}
+                  selectedId={selectedPlanId}
+                  onSelect={setSelectedPlanId}
+                  onCreate={handleCreatePlan}
+                  creating={creatingPlan}
+                />
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setWeekStart((w) => addDays(w, -7))}
+                  className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <p className="text-sm font-medium text-zinc-700">
+                  {format(weekStart, "MMM d")} – {format(addDays(weekStart, 6), "MMM d, yyyy")}
+                </p>
+                <button
+                  onClick={() => setWeekStart((w) => addDays(w, 7))}
+                  className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
 
-        {planQuery.isLoading ? (
-          <LoadingState label="Loading meal plan…" />
-        ) : planQuery.isError ? (
-          <div className="p-6">
-            <ErrorState message="Failed to load meal plan." onRetry={() => planQuery.refetch()} />
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <div className="min-w-[820px]">
-              <div
-                className="grid border-b border-zinc-100 bg-zinc-50"
-                style={{ gridTemplateColumns: "100px repeat(7, 1fr)" }}
-              >
-                <div className="border-r border-zinc-100 p-3" />
-                {days.map((day) => {
-                  const isToday = isoDate(day) === isoDate(new Date());
-                  const dateStr = isoDate(day);
-                  const dayRecipeIds = plannedRecipeIdsForDay(dateStr);
-                  const dayResolved = dayRecipeIds.every((id) => missingByRecipeId.has(id));
-                  const dayMissing = dayRecipeIds.reduce(
-                    (sum, id) => sum + (missingByRecipeId.get(id) ?? 0),
-                    0,
-                  );
-                  const scopeKey = `day:${dateStr}`;
-                  return (
-                    <div
-                      key={day.toISOString()}
-                      className={cn(
-                        "border-r border-zinc-100 p-2 text-center last:border-r-0",
-                        isToday && "bg-indigo-50",
-                      )}
-                    >
-                      <p className="text-xs font-medium text-zinc-500">{format(day, "EEE")}</p>
-                      <p className={cn("text-sm font-semibold", isToday ? "text-indigo-600" : "text-zinc-800")}>
-                        {format(day, "d")}
-                      </p>
-                      {dayRecipeIds.length > 0 && (
-                        <button
-                          onClick={() => sendMissingForRecipes(dayRecipeIds, scopeKey, format(day, "EEE MMM d"))}
-                          disabled={sendingScope !== null}
-                          className="mt-1 flex w-full items-center justify-center gap-0.5 rounded bg-green-50 px-1 py-0.5 text-[9px] font-semibold text-green-700 hover:bg-green-100 disabled:opacity-50"
-                          title={`Send ${dayMissing} missing ingredient${dayMissing === 1 ? "" : "s"} to your grocery list`}
+            {!selectedPlanId ? (
+              <div className="flex flex-1 items-center justify-center py-24">
+                <EmptyState
+                  icon={<UtensilsCrossed className="h-8 w-8 text-zinc-400" />}
+                  title="No meal plan selected"
+                  description="Create a new meal plan or select an existing one to get started."
+                  className="max-w-sm"
+                />
+              </div>
+            ) : detailLoading ? (
+              <LoadingState label="Loading meal plan…" className="py-20" />
+            ) : (
+              <div className="overflow-x-auto">
+                <div className="min-w-[700px]">
+                  {/* Day headers */}
+                  <div className="grid border-b border-zinc-100 bg-zinc-50" style={{ gridTemplateColumns: "72px repeat(7, 1fr)" }}>
+                    <div className="border-r border-zinc-100 p-3" />
+                    {days.map((day) => {
+                      const ds = format(day, "yyyy-MM-dd");
+                      return (
+                        <div
+                          key={ds}
+                          className={cn("border-r border-zinc-100 p-3 text-center last:border-r-0", ds === today && "bg-orange-50")}
                         >
-                          <ShoppingCart className="h-2.5 w-2.5" />
-                          {sendingScope === scopeKey
-                            ? "…"
-                            : !dayResolved
-                              ? "…"
-                              : dayMissing > 0
-                                ? `+${dayMissing}`
-                                : "Ready"}
-                        </button>
-                      )}
+                          <p className="text-xs font-medium text-zinc-500">{format(day, "EEE")}</p>
+                          <p className={cn("text-sm font-semibold", ds === today ? "text-orange-600" : "text-zinc-800")}>
+                            {format(day, "d")}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Meal rows */}
+                  {MEAL_TYPES.map((mt) => (
+                    <div
+                      key={mt}
+                      className="grid border-b border-zinc-100 last:border-0"
+                      style={{ gridTemplateColumns: "72px repeat(7, 1fr)" }}
+                    >
+                      <div className="flex items-center border-r border-zinc-100 px-3 py-4">
+                        <span className="text-xs font-medium capitalize text-zinc-400">{mt}</span>
+                      </div>
+                      {days.map((day) => {
+                        const ds = format(day, "yyyy-MM-dd");
+                        const entry = getEntry(ds, mt);
+                        return (
+                          <div key={ds} className="border-r border-zinc-100 p-2 last:border-r-0 min-h-[60px]">
+                            {entry ? (
+                              <EntryCell entry={entry} planId={selectedPlanId} onDelete={() => handleDeleteEntry(entry.id)} />
+                            ) : (
+                              <AddEntryCell date={ds} mealType={mt} planId={selectedPlanId} onAdd={(d, m) => setAddEntryTarget({ date: d, mealType: m })} />
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {activeTab === "preferences" && (
+          <div className="px-6 py-6">
+            <div className="mx-auto max-w-2xl space-y-4">
+              <div className="rounded-xl border border-zinc-200 bg-white">
+                <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3">
+                  <div>
+                    <h2 className="text-sm font-semibold text-zinc-800">Dietary preferences & allergies</h2>
+                    <p className="text-xs text-zinc-400 mt-0.5">Used by AI meal suggestions to filter appropriate options</p>
+                  </div>
+                  <button
+                    onClick={() => setShowAddPref(true)}
+                    className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-800 font-medium transition-colors"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add
+                  </button>
+                </div>
+                {showAddPref && (
+                  <div className="p-4 border-b border-zinc-100">
+                    <AddPreferenceForm onClose={() => setShowAddPref(false)} />
+                  </div>
+                )}
+                {prefsLoading ? (
+                  <LoadingState label="Loading preferences…" className="py-8" />
+                ) : prefsError ? (
+                  <ErrorState message="Failed to load preferences." onRetry={() => void refetchPrefs()} />
+                ) : prefs.length === 0 && !showAddPref ? (
+                  <EmptyState
+                    icon={<Tag className="h-5 w-5 text-zinc-400" />}
+                    title="No preferences yet"
+                    description="Add dietary preferences, dislikes, and allergies to personalize meal suggestions."
+                    action={
+                      <button
+                        onClick={() => setShowAddPref(true)}
+                        className="flex items-center gap-1.5 rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600 transition-colors"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add preference
+                      </button>
+                    }
+                    className="py-10"
+                  />
+                ) : (
+                  <div className="flex flex-wrap gap-2 p-5">
+                    {prefs.map((p) => <PreferenceBadge key={p.id} pref={p} />)}
+                  </div>
+                )}
               </div>
 
-              {MEAL_TYPES.map((meal) => (
-                <div
-                  key={meal.id}
-                  className="grid border-b border-zinc-100"
-                  style={{ gridTemplateColumns: "100px repeat(7, 1fr)" }}
-                >
-                  <div className="flex items-center border-r border-zinc-100 px-3 py-4">
-                    <span className="text-xs font-semibold text-zinc-500">{meal.label}</span>
-                  </div>
-                  {days.map((day) => {
-                    const date = isoDate(day);
-                    const entry = entryByKey.get(`${date}|${meal.id}`);
-                    const label = entryLabel(entry);
-                    return (
-                      <div key={date} className="border-r border-zinc-100 p-1.5 last:border-r-0">
-                        {entry ? (
-                          <div className="group relative h-full rounded-lg border border-orange-200 bg-orange-50 p-2 text-left">
-                            <button
-                              onClick={() => setPicker({ date, mealType: meal.id })}
-                              className="block w-full text-left"
-                            >
-                              <p className="line-clamp-2 text-xs font-medium text-orange-900">{label}</p>
-                            </button>
-                            {entry.recipeId && (() => {
-                              const slotMissing = missingByRecipeId.get(entry.recipeId);
-                              const known = slotMissing !== undefined;
-                              const ready = known && slotMissing === 0;
-                              return (
-                                <>
-                                  <div className="mt-1">
-                                    <span
-                                      className={cn(
-                                        "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold",
-                                        ready
-                                          ? "bg-green-100 text-green-700"
-                                          : known
-                                            ? "bg-amber-100 text-amber-700"
-                                            : "bg-zinc-100 text-zinc-500",
-                                      )}
-                                    >
-                                      {ready
-                                        ? "Ready to cook"
-                                        : known
-                                          ? `${slotMissing} missing`
-                                          : "Checking…"}
-                                    </span>
-                                  </div>
-                                  <div className="mt-1 flex flex-wrap gap-1">
-                                    <button
-                                      onClick={() => pushMissing.mutate({ data: { recipeId: entry.recipeId! } })}
-                                      disabled={ready || sendingScope !== null}
-                                      className="flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-700 hover:bg-green-200 disabled:opacity-40"
-                                      title="Send missing ingredients to groceries"
-                                    >
-                                      <ShoppingCart className="h-2.5 w-2.5" />
-                                      List
-                                    </button>
-                                    <button
-                                      onClick={() => pushMissingDoordash.mutate({ data: { recipeId: entry.recipeId! } })}
-                                      disabled={ready || sendingScope !== null}
-                                      className="flex items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 hover:bg-red-200 disabled:opacity-40"
-                                      title="Create DoorDash draft for missing ingredients"
-                                    >
-                                      <Truck className="h-2.5 w-2.5" />
-                                      Order
-                                    </button>
-                                  </div>
-                                </>
-                              );
-                            })()}
-                            <button
-                              onClick={() => remove.mutate({ id: entry.id })}
-                              aria-label="Clear meal"
-                              className="absolute right-1 top-1 rounded p-0.5 text-orange-400 opacity-0 transition-opacity hover:bg-orange-100 hover:text-orange-700 group-hover:opacity-100"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => setPicker({ date, mealType: meal.id })}
-                            className="flex h-full min-h-[52px] w-full items-center justify-center rounded-lg border border-dashed border-zinc-200 text-zinc-300 hover:border-orange-300 hover:text-orange-500"
-                          >
-                            +
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
+              <div className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-800">
+                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-amber-500" />
+                <div>
+                  <p className="font-medium">How preferences work</p>
+                  <p className="text-xs mt-1 text-amber-700">These are factored in by the AI meal suggestion engine. Allergies are treated as hard filters; dislikes and preferences as soft guidance.</p>
                 </div>
-              ))}
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {picker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3">
-              <h3 className="text-sm font-semibold text-zinc-900">
-                Pick a recipe — {format(new Date(picker.date), "EEE MMM d")}, {MEAL_TYPES.find((m) => m.id === picker.mealType)?.label}
-              </h3>
-              <button onClick={() => { setPicker(null); setSearch(""); }} className="rounded p-1 text-zinc-400 hover:bg-zinc-100">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="p-4">
-              <input
-                autoFocus
-                placeholder="Search recipes or type a meal name…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-orange-400 focus:outline-none focus:ring-1 focus:ring-orange-400"
-              />
-              <div className="mt-3 max-h-80 space-y-1 overflow-y-auto">
-                {filtered.length === 0 && search.trim() ? (
-                  <button
-                    onClick={() => selectRecipe(null, search.trim())}
-                    className="flex w-full items-center gap-3 rounded-lg border border-dashed border-orange-300 bg-orange-50/50 px-3 py-3 text-left hover:bg-orange-50"
-                  >
-                    <span className="text-orange-500">+</span>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-zinc-900">Use "{search.trim()}"</p>
-                      <p className="text-xs text-zinc-500">Free-text meal label</p>
-                    </div>
-                  </button>
-                ) : null}
-                {filtered.map((r) => {
-                  const cookable = cookableNames.has(r.name);
-                  return (
-                    <button
-                      key={r.id}
-                      onClick={() => selectRecipe(r)}
-                      className="flex w-full items-center gap-3 rounded-lg border border-zinc-200 px-3 py-3 text-left hover:bg-orange-50"
-                    >
-                      <BookOpen className="h-4 w-4 text-orange-500" />
-                      <div className="flex-1 min-w-0">
-                        <p className="truncate text-sm font-medium text-zinc-900">{r.name}</p>
-                        <p className="truncate text-xs text-zinc-500">
-                          {(r.category ?? "Recipe") + (r.servings ? ` · ${r.servings} servings` : "")}
-                        </p>
-                      </div>
-                      {cookable && (
-                        <span className="rounded-md bg-green-100 px-2 py-0.5 text-[10px] font-semibold text-green-700">
-                          Cookable now
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-                {recipes.length === 0 && !search.trim() && (
-                  <p className="px-3 py-6 text-center text-xs text-zinc-500">
-                    No recipes yet. Type a meal name above to plan a custom meal.
-                  </p>
-                )}
-                {upsert.isPending && (
-                  <div className="flex items-center justify-center gap-2 py-3 text-xs text-zinc-500">
-                    <Loader2 className="h-3 w-3 animate-spin" /> Saving…
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* Add entry modal */}
+      {addEntryTarget && selectedPlanId && (
+        <AddEntryModal
+          {...addEntryTarget}
+          planId={selectedPlanId}
+          onClose={() => setAddEntryTarget(null)}
+          onDone={async () => {
+            setAddEntryTarget(null);
+            await qc.invalidateQueries({ queryKey: getGetMealPlanQueryKey(selectedPlanId) });
+          }}
+        />
       )}
     </div>
   );

@@ -5,7 +5,8 @@
  * LifeFlow AI API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { KidProfileItem } from "./kidProfileItem";
 
-export type DeleteMealPlanEntry200 = {
-  deleted: boolean;
-};
+export interface KidProfileListResponse {
+  kids: KidProfileItem[];
+}

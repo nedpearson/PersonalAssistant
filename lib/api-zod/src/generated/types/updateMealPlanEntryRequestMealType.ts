@@ -6,10 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type UpsertMealPlanEntryRequestMealType =
-  (typeof UpsertMealPlanEntryRequestMealType)[keyof typeof UpsertMealPlanEntryRequestMealType];
+export type UpdateMealPlanEntryRequestMealType =
+  (typeof UpdateMealPlanEntryRequestMealType)[keyof typeof UpdateMealPlanEntryRequestMealType];
 
-export const UpsertMealPlanEntryRequestMealType = {
+export const UpdateMealPlanEntryRequestMealType = {
   breakfast: "breakfast",
   lunch: "lunch",
   dinner: "dinner",

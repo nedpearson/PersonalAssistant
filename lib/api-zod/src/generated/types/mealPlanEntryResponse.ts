@@ -5,8 +5,8 @@
  * LifeFlow AI API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { MealPlanEntry } from "./mealPlanEntry";
+import type { MealPlanEntryItem } from "./mealPlanEntryItem";
 
 export interface MealPlanEntryResponse {
-  entry: MealPlanEntry;
+  entry: MealPlanEntryItem;
 }

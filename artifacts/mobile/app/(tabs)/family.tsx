@@ -4,313 +4,474 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Alert,
   Modal,
   TextInput,
-  Alert,
-  TouchableOpacity,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
-import { useState } from "react";
-import { format } from "date-fns";
+import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useListFamilyMembers,
+  useListKidProfiles,
   useCreateFamilyMember,
-  useUpdateFamilyMember,
   useDeleteFamilyMember,
-  useGetFamilySchedule,
+  useCreateKidProfile,
+  useDeleteKidProfile,
   getListFamilyMembersQueryKey,
-  getGetFamilyScheduleQueryKey,
+  getListKidProfilesQueryKey,
 } from "@workspace/api-client-react";
-import type { FamilyMember } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import type { FamilyMemberItem, KidProfileItem } from "@workspace/api-client-react";
 
-interface FormState {
-  name: string;
-  relationship: string;
-  email: string;
-  phone: string;
+const isIOS = Platform.OS === "ios";
+
+function AddMemberModal({
+  visible,
+  onClose,
+  onDone,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const colors = useColors();
+  const qc = useQueryClient();
+  const { mutateAsync, isPending } = useCreateFamilyMember();
+  const [name, setName] = useState("");
+  const [relationship, setRelationship] = useState("");
+  const [email, setEmail] = useState("");
+
+  async function handleAdd() {
+    if (!name.trim()) return;
+    try {
+      await mutateAsync({ data: { name: name.trim(), relationship: relationship.trim() || undefined, email: email.trim() || undefined } });
+      await qc.invalidateQueries({ queryKey: getListFamilyMembersQueryKey() });
+      setName(""); setRelationship(""); setEmail("");
+      onDone();
+    } catch {
+      Alert.alert("Error", "Failed to add family member.");
+    }
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={isIOS ? "padding" : undefined} style={{ flex: 1 }}>
+        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+          <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Add Family Member</Text>
+            <Pressable onPress={onClose} hitSlop={8}>
+              {isIOS ? <SymbolView name="xmark.circle.fill" size={24} tintColor={colors.mutedForeground} /> : <Feather name="x" size={22} color={colors.mutedForeground} />}
+            </Pressable>
+          </View>
+          <View style={styles.modalBody}>
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Name *</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="Full name"
+              placeholderTextColor={colors.mutedForeground}
+              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+              autoFocus
+            />
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Relationship</Text>
+            <TextInput
+              value={relationship}
+              onChangeText={setRelationship}
+              placeholder="Spouse, parent, sibling…"
+              placeholderTextColor={colors.mutedForeground}
+              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+            />
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Email (optional)</Text>
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              placeholder="email@example.com"
+              placeholderTextColor={colors.mutedForeground}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+            />
+            <Pressable
+              onPress={handleAdd}
+              disabled={isPending || !name.trim()}
+              style={[styles.addBtn, { opacity: isPending || !name.trim() ? 0.5 : 1 }]}
+            >
+              {isPending ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <Text style={styles.addBtnText}>Add Member</Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
 }
-const EMPTY: FormState = { name: "", relationship: "", email: "", phone: "" };
+
+function AddKidModal({
+  visible,
+  onClose,
+  onDone,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const colors = useColors();
+  const qc = useQueryClient();
+  const { mutateAsync, isPending } = useCreateKidProfile();
+  const [name, setName] = useState("");
+  const [school, setSchool] = useState("");
+  const [grade, setGrade] = useState("");
+
+  async function handleAdd() {
+    if (!name.trim()) return;
+    try {
+      await mutateAsync({ data: { name: name.trim(), school: school.trim() || undefined, grade: grade.trim() || undefined } });
+      await qc.invalidateQueries({ queryKey: getListKidProfilesQueryKey() });
+      setName(""); setSchool(""); setGrade("");
+      onDone();
+    } catch {
+      Alert.alert("Error", "Failed to add kid profile.");
+    }
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={isIOS ? "padding" : undefined} style={{ flex: 1 }}>
+        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+          <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Add Kid Profile</Text>
+            <Pressable onPress={onClose} hitSlop={8}>
+              {isIOS ? <SymbolView name="xmark.circle.fill" size={24} tintColor={colors.mutedForeground} /> : <Feather name="x" size={22} color={colors.mutedForeground} />}
+            </Pressable>
+          </View>
+          <View style={styles.modalBody}>
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Name *</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="Kid's name"
+              placeholderTextColor={colors.mutedForeground}
+              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+              autoFocus
+            />
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>School</Text>
+            <TextInput
+              value={school}
+              onChangeText={setSchool}
+              placeholder="School name"
+              placeholderTextColor={colors.mutedForeground}
+              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+            />
+            <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Grade</Text>
+            <TextInput
+              value={grade}
+              onChangeText={setGrade}
+              placeholder="e.g. 3rd, K, 11"
+              placeholderTextColor={colors.mutedForeground}
+              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+            />
+            <Pressable
+              onPress={handleAdd}
+              disabled={isPending || !name.trim()}
+              style={[styles.addBtn, { opacity: isPending || !name.trim() ? 0.5 : 1 }]}
+            >
+              {isPending ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <Text style={styles.addBtnText}>Add Profile</Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+function MemberRow({ member, onDelete }: { member: FamilyMemberItem; onDelete: () => void }) {
+  const colors = useColors();
+  const initials = member.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+
+  return (
+    <View style={[styles.listRow, { borderBottomColor: colors.border }]}>
+      <View style={[styles.avatar, { backgroundColor: "#8b5cf620" }]}>
+        <Text style={[styles.avatarText, { color: "#8b5cf6" }]}>{initials}</Text>
+      </View>
+      <View style={styles.rowContent}>
+        <Text style={[styles.rowTitle, { color: colors.foreground }]}>{member.name}</Text>
+        <Text style={[styles.rowSubtitle, { color: colors.mutedForeground }]}>
+          {[member.relationship, member.email].filter(Boolean).join(" · ") || "No details"}
+        </Text>
+      </View>
+      <Pressable
+        onPress={onDelete}
+        hitSlop={8}
+        style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
+      >
+        {isIOS ? <SymbolView name="trash" size={16} tintColor="#ef4444" /> : <Feather name="trash-2" size={15} color="#ef4444" />}
+      </Pressable>
+    </View>
+  );
+}
+
+function KidRow({ kid, onDelete }: { kid: KidProfileItem; onDelete: () => void }) {
+  const colors = useColors();
+  const initials = kid.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+
+  return (
+    <View style={[styles.listRow, { borderBottomColor: colors.border }]}>
+      <View style={[styles.avatar, { backgroundColor: "#f59e0b20" }]}>
+        <Text style={[styles.avatarText, { color: "#d97706" }]}>{initials}</Text>
+      </View>
+      <View style={styles.rowContent}>
+        <Text style={[styles.rowTitle, { color: colors.foreground }]}>{kid.name}</Text>
+        <Text style={[styles.rowSubtitle, { color: colors.mutedForeground }]}>
+          {kid.school ? `${kid.school}${kid.grade ? ` · Grade ${kid.grade}` : ""}` : "No school info"}
+        </Text>
+      </View>
+      <Pressable
+        onPress={onDelete}
+        hitSlop={8}
+        style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.5 : 1 }]}
+      >
+        {isIOS ? <SymbolView name="trash" size={16} tintColor="#ef4444" /> : <Feather name="trash-2" size={15} color="#ef4444" />}
+      </Pressable>
+    </View>
+  );
+}
 
 export default function FamilyScreen() {
   const colors = useColors();
   const qc = useQueryClient();
-  const list = useListFamilyMembers({ query: { queryKey: getListFamilyMembersQueryKey() } });
-  const members: FamilyMember[] = list.data?.members ?? [];
+  const [showAddMember, setShowAddMember] = useState(false);
+  const [showAddKid, setShowAddKid] = useState(false);
 
-  const scheduleParams = { days: 14, perMember: 3 };
-  const scheduleQ = useGetFamilySchedule(scheduleParams, {
-    query: { queryKey: getGetFamilyScheduleQueryKey(scheduleParams) },
-  });
-  const scheduleEntries = scheduleQ.data?.entries ?? [];
+  const { data: membersData, isLoading: membersLoading, error: membersError, refetch: refetchMembers } = useListFamilyMembers();
+  const { data: kidsData, isLoading: kidsLoading, error: kidsError, refetch: refetchKids } = useListKidProfiles();
+  const { mutateAsync: deleteMember } = useDeleteFamilyMember();
+  const { mutateAsync: deleteKid } = useDeleteKidProfile();
 
-  const invalidate = () => {
-    qc.invalidateQueries({ queryKey: getListFamilyMembersQueryKey() });
-    qc.invalidateQueries({ queryKey: getGetFamilyScheduleQueryKey() });
-  };
+  const members = membersData?.members ?? [];
+  const kids = kidsData?.kids ?? [];
 
-  const create = useCreateFamilyMember({ mutation: { onSuccess: () => { invalidate(); closeModal(); } } });
-  const update = useUpdateFamilyMember({ mutation: { onSuccess: () => { invalidate(); closeModal(); } } });
-  const remove = useDeleteFamilyMember({ mutation: { onSuccess: invalidate } });
-
-  const [modal, setModal] = useState<{ mode: "create" | "edit"; id?: string } | null>(null);
-  const [form, setForm] = useState<FormState>(EMPTY);
-
-  function openCreate() {
-    setForm(EMPTY);
-    setModal({ mode: "create" });
-  }
-  function openEdit(m: FamilyMember) {
-    setForm({
-      name: m.name,
-      relationship: m.relationship ?? "",
-      email: m.email ?? "",
-      phone: m.phone ?? "",
-    });
-    setModal({ mode: "edit", id: m.id });
-  }
-  function closeModal() {
-    setModal(null);
-    setForm(EMPTY);
-  }
-
-  function submit() {
-    const name = form.name.trim();
-    if (!name) {
-      Alert.alert("Name required", "Please enter a name.");
-      return;
-    }
-    const data = {
-      name,
-      relationship: form.relationship.trim() || null,
-      email: form.email.trim() || null,
-      phone: form.phone.trim() || null,
-    };
-    if (modal?.mode === "edit" && modal.id) {
-      update.mutate({ id: modal.id, data });
-    } else {
-      create.mutate({ data });
-    }
-  }
-
-  function confirmDelete(m: FamilyMember) {
-    Alert.alert("Remove family member?", `Remove ${m.name}?`, [
+  function handleDeleteMember(m: FamilyMemberItem) {
+    Alert.alert("Remove member", `Remove "${m.name}" from your family?`, [
       { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => remove.mutate({ id: m.id }) },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await deleteMember({ id: m.id });
+            await qc.invalidateQueries({ queryKey: getListFamilyMembersQueryKey() });
+          } catch {
+            Alert.alert("Error", "Failed to remove member.");
+          }
+        },
+      },
+    ]);
+  }
+
+  function handleDeleteKid(k: KidProfileItem) {
+    Alert.alert("Remove kid profile", `Remove "${k.name}"?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await deleteKid({ id: k.id });
+            await qc.invalidateQueries({ queryKey: getListKidProfilesQueryKey() });
+          } catch {
+            Alert.alert("Error", "Failed to remove profile.");
+          }
+        },
+      },
     ]);
   }
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={[styles.container, { paddingBottom: 110 }]}>
-      <View style={[styles.headerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={styles.headerRow}>
-          <View style={[styles.iconBox, { backgroundColor: "#8b5cf618" }]}>
-            <Feather name="users" size={18} color="#8b5cf6" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.headerTitle, { color: colors.foreground }]}>Family members</Text>
-            <Text style={[styles.headerDesc, { color: colors.mutedForeground }]}>
-              {members.length} {members.length === 1 ? "member" : "members"}
+    <>
+      <ScrollView
+        style={{ backgroundColor: colors.background }}
+        contentContainerStyle={[styles.container, { paddingBottom: 110 }]}
+      >
+        {/* Family members card */}
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.cardHeader}>
+            <Text style={[styles.cardTitle, { color: colors.foreground }]}>Family members</Text>
+            <Text style={[styles.cardCount, { color: colors.mutedForeground }]}>
+              {membersLoading ? "…" : `${members.length} member${members.length !== 1 ? "s" : ""}`}
             </Text>
           </View>
-          <TouchableOpacity onPress={openCreate} style={[styles.addBtn, { borderColor: "#8b5cf6" }]}>
-            <Feather name="user-plus" size={14} color="#8b5cf6" />
-            <Text style={[styles.addBtnText, { color: "#8b5cf6" }]}>Add</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
 
-      {list.isLoading ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
-      ) : members.length === 0 ? (
-        <View style={[styles.empty, { borderColor: colors.border }]}>
-          <View style={[styles.emptyIcon, { backgroundColor: "#8b5cf618" }]}>
-            <Feather name="users" size={26} color="#8b5cf6" />
-          </View>
-          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No family members yet</Text>
-          <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
-            Add family members to use them across calendar events, meal preferences, and tasks.
-          </Text>
-          <TouchableOpacity onPress={openCreate} style={[styles.primaryBtn, { backgroundColor: "#8b5cf6" }]}>
-            <Feather name="user-plus" size={15} color="#fff" />
-            <Text style={styles.primaryBtnText}>Add first member</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        members.map((m) => (
-          <View key={m.id} style={[styles.memberRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[styles.avatar, { backgroundColor: "#8b5cf618" }]}>
-              <Text style={{ color: "#8b5cf6", fontWeight: "700" }}>{m.name.charAt(0).toUpperCase()}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.memberName, { color: colors.foreground }]}>{m.name}</Text>
-              <Text style={[styles.memberSub, { color: colors.mutedForeground }]} numberOfLines={1}>
-                {[m.relationship, m.email, m.phone].filter(Boolean).join(" · ") || "No details"}
-              </Text>
-            </View>
-            <TouchableOpacity onPress={() => openEdit(m)} style={styles.iconBtn}>
-              <Feather name="edit-2" size={15} color={colors.mutedForeground} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => confirmDelete(m)} style={styles.iconBtn}>
-              <Feather name="trash-2" size={15} color="#ef4444" />
-            </TouchableOpacity>
-          </View>
-        ))
-      )}
-
-      {members.length > 0 && (
-        <View style={[styles.scheduleCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.scheduleHeader}>
-            <View style={[styles.iconBox, { backgroundColor: "#4f46e518" }]}>
-              <Feather name="calendar" size={16} color="#4f46e5" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.headerTitle, { color: colors.foreground }]}>Upcoming schedule</Text>
-              <Text style={[styles.headerDesc, { color: colors.mutedForeground }]}>Next 3 events per member · 14 days</Text>
-            </View>
-          </View>
-          {scheduleQ.isLoading ? (
-            <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} />
-          ) : scheduleEntries.length === 0 ? (
-            <Text style={[styles.scheduleEmpty, { color: colors.mutedForeground }]}>
-              No upcoming events tagged to family members yet. Tag members when creating events on the Calendar tab.
-            </Text>
-          ) : (
-            scheduleEntries.map((entry) => (
-              <View key={entry.member.id} style={styles.scheduleMember}>
-                <View style={styles.scheduleMemberRow}>
-                  <View style={[styles.scheduleAvatar, { backgroundColor: "#4f46e518" }]}>
-                    <Text style={{ color: "#4f46e5", fontWeight: "700", fontSize: 12 }}>
-                      {entry.member.name.charAt(0).toUpperCase()}
-                    </Text>
-                  </View>
-                  <Text style={[styles.scheduleMemberName, { color: colors.foreground }]}>{entry.member.name}</Text>
-                  <Text style={[styles.scheduleCount, { color: colors.mutedForeground }]}>
-                    {entry.events.length} event{entry.events.length === 1 ? "" : "s"}
-                  </Text>
-                </View>
-                {entry.events.length === 0 ? (
-                  <Text style={[styles.scheduleNone, { color: colors.mutedForeground }]}>No upcoming events</Text>
-                ) : (
-                  entry.events.slice(0, 3).map((ev) => (
-                    <View key={ev.id} style={styles.scheduleEventRow}>
-                      <View style={[styles.scheduleDot, { backgroundColor: ev.calendarColor ?? "#4f46e5" }]} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.scheduleEventTitle, { color: colors.foreground }]} numberOfLines={1}>
-                          {ev.title}
-                        </Text>
-                        <Text style={[styles.scheduleEventTime, { color: colors.mutedForeground }]} numberOfLines={1}>
-                          {ev.allDay
-                            ? format(new Date(ev.startsAt), "EEE, MMM d") + " · all day"
-                            : format(new Date(ev.startsAt), "EEE, MMM d · h:mm a")}
-                          {ev.location ? ` · ${ev.location}` : ""}
-                        </Text>
-                      </View>
-                    </View>
-                  ))
-                )}
+          {membersLoading ? (
+            <ActivityIndicator size="small" color="#8b5cf6" style={{ paddingVertical: 20 }} />
+          ) : membersError ? (
+            <Pressable onPress={() => void refetchMembers()} style={styles.retryBtn}>
+              <Text style={styles.retryText}>Failed to load. Tap to retry.</Text>
+            </Pressable>
+          ) : members.length === 0 ? (
+            <View style={[styles.emptyBox, { borderColor: colors.border }]}>
+              <View style={[styles.emptyIcon, { backgroundColor: "#8b5cf618" }]}>
+                {isIOS ? <SymbolView name="person.2" size={26} tintColor="#8b5cf6" /> : <Feather name="users" size={24} color="#8b5cf6" />}
               </View>
-            ))
-          )}
-        </View>
-      )}
-
-      <Modal visible={!!modal} animationType="slide" transparent onRequestClose={closeModal}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.background }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-                {modal?.mode === "edit" ? "Edit family member" : "Add family member"}
+              <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No family members yet</Text>
+              <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
+                Add family members to share schedules and tasks.
               </Text>
-              <TouchableOpacity onPress={closeModal}>
-                <Feather name="x" size={22} color={colors.mutedForeground} />
-              </TouchableOpacity>
             </View>
-            <TextInput
-              placeholder="Name"
-              placeholderTextColor={colors.mutedForeground}
-              value={form.name}
-              onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
-              style={[styles.input, { color: colors.foreground, borderColor: colors.border }]}
-            />
-            <TextInput
-              placeholder="Relationship (e.g. Spouse, Daughter)"
-              placeholderTextColor={colors.mutedForeground}
-              value={form.relationship}
-              onChangeText={(v) => setForm((f) => ({ ...f, relationship: v }))}
-              style={[styles.input, { color: colors.foreground, borderColor: colors.border }]}
-            />
-            <TextInput
-              placeholder="Email (optional)"
-              placeholderTextColor={colors.mutedForeground}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              value={form.email}
-              onChangeText={(v) => setForm((f) => ({ ...f, email: v }))}
-              style={[styles.input, { color: colors.foreground, borderColor: colors.border }]}
-            />
-            <TextInput
-              placeholder="Phone (optional)"
-              placeholderTextColor={colors.mutedForeground}
-              keyboardType="phone-pad"
-              value={form.phone}
-              onChangeText={(v) => setForm((f) => ({ ...f, phone: v }))}
-              style={[styles.input, { color: colors.foreground, borderColor: colors.border }]}
-            />
-            <TouchableOpacity
-              onPress={submit}
-              disabled={create.isPending || update.isPending}
-              style={[styles.primaryBtn, { backgroundColor: "#8b5cf6", marginTop: 8 }]}
-            >
-              <Text style={styles.primaryBtnText}>
-                {create.isPending || update.isPending ? "Saving…" : modal?.mode === "edit" ? "Save changes" : "Add member"}
-              </Text>
-            </TouchableOpacity>
-          </View>
+          ) : (
+            members.map((m) => <MemberRow key={m.id} member={m} onDelete={() => handleDeleteMember(m)} />)
+          )}
+
+          <Pressable
+            onPress={() => setShowAddMember(true)}
+            style={({ pressed }) => [styles.addRowBtn, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
+          >
+            {isIOS ? <SymbolView name="person.badge.plus" size={16} tintColor="#8b5cf6" /> : <Feather name="user-plus" size={15} color="#8b5cf6" />}
+            <Text style={styles.addRowBtnText}>Add member</Text>
+          </Pressable>
         </View>
-      </Modal>
-    </ScrollView>
+
+        {/* Kids card */}
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.cardHeader}>
+            <Text style={[styles.cardTitle, { color: colors.foreground }]}>Kids</Text>
+            <Text style={[styles.cardCount, { color: colors.mutedForeground }]}>
+              {kidsLoading ? "…" : `${kids.length} kid${kids.length !== 1 ? "s" : ""}`}
+            </Text>
+          </View>
+
+          {kidsLoading ? (
+            <ActivityIndicator size="small" color="#f59e0b" style={{ paddingVertical: 20 }} />
+          ) : kidsError ? (
+            <Pressable onPress={() => void refetchKids()} style={styles.retryBtn}>
+              <Text style={styles.retryText}>Failed to load. Tap to retry.</Text>
+            </Pressable>
+          ) : kids.length === 0 ? (
+            <View style={[styles.emptyBox, { borderColor: colors.border }]}>
+              <View style={[styles.emptyIcon, { backgroundColor: "#f59e0b18" }]}>
+                {isIOS ? <SymbolView name="figure.2.and.child.holdinghands" size={26} tintColor="#d97706" /> : <Feather name="users" size={24} color="#d97706" />}
+              </View>
+              <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No kid profiles yet</Text>
+              <Text style={[styles.emptyDesc, { color: colors.mutedForeground }]}>
+                Add kid profiles to track school info and schedules.
+              </Text>
+            </View>
+          ) : (
+            kids.map((k) => <KidRow key={k.id} kid={k} onDelete={() => handleDeleteKid(k)} />)
+          )}
+
+          <Pressable
+            onPress={() => setShowAddKid(true)}
+            style={({ pressed }) => [styles.addRowBtn, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}
+          >
+            {isIOS ? <SymbolView name="plus.circle" size={16} tintColor="#d97706" /> : <Feather name="plus-circle" size={15} color="#d97706" />}
+            <Text style={[styles.addRowBtnText, { color: "#d97706" }]}>Add kid profile</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+
+      <AddMemberModal
+        visible={showAddMember}
+        onClose={() => setShowAddMember(false)}
+        onDone={() => setShowAddMember(false)}
+      />
+      <AddKidModal
+        visible={showAddKid}
+        onClose={() => setShowAddKid(false)}
+        onDone={() => setShowAddKid(false)}
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12 },
-  headerCard: { borderWidth: 1, borderRadius: 16, padding: 14 },
-  headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  iconBox: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
-  headerDesc: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  addBtn: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
-  addBtnText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
-  empty: { borderWidth: 1, borderRadius: 14, borderStyle: "dashed", padding: 24, alignItems: "center", gap: 10 },
-  emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
-  emptyTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  container: { padding: 16, gap: 16 },
+  card: { borderWidth: 1, borderRadius: 16, overflow: "hidden" },
+  cardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#e4e4e7",
+  },
+  cardTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  cardCount: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  emptyBox: {
+    borderWidth: 1,
+    borderRadius: 12,
+    borderStyle: "dashed",
+    margin: 16,
+    padding: 24,
+    alignItems: "center",
+    gap: 8,
+  },
+  emptyIcon: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" },
+  emptyTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginTop: 4 },
   emptyDesc: { fontSize: 12, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 18 },
-  primaryBtn: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, justifyContent: "center" },
-  primaryBtnText: { color: "#fff", fontFamily: "Inter_600SemiBold", fontSize: 14 },
-  memberRow: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 12, padding: 12 },
+  listRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   avatar: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  memberName: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  memberSub: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
-  iconBtn: { padding: 8 },
-  modalBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.4)" },
-  modalCard: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, paddingBottom: 30, gap: 8 },
-  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
-  modalTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  input: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 14 },
-  scheduleCard: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
-  scheduleHeader: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 4 },
-  scheduleEmpty: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 18, paddingVertical: 8 },
-  scheduleMember: { gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "rgba(120,120,120,0.12)" },
-  scheduleMemberRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  scheduleAvatar: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  scheduleMemberName: { fontSize: 13, fontFamily: "Inter_600SemiBold", flex: 1 },
-  scheduleCount: { fontSize: 11, fontFamily: "Inter_400Regular" },
-  scheduleNone: { fontSize: 11, fontFamily: "Inter_400Regular", paddingLeft: 36 },
-  scheduleEventRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 36 },
-  scheduleDot: { width: 6, height: 6, borderRadius: 3 },
-  scheduleEventTitle: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  scheduleEventTime: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 1 },
+  avatarText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  rowContent: { flex: 1 },
+  rowTitle: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  rowSubtitle: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  deleteBtn: { padding: 4 },
+  addRowBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  addRowBtnText: { fontSize: 13, fontFamily: "Inter_500Medium", color: "#8b5cf6" },
+  retryBtn: { padding: 20, alignItems: "center" },
+  retryText: { fontSize: 13, color: "#ef4444" },
+  modalContainer: { flex: 1 },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  modalTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
+  modalBody: { padding: 20, gap: 8 },
+  fieldLabel: { fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 8 },
+  input: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+  },
+  addBtn: {
+    backgroundColor: "#8b5cf6",
+    borderRadius: 12,
+    paddingVertical: 13,
+    alignItems: "center",
+    marginTop: 16,
+  },
+  addBtnText: { color: "#fff", fontSize: 15, fontFamily: "Inter_600SemiBold" },
 });

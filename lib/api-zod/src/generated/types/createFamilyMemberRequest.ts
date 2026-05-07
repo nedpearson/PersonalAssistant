@@ -7,15 +7,10 @@
  */
 
 export interface CreateFamilyMemberRequest {
-  /**
-   * @minLength 1
-   * @maxLength 120
-   */
+  /** @minLength 1 */
   name: string;
-  /** @maxLength 32 */
-  relationship?: string | null;
-  /** @maxLength 320 */
-  email?: string | null;
-  /** @maxLength 32 */
-  phone?: string | null;
+  relationship?: string;
+  email?: string;
+  phone?: string;
+  linkedUserId?: string;
 }

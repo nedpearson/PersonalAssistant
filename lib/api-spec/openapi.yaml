@@ -38,10 +38,12 @@ tags:
     description: Google Home / Assistant / Gemini handoff (signed webhook + account linking)
   - name: integrations
     description: Generic external integration webhooks (IFTTT, Zapier)
-  - name: family
-    description: Family members shared across calendar, meals, and tasks
   - name: meals
     description: Meal planning, recipes, and meal-to-DoorDash bridge
+  - name: family
+    description: Family members and kid profiles
+  - name: pantry
+    description: Pantry items, fridge scans, and cookable-recipe detection
 paths:
   /healthz:
     get:
@@ -2951,6 +2953,277 @@ paths:
           description: DoorDash draft created from a similar restaurant
           content: { application/json: { schema: { $ref: "#/components/schemas/OrderSimilarMealResponse" } } }
 
+  # ─── Meal Plans ───────────────────────────────────────────────────────────────
+
+  /meals/plans:
+    get:
+      operationId: listMealPlans
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: List of meal plans
+          content: { application/json: { schema: { $ref: "#/components/schemas/MealPlanListResponse" } } }
+    post:
+      operationId: createMealPlan
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateMealPlanRequest" } } }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/MealPlanResponse" } } }
+        "422": { description: Validation error }
+
+  /meals/plans/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getMealPlan
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Meal plan with entries
+          content: { application/json: { schema: { $ref: "#/components/schemas/MealPlanDetailResponse" } } }
+        "404": { description: Not found }
+    patch:
+      operationId: updateMealPlan
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateMealPlanRequest" } } }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/MealPlanResponse" } } }
+        "404": { description: Not found }
+    delete:
+      operationId: deleteMealPlan
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Deleted
+          content: { application/json: { schema: { $ref: "#/components/schemas/OkResponse" } } }
+        "404": { description: Not found }
+
+  /meals/plans/{id}/entries:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listMealPlanEntries
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Entries for this plan
+          content: { application/json: { schema: { $ref: "#/components/schemas/MealPlanEntryListResponse" } } }
+    post:
+      operationId: createMealPlanEntry
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateMealPlanEntryRequest" } } }
+      responses:
+        "201":
+          description: Entry created
+          content: { application/json: { schema: { $ref: "#/components/schemas/MealPlanEntryResponse" } } }
+        "422": { description: Validation error }
+
+  /meals/plans/{id}/entries/{entryId}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+      - in: path
+        name: entryId
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      operationId: updateMealPlanEntry
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateMealPlanEntryRequest" } } }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/MealPlanEntryResponse" } } }
+        "404": { description: Not found }
+    delete:
+      operationId: deleteMealPlanEntry
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Deleted
+          content: { application/json: { schema: { $ref: "#/components/schemas/OkResponse" } } }
+        "404": { description: Not found }
+
+  # ─── Meal Preferences ─────────────────────────────────────────────────────────
+
+  /meals/preferences:
+    get:
+      operationId: listMealPreferences
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Meal preferences
+          content: { application/json: { schema: { $ref: "#/components/schemas/MealPreferenceListResponse" } } }
+    post:
+      operationId: createMealPreference
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateMealPreferenceRequest" } } }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/MealPreferenceResponse" } } }
+        "422": { description: Validation error }
+
+  /meals/preferences/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      operationId: deleteMealPreference
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Deleted
+          content: { application/json: { schema: { $ref: "#/components/schemas/OkResponse" } } }
+        "404": { description: Not found }
+
+  # ─── Family ───────────────────────────────────────────────────────────────────
+
+  /family/members:
+    get:
+      operationId: listFamilyMembers
+      tags: [family]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Family members
+          content: { application/json: { schema: { $ref: "#/components/schemas/FamilyMemberListResponse" } } }
+    post:
+      operationId: createFamilyMember
+      tags: [family]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateFamilyMemberRequest" } } }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/FamilyMemberResponse" } } }
+        "422": { description: Validation error }
+
+  /family/members/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getFamilyMember
+      tags: [family]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Family member
+          content: { application/json: { schema: { $ref: "#/components/schemas/FamilyMemberResponse" } } }
+        "404": { description: Not found }
+    patch:
+      operationId: updateFamilyMember
+      tags: [family]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateFamilyMemberRequest" } } }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/FamilyMemberResponse" } } }
+        "404": { description: Not found }
+    delete:
+      operationId: deleteFamilyMember
+      tags: [family]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Deleted
+          content: { application/json: { schema: { $ref: "#/components/schemas/OkResponse" } } }
+        "404": { description: Not found }
+
+  /family/kids:
+    get:
+      operationId: listKidProfiles
+      tags: [family]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Kid profiles
+          content: { application/json: { schema: { $ref: "#/components/schemas/KidProfileListResponse" } } }
+    post:
+      operationId: createKidProfile
+      tags: [family]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateKidProfileRequest" } } }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/KidProfileResponse" } } }
+        "422": { description: Validation error }
+
+  /family/kids/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      operationId: updateKidProfile
+      tags: [family]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateKidProfileRequest" } } }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/KidProfileResponse" } } }
+        "404": { description: Not found }
+    delete:
+      operationId: deleteKidProfile
+      tags: [family]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Deleted
+          content: { application/json: { schema: { $ref: "#/components/schemas/OkResponse" } } }
+        "404": { description: Not found }
+
   /pantry/scans:
     get:
       operationId: listFridgeScans
@@ -2991,6 +3264,114 @@ paths:
           description: Scan with detected items
           content: { application/json: { schema: { $ref: "#/components/schemas/FridgeScanWithDetections" } } }
         "404": { description: Scan not found }
+
+  /pantry/scans/{id}/items/{itemId}/confirm:
+    post:
+      operationId: confirmScanItem
+      tags: [pantry]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: itemId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quantity: { type: number }
+                unit: { type: string, nullable: true }
+      responses:
+        "200":
+          description: Confirmed and added to pantry
+          content: { application/json: { schema: { $ref: "#/components/schemas/OkResponse" } } }
+        "404": { description: Scan or item not found }
+
+  /pantry/scans/{id}/items/{itemId}/reject:
+    post:
+      operationId: rejectScanItem
+      tags: [pantry]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: itemId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Item rejected (soft-deleted)
+          content: { application/json: { schema: { $ref: "#/components/schemas/OkResponse" } } }
+        "404": { description: Scan or item not found }
+
+  /pantry/items:
+    get:
+      operationId: listPantryItems
+      tags: [pantry]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: location
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        "200":
+          description: Pantry items
+          content: { application/json: { schema: { $ref: "#/components/schemas/PantryItemListResponse" } } }
+    post:
+      operationId: createPantryItem
+      tags: [pantry]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreatePantryItemRequest" } } }
+      responses:
+        "201":
+          description: Created
+          content: { application/json: { schema: { $ref: "#/components/schemas/PantryItemResponse" } } }
+        "422": { description: Validation error }
+
+  /pantry/items/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      operationId: updatePantryItem
+      tags: [pantry]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdatePantryItemRequest" } } }
+      responses:
+        "200":
+          description: Updated
+          content: { application/json: { schema: { $ref: "#/components/schemas/PantryItemResponse" } } }
+        "404": { description: Not found }
+    delete:
+      operationId: deletePantryItem
+      tags: [pantry]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Deleted
+          content: { application/json: { schema: { $ref: "#/components/schemas/OkResponse" } } }
+        "404": { description: Not found }
 
   /briefing/daily:
     get:
@@ -3382,117 +3763,6 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/OrchestrationSituationAudit" }
 
-  /family/members:
-    get:
-      operationId: listFamilyMembers
-      tags: [family]
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: Family members
-          content: { application/json: { schema: { $ref: "#/components/schemas/ListFamilyMembersResponse" } } }
-    post:
-      operationId: createFamilyMember
-      tags: [family]
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: "#/components/schemas/CreateFamilyMemberRequest" } } }
-      responses:
-        "201":
-          description: Created
-          content: { application/json: { schema: { $ref: "#/components/schemas/FamilyMemberResponse" } } }
-
-  /family/schedule:
-    get:
-      operationId: getFamilySchedule
-      tags: [family]
-      summary: List upcoming events grouped by family member
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - name: days
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 60, default: 14 }
-        - name: perMember
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 10, default: 3 }
-      responses:
-        "200":
-          description: Schedule grouped by family member
-          content: { application/json: { schema: { $ref: "#/components/schemas/FamilyScheduleResponse" } } }
-
-  /family/members/{id}:
-    parameters:
-      - in: path
-        name: id
-        required: true
-        schema: { type: string, format: uuid }
-    patch:
-      operationId: updateFamilyMember
-      tags: [family]
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateFamilyMemberRequest" } } }
-      responses:
-        "200":
-          description: Updated
-          content: { application/json: { schema: { $ref: "#/components/schemas/FamilyMemberResponse" } } }
-        "404": { description: Not found }
-    delete:
-      operationId: deleteFamilyMember
-      tags: [family]
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: Deleted
-          content: { application/json: { schema: { type: object, properties: { deleted: { type: boolean } }, required: [deleted] } } }
-        "404": { description: Not found }
-
-  /meals/plans:
-    get:
-      operationId: getMealPlanForWeek
-      tags: [meals]
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - in: query
-          name: weekStart
-          required: true
-          description: ISO date (YYYY-MM-DD) for the Monday that starts the week
-          schema: { type: string, format: date }
-      responses:
-        "200":
-          description: Meal plan + entries for the week
-          content: { application/json: { schema: { $ref: "#/components/schemas/MealPlanWeekResponse" } } }
-
-  /meals/plans/entries:
-    post:
-      operationId: upsertMealPlanEntry
-      tags: [meals]
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: "#/components/schemas/UpsertMealPlanEntryRequest" } } }
-      responses:
-        "201":
-          description: Created or updated
-          content: { application/json: { schema: { $ref: "#/components/schemas/MealPlanEntryResponse" } } }
-
-  /meals/plans/entries/{id}:
-    parameters:
-      - in: path
-        name: id
-        required: true
-        schema: { type: string, format: uuid }
-    delete:
-      operationId: deleteMealPlanEntry
-      tags: [meals]
-      security: [{ bearerAuth: [] }]
-      responses:
-        "200":
-          description: Deleted
-          content: { application/json: { schema: { type: object, properties: { deleted: { type: boolean } }, required: [deleted] } } }
-        "404": { description: Not found }
 
 components:
   securitySchemes:
@@ -6961,41 +7231,44 @@ components:
       required:
         [generatedAt, horizonHours, timeline, predictions, activeDoordashDrafts, recentSituations]
 
-    FamilyMember:
+    # ─── Family schemas ────────────────────────────────────────────────────────
+
+    FamilyMemberItem:
       type: object
       properties:
         id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
         name: { type: string }
         relationship: { type: string, nullable: true }
         email: { type: string, nullable: true }
         phone: { type: string, nullable: true }
         linkedUserId: { type: string, format: uuid, nullable: true }
-        source: { type: string }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
-      required: [id, name, source, createdAt, updatedAt]
-
-    ListFamilyMembersResponse:
-      type: object
-      properties:
-        members:
-          type: array
-          items: { $ref: "#/components/schemas/FamilyMember" }
-      required: [members]
+      required: [id, userId, name, createdAt, updatedAt]
 
     FamilyMemberResponse:
       type: object
       properties:
-        member: { $ref: "#/components/schemas/FamilyMember" }
+        member: { $ref: "#/components/schemas/FamilyMemberItem" }
       required: [member]
+
+    FamilyMemberListResponse:
+      type: object
+      properties:
+        members:
+          type: array
+          items: { $ref: "#/components/schemas/FamilyMemberItem" }
+      required: [members]
 
     CreateFamilyMemberRequest:
       type: object
       properties:
-        name: { type: string, minLength: 1, maxLength: 120 }
-        relationship: { type: string, maxLength: 32, nullable: true }
-        email: { type: string, maxLength: 320, nullable: true }
-        phone: { type: string, maxLength: 32, nullable: true }
+        name: { type: string, minLength: 1 }
+        relationship: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        linkedUserId: { type: string, format: uuid }
       required: [name]
 
     FamilyScheduleEventItem:
@@ -7033,48 +7306,252 @@ components:
     UpdateFamilyMemberRequest:
       type: object
       properties:
-        name: { type: string, minLength: 1, maxLength: 120 }
-        relationship: { type: string, maxLength: 32, nullable: true }
-        email: { type: string, maxLength: 320, nullable: true }
-        phone: { type: string, maxLength: 32, nullable: true }
+        name: { type: string, minLength: 1 }
+        relationship: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        linkedUserId: { type: string, format: uuid, nullable: true }
 
-    MealPlanEntry:
+    KidProfileItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        familyMemberId: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        birthdate: { type: string, nullable: true }
+        school: { type: string, nullable: true }
+        grade: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, userId, name, createdAt, updatedAt]
+
+    KidProfileResponse:
+      type: object
+      properties:
+        kid: { $ref: "#/components/schemas/KidProfileItem" }
+      required: [kid]
+
+    KidProfileListResponse:
+      type: object
+      properties:
+        kids:
+          type: array
+          items: { $ref: "#/components/schemas/KidProfileItem" }
+      required: [kids]
+
+    CreateKidProfileRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        familyMemberId: { type: string, format: uuid }
+        birthdate: { type: string }
+        school: { type: string }
+        grade: { type: string }
+        notes: { type: string }
+      required: [name]
+
+    UpdateKidProfileRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        familyMemberId: { type: string, format: uuid, nullable: true }
+        birthdate: { type: string, nullable: true }
+        school: { type: string, nullable: true }
+        grade: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+
+    # ─── Meal plan schemas ─────────────────────────────────────────────────────
+
+    MealPlanItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        name: { type: string }
+        weekStart: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, userId, name, weekStart, createdAt, updatedAt]
+
+    MealPlanResponse:
+      type: object
+      properties:
+        plan: { $ref: "#/components/schemas/MealPlanItem" }
+      required: [plan]
+
+    MealPlanListResponse:
+      type: object
+      properties:
+        plans:
+          type: array
+          items: { $ref: "#/components/schemas/MealPlanItem" }
+      required: [plans]
+
+    MealPlanEntryItem:
       type: object
       properties:
         id: { type: string, format: uuid }
         mealPlanId: { type: string, format: uuid }
         recipeId: { type: string, format: uuid, nullable: true }
         recipeName: { type: string, nullable: true }
-        scheduledDate: { type: string, format: date }
+        scheduledDate: { type: string }
         mealType: { type: string }
         servings: { type: integer }
         notes: { type: string, nullable: true }
       required: [id, mealPlanId, scheduledDate, mealType, servings]
 
-    MealPlanWeekResponse:
-      type: object
-      properties:
-        planId: { type: string, format: uuid }
-        weekStart: { type: string, format: date }
-        entries:
-          type: array
-          items: { $ref: "#/components/schemas/MealPlanEntry" }
-      required: [planId, weekStart, entries]
-
     MealPlanEntryResponse:
       type: object
       properties:
-        entry: { $ref: "#/components/schemas/MealPlanEntry" }
+        entry: { $ref: "#/components/schemas/MealPlanEntryItem" }
       required: [entry]
 
-    UpsertMealPlanEntryRequest:
+    MealPlanEntryListResponse:
       type: object
       properties:
-        weekStart: { type: string, format: date }
-        scheduledDate: { type: string, format: date }
-        mealType: { type: string, enum: [breakfast, lunch, dinner, snack] }
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/MealPlanEntryItem" }
+      required: [entries]
+
+    MealPlanDetailResponse:
+      type: object
+      properties:
+        plan: { $ref: "#/components/schemas/MealPlanItem" }
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/MealPlanEntryItem" }
+      required: [plan, entries]
+
+    CreateMealPlanRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        weekStart: { type: string }
+      required: [name, weekStart]
+
+    UpdateMealPlanRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        weekStart: { type: string }
+
+    CreateMealPlanEntryRequest:
+      type: object
+      properties:
+        recipeId: { type: string, format: uuid }
+        scheduledDate: { type: string }
+        mealType:
+          type: string
+          enum: [breakfast, lunch, dinner, snack]
+        servings: { type: integer, minimum: 1 }
+        notes: { type: string }
+      required: [scheduledDate, mealType]
+
+    UpdateMealPlanEntryRequest:
+      type: object
+      properties:
         recipeId: { type: string, format: uuid, nullable: true }
-        recipeName: { type: string, nullable: true, description: "If recipeId is null, free-text label for the planned meal." }
+        scheduledDate: { type: string }
+        mealType:
+          type: string
+          enum: [breakfast, lunch, dinner, snack]
         servings: { type: integer, minimum: 1 }
         notes: { type: string, nullable: true }
-      required: [weekStart, scheduledDate, mealType]
+
+    MealPreferenceItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        familyMemberId: { type: string, format: uuid, nullable: true }
+        label: { type: string }
+        value: { type: string }
+        severity: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, userId, label, value, severity, createdAt, updatedAt]
+
+    MealPreferenceResponse:
+      type: object
+      properties:
+        preference: { $ref: "#/components/schemas/MealPreferenceItem" }
+      required: [preference]
+
+    MealPreferenceListResponse:
+      type: object
+      properties:
+        preferences:
+          type: array
+          items: { $ref: "#/components/schemas/MealPreferenceItem" }
+      required: [preferences]
+
+    CreateMealPreferenceRequest:
+      type: object
+      properties:
+        label: { type: string, minLength: 1 }
+        value: { type: string, minLength: 1 }
+        severity:
+          type: string
+          enum: [preference, dislike, allergy]
+        familyMemberId: { type: string, format: uuid }
+      required: [label, value]
+
+    # ─── Pantry item schemas ───────────────────────────────────────────────────
+
+    PantryItemDetail:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        name: { type: string }
+        normalizedName: { type: string }
+        category: { type: string, nullable: true }
+        location: { type: string }
+        quantity: { type: number }
+        unit: { type: string, nullable: true }
+        expiresOn: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, userId, name, normalizedName, location, quantity, createdAt, updatedAt]
+
+    PantryItemResponse:
+      type: object
+      properties:
+        item: { $ref: "#/components/schemas/PantryItemDetail" }
+      required: [item]
+
+    PantryItemListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PantryItemDetail" }
+      required: [items]
+
+    CreatePantryItemRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        category: { type: string }
+        location:
+          type: string
+          enum: [pantry, fridge, freezer]
+        quantity: { type: number, minimum: 0 }
+        unit: { type: string }
+        expiresOn: { type: string }
+      required: [name]
+
+    UpdatePantryItemRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        category: { type: string, nullable: true }
+        location:
+          type: string
+          enum: [pantry, fridge, freezer]
+        quantity: { type: number, minimum: 0 }
+        unit: { type: string, nullable: true }
+        expiresOn: { type: string, nullable: true }

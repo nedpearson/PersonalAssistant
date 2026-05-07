@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type DeleteFamilyMember200 = {
-  deleted: boolean;
-};
+export interface UpdateMealPlanRequest {
+  /** @minLength 1 */
+  name?: string;
+  weekStart?: string;
+}

@@ -6,12 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface MealPlanEntry {
+export interface MealPlanEntryItem {
   id: string;
   mealPlanId: string;
   recipeId?: string | null;
   recipeName?: string | null;
-  scheduledDate: Date;
+  scheduledDate: string;
   mealType: string;
   servings: number;
   notes?: string | null;

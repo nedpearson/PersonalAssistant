@@ -15,11 +15,21 @@ import {
 import { runMealAgent } from "../services/meals/mealActionAgent";
 import { orderSimilarMeal } from "../services/meals/orderSimilarService";
 import {
-  getMealPlanForWeek,
-  upsertMealPlanEntry,
+  listMealPlans,
+  getMealPlanWithEntries,
+  createMealPlan,
+  updateMealPlan,
+  deleteMealPlan,
+  listMealPlanEntries,
+  createMealPlanEntry,
+  updateMealPlanEntry,
   deleteMealPlanEntry,
-  type MealPlanEntryWithRecipe,
 } from "../services/meals/mealPlanService";
+import {
+  listMealPreferences,
+  createMealPreference,
+  deleteMealPreference,
+} from "../services/meals/mealPreferencesService";
 
 const router: IRouter = Router();
 
@@ -190,87 +200,174 @@ router.post("/meals/order-similar", requireAuth, async (req: AuthRequest, res) =
   res.status(result.status === "draft" ? 201 : 200).json(result);
 });
 
-// ─── Meal plans ────────────────────────────────────────────────────────────
+// ─── Meal Plans ───────────────────────────────────────────────────────────────
 
-const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const mealTypeEnum = z.enum(["breakfast", "lunch", "dinner", "snack"]);
-
-const planQuerySchema = z.object({ weekStart: dateString });
-
-const upsertEntrySchema = z.object({
-  weekStart: dateString,
-  scheduledDate: dateString,
-  mealType: mealTypeEnum,
-  recipeId: z.string().uuid().nullable().optional(),
-  recipeName: z.string().max(255).nullable().optional(),
-  servings: z.number().int().min(1).max(50).optional(),
-  notes: z.string().max(1000).nullable().optional(),
+const createPlanBody = z.object({
+  name: z.string().min(1),
+  weekStart: z.string().min(1),
 });
 
-function serializeEntry(e: MealPlanEntryWithRecipe) {
-  return {
-    id: e.id,
-    mealPlanId: e.mealPlanId,
-    recipeId: e.recipeId,
-    recipeName: e.recipeName,
-    scheduledDate: e.scheduledDate,
-    mealType: e.mealType,
-    servings: e.servings,
-    notes: e.notes,
-  };
-}
+const updatePlanBody = z.object({
+  name: z.string().min(1).optional(),
+  weekStart: z.string().optional(),
+});
+
+const createEntryBody = z.object({
+  recipeId: z.string().uuid().nullable().optional(),
+  scheduledDate: z.string().min(1),
+  mealType: z.enum(["breakfast", "lunch", "dinner", "snack"]),
+  servings: z.number().int().positive().optional(),
+  notes: z.string().nullable().optional(),
+});
+
+const updateEntryBody = z.object({
+  recipeId: z.string().uuid().nullable().optional(),
+  scheduledDate: z.string().optional(),
+  mealType: z.enum(["breakfast", "lunch", "dinner", "snack"]).optional(),
+  servings: z.number().int().positive().optional(),
+  notes: z.string().nullable().optional(),
+});
+
+const dualUuidParam = z.object({ id: z.string().uuid(), entryId: z.string().uuid() });
 
 router.get("/meals/plans", requireAuth, async (req: AuthRequest, res) => {
-  const parsed = planQuerySchema.safeParse(req.query);
-  if (!parsed.success) {
-    res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
-    return;
-  }
-  try {
-    const data = await getMealPlanForWeek(req.userId, parsed.data.weekStart);
-    res.json({
-      planId: data.planId,
-      weekStart: data.weekStart,
-      entries: data.entries.map(serializeEntry),
-    });
-  } catch (err) {
-    req.log.error({ err }, "get meal plan failed");
-    res.status(500).json({ error: "InternalError", message: "Failed to get meal plan" });
-  }
+  const plans = await listMealPlans(req.userId);
+  res.json({ plans });
 });
 
-router.post("/meals/plans/entries", requireAuth, async (req: AuthRequest, res) => {
-  const parsed = upsertEntrySchema.safeParse(req.body);
+router.post("/meals/plans", requireAuth, async (req: AuthRequest, res) => {
+  const parsed = createPlanBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
+    res.status(422).json({ error: "ValidationError", message: parsed.error.message });
     return;
   }
-  try {
-    const entry = await upsertMealPlanEntry(req.userId, parsed.data);
-    res.status(201).json({ entry: serializeEntry(entry) });
-  } catch (err) {
-    req.log.error({ err }, "upsert meal plan entry failed");
-    res.status(500).json({ error: "InternalError", message: "Failed to save meal plan entry" });
-  }
+  const plan = await createMealPlan(req.userId, parsed.data, "web");
+  res.status(201).json({ plan });
 });
 
-router.delete("/meals/plans/entries/:id", requireAuth, async (req: AuthRequest, res) => {
-  const idParsed = z.string().uuid().safeParse(req.params.id);
-  if (!idParsed.success) {
-    res.status(422).json({ error: "InvalidParam", message: "id must be a UUID" });
+router.get("/meals/plans/:id", requireAuth, async (req: AuthRequest, res) => {
+  const id = parseId(req, res);
+  if (!id) return;
+  const result = await getMealPlanWithEntries(req.userId, id);
+  if (!result) {
+    res.status(404).json({ error: "NotFound", message: "Meal plan not found." });
     return;
   }
-  try {
-    const ok = await deleteMealPlanEntry(req.userId, idParsed.data);
-    if (!ok) {
-      res.status(404).json({ error: "NotFound", message: "Entry not found" });
-      return;
-    }
-    res.json({ deleted: true });
-  } catch (err) {
-    req.log.error({ err }, "delete meal plan entry failed");
-    res.status(500).json({ error: "InternalError", message: "Failed to delete entry" });
+  res.json(result);
+});
+
+router.patch("/meals/plans/:id", requireAuth, async (req: AuthRequest, res) => {
+  const id = parseId(req, res);
+  if (!id) return;
+  const parsed = updatePlanBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: parsed.error.message });
+    return;
   }
+  const plan = await updateMealPlan(req.userId, id, parsed.data, "web");
+  if (!plan) {
+    res.status(404).json({ error: "NotFound", message: "Meal plan not found." });
+    return;
+  }
+  res.json({ plan });
+});
+
+router.delete("/meals/plans/:id", requireAuth, async (req: AuthRequest, res) => {
+  const id = parseId(req, res);
+  if (!id) return;
+  const ok = await deleteMealPlan(req.userId, id, "web");
+  if (!ok) {
+    res.status(404).json({ error: "NotFound", message: "Meal plan not found." });
+    return;
+  }
+  res.json({ ok: true });
+});
+
+router.get("/meals/plans/:id/entries", requireAuth, async (req: AuthRequest, res) => {
+  const id = parseId(req, res);
+  if (!id) return;
+  const entries = await listMealPlanEntries(req.userId, id);
+  res.json({ entries });
+});
+
+router.post("/meals/plans/:id/entries", requireAuth, async (req: AuthRequest, res) => {
+  const id = parseId(req, res);
+  if (!id) return;
+  const parsed = createEntryBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: parsed.error.message });
+    return;
+  }
+  const entry = await createMealPlanEntry(req.userId, id, parsed.data, "web");
+  res.status(201).json({ entry });
+});
+
+router.patch("/meals/plans/:id/entries/:entryId", requireAuth, async (req: AuthRequest, res) => {
+  const p = dualUuidParam.safeParse(req.params);
+  if (!p.success) {
+    res.status(422).json({ error: "ValidationError", message: "Invalid id(s)." });
+    return;
+  }
+  const parsed = updateEntryBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: parsed.error.message });
+    return;
+  }
+  const entry = await updateMealPlanEntry(req.userId, p.data.id, p.data.entryId, parsed.data, "web");
+  if (!entry) {
+    res.status(404).json({ error: "NotFound", message: "Entry not found." });
+    return;
+  }
+  res.json({ entry });
+});
+
+router.delete("/meals/plans/:id/entries/:entryId", requireAuth, async (req: AuthRequest, res) => {
+  const p = dualUuidParam.safeParse(req.params);
+  if (!p.success) {
+    res.status(422).json({ error: "ValidationError", message: "Invalid id(s)." });
+    return;
+  }
+  const ok = await deleteMealPlanEntry(req.userId, p.data.id, p.data.entryId, "web");
+  if (!ok) {
+    res.status(404).json({ error: "NotFound", message: "Entry not found." });
+    return;
+  }
+  res.json({ ok: true });
+});
+
+// ─── Meal Preferences ─────────────────────────────────────────────────────────
+
+const createPrefBody = z.object({
+  label: z.string().min(1).max(64),
+  value: z.string().min(1),
+  severity: z.enum(["preference", "dislike", "allergy"]).optional(),
+  familyMemberId: z.string().uuid().nullable().optional(),
+});
+
+router.get("/meals/preferences", requireAuth, async (req: AuthRequest, res) => {
+  const preferences = await listMealPreferences(req.userId);
+  res.json({ preferences });
+});
+
+router.post("/meals/preferences", requireAuth, async (req: AuthRequest, res) => {
+  const parsed = createPrefBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: parsed.error.message });
+    return;
+  }
+  const preference = await createMealPreference(req.userId, parsed.data, "web");
+  res.status(201).json({ preference });
+});
+
+router.delete("/meals/preferences/:id", requireAuth, async (req: AuthRequest, res) => {
+  const id = parseId(req, res);
+  if (!id) return;
+  const ok = await deleteMealPreference(req.userId, id, "web");
+  if (!ok) {
+    res.status(404).json({ error: "NotFound", message: "Preference not found." });
+    return;
+  }
+  res.json({ ok: true });
 });
 
 export default router;

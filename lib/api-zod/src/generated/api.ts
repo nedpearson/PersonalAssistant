@@ -227,21 +227,6 @@ export const ListCalendarEventsResponse = zod.object({
       calendarColor: zod.string().nullish(),
       calendarKind: zod.string().nullish(),
       familyMemberId: zod.string().uuid().nullish(),
-      familyMember: zod
-        .object({
-          id: zod.string().uuid(),
-          name: zod.string(),
-        })
-        .nullish(),
-      familyMembers: zod
-        .array(
-          zod.object({
-            id: zod.string().uuid(),
-            name: zod.string(),
-          }),
-        )
-        .optional()
-        .describe("All family members tagged on this event (primary first)."),
     }),
   ),
 });
@@ -265,12 +250,6 @@ export const CreateCalendarEventBody = zod.object({
     .string()
     .optional()
     .describe("Family member display name to link the event to."),
-  familyMemberIds: zod
-    .array(zod.string().uuid())
-    .optional()
-    .describe(
-      "Family member UUIDs tagged on this event. The first ID becomes the\nprimary `familyMemberId` on the event row; any with an email are\nalso added as attendees. Use this from UI multi-select pickers.\n",
-    ),
   audience: zod.enum(["personal", "family"]).optional(),
   durationMinutes: zod.number().optional(),
 });
@@ -299,21 +278,6 @@ export const GetCalendarEventResponse = zod.object({
       calendarColor: zod.string().nullish(),
       calendarKind: zod.string().nullish(),
       familyMemberId: zod.string().uuid().nullish(),
-      familyMember: zod
-        .object({
-          id: zod.string().uuid(),
-          name: zod.string(),
-        })
-        .nullish(),
-      familyMembers: zod
-        .array(
-          zod.object({
-            id: zod.string().uuid(),
-            name: zod.string(),
-          }),
-        )
-        .optional()
-        .describe("All family members tagged on this event (primary first)."),
     })
     .and(
       zod.object({
@@ -1014,65 +978,17 @@ export const ConvertNoteToTaskParams = zod.object({
 });
 
 /**
- * Runs the note body through the calendar parser. If a start time is
-found (or supplied in the request body), the event is created via the
-calendar agent. If the note is ambiguous (no time), returns
-`status: "needs_datetime"` along with the parsed `suggestedTitle` /
-`suggestedLocation` so the client can prompt the user to pick a time
-and call this endpoint again with `startsAt`.
-
- * @summary Convert a note into a calendar event (parses date/time from the note body)
+ * @summary Placeholder — convert note to calendar event (future phase)
  */
-export const ConvertNoteToEventParams = zod.object({
+export const ConvertNoteToEventPlaceholderParams = zod.object({
   id: zod.coerce.string().uuid(),
 });
 
-export const ConvertNoteToEventBody = zod
-  .object({
-    title: zod.string().nullish(),
-    startsAt: zod.coerce.date().nullish(),
-    endsAt: zod.coerce.date().nullish(),
-    location: zod.string().nullish(),
-    audience: zod.enum(["personal", "family"]).nullish(),
-    durationMinutes: zod.number().nullish(),
-  })
-  .describe(
-    "Optional confirmed slots from the user. When `startsAt` is supplied,\nthe server skips parsing and creates the event directly. Otherwise it\nruns the note body through the parser.\n",
-  );
-
-export const ConvertNoteToEventResponse = zod
-  .object({
-    status: zod.enum(["created", "needs_datetime", "no_calendar"]),
-    spokenReply: zod.string().nullish(),
-    event: zod
-      .object({
-        id: zod.string().uuid(),
-        calendarId: zod.string().uuid(),
-        title: zod.string(),
-        description: zod.string().nullish(),
-        location: zod.string().nullish(),
-        startsAt: zod.coerce.date(),
-        endsAt: zod.coerce.date(),
-        allDay: zod.boolean(),
-        recurrenceRule: zod.string().nullish(),
-        providerEventId: zod.string().nullish(),
-        calendarName: zod.string().nullish(),
-        calendarColor: zod.string().nullish(),
-        calendarKind: zod.string().nullish(),
-        familyMemberId: zod.string().uuid().nullish(),
-      })
-      .nullish(),
-    suggestedTitle: zod.string().nullish(),
-    suggestedStartsAt: zod.coerce.date().nullish(),
-    suggestedEndsAt: zod.coerce.date().nullish(),
-    suggestedLocation: zod.string().nullish(),
-    suggestedAudience: zod.enum(["personal", "family"]).nullish(),
-    suggestedDurationMinutes: zod.number().nullish(),
-    confidence: zod.number().nullish(),
-  })
-  .describe(
-    'Either the event was created (`status: \"created\"`, `event` populated)\nor the parser couldn\'t find a time (`status: \"needs_datetime\"`,\nsuggested\* fields populated for the prompt).\n',
-  );
+export const ConvertNoteToEventPlaceholderResponse = zod.object({
+  ok: zod.boolean(),
+  placeholder: zod.boolean(),
+  message: zod.string(),
+});
 
 /**
  * @summary Placeholder — convert note to grocery item (future phase)
@@ -3002,6 +2918,313 @@ export const OrderSimilarMealResponse = zod.object({
   }),
 });
 
+export const ListMealPlansResponse = zod.object({
+  plans: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      name: zod.string(),
+      weekStart: zod.string(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+export const CreateMealPlanBody = zod.object({
+  name: zod.string().min(1),
+  weekStart: zod.string(),
+});
+
+export const GetMealPlanParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetMealPlanResponse = zod.object({
+  plan: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    name: zod.string(),
+    weekStart: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+  entries: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      mealPlanId: zod.string().uuid(),
+      recipeId: zod.string().uuid().nullish(),
+      recipeName: zod.string().nullish(),
+      scheduledDate: zod.string(),
+      mealType: zod.string(),
+      servings: zod.number(),
+      notes: zod.string().nullish(),
+    }),
+  ),
+});
+
+export const UpdateMealPlanParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateMealPlanBody = zod.object({
+  name: zod.string().min(1).optional(),
+  weekStart: zod.string().optional(),
+});
+
+export const UpdateMealPlanResponse = zod.object({
+  plan: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    name: zod.string(),
+    weekStart: zod.string(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+export const DeleteMealPlanParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteMealPlanResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+export const ListMealPlanEntriesParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const ListMealPlanEntriesResponse = zod.object({
+  entries: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      mealPlanId: zod.string().uuid(),
+      recipeId: zod.string().uuid().nullish(),
+      recipeName: zod.string().nullish(),
+      scheduledDate: zod.string(),
+      mealType: zod.string(),
+      servings: zod.number(),
+      notes: zod.string().nullish(),
+    }),
+  ),
+});
+
+export const CreateMealPlanEntryParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const CreateMealPlanEntryBody = zod.object({
+  recipeId: zod.string().uuid().optional(),
+  scheduledDate: zod.string(),
+  mealType: zod.enum(["breakfast", "lunch", "dinner", "snack"]),
+  servings: zod.number().min(1).optional(),
+  notes: zod.string().optional(),
+});
+
+export const UpdateMealPlanEntryParams = zod.object({
+  id: zod.coerce.string().uuid(),
+  entryId: zod.coerce.string().uuid(),
+});
+
+export const UpdateMealPlanEntryBody = zod.object({
+  recipeId: zod.string().uuid().nullish(),
+  scheduledDate: zod.string().optional(),
+  mealType: zod.enum(["breakfast", "lunch", "dinner", "snack"]).optional(),
+  servings: zod.number().min(1).optional(),
+  notes: zod.string().nullish(),
+});
+
+export const UpdateMealPlanEntryResponse = zod.object({
+  entry: zod.object({
+    id: zod.string().uuid(),
+    mealPlanId: zod.string().uuid(),
+    recipeId: zod.string().uuid().nullish(),
+    recipeName: zod.string().nullish(),
+    scheduledDate: zod.string(),
+    mealType: zod.string(),
+    servings: zod.number(),
+    notes: zod.string().nullish(),
+  }),
+});
+
+export const DeleteMealPlanEntryParams = zod.object({
+  id: zod.coerce.string().uuid(),
+  entryId: zod.coerce.string().uuid(),
+});
+
+export const DeleteMealPlanEntryResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+export const ListMealPreferencesResponse = zod.object({
+  preferences: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      familyMemberId: zod.string().uuid().nullish(),
+      label: zod.string(),
+      value: zod.string(),
+      severity: zod.string(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+export const CreateMealPreferenceBody = zod.object({
+  label: zod.string().min(1),
+  value: zod.string().min(1),
+  severity: zod.enum(["preference", "dislike", "allergy"]).optional(),
+  familyMemberId: zod.string().uuid().optional(),
+});
+
+export const DeleteMealPreferenceParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteMealPreferenceResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+export const ListFamilyMembersResponse = zod.object({
+  members: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      name: zod.string(),
+      relationship: zod.string().nullish(),
+      email: zod.string().nullish(),
+      phone: zod.string().nullish(),
+      linkedUserId: zod.string().uuid().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+export const CreateFamilyMemberBody = zod.object({
+  name: zod.string().min(1),
+  relationship: zod.string().optional(),
+  email: zod.string().optional(),
+  phone: zod.string().optional(),
+  linkedUserId: zod.string().uuid().optional(),
+});
+
+export const GetFamilyMemberParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetFamilyMemberResponse = zod.object({
+  member: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    name: zod.string(),
+    relationship: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    linkedUserId: zod.string().uuid().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+export const UpdateFamilyMemberParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateFamilyMemberBody = zod.object({
+  name: zod.string().min(1).optional(),
+  relationship: zod.string().nullish(),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  linkedUserId: zod.string().uuid().nullish(),
+});
+
+export const UpdateFamilyMemberResponse = zod.object({
+  member: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    name: zod.string(),
+    relationship: zod.string().nullish(),
+    email: zod.string().nullish(),
+    phone: zod.string().nullish(),
+    linkedUserId: zod.string().uuid().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+export const DeleteFamilyMemberParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteFamilyMemberResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+export const ListKidProfilesResponse = zod.object({
+  kids: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      familyMemberId: zod.string().uuid().nullish(),
+      name: zod.string(),
+      birthdate: zod.string().nullish(),
+      school: zod.string().nullish(),
+      grade: zod.string().nullish(),
+      notes: zod.string().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+export const CreateKidProfileBody = zod.object({
+  name: zod.string().min(1),
+  familyMemberId: zod.string().uuid().optional(),
+  birthdate: zod.string().optional(),
+  school: zod.string().optional(),
+  grade: zod.string().optional(),
+  notes: zod.string().optional(),
+});
+
+export const UpdateKidProfileParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateKidProfileBody = zod.object({
+  name: zod.string().min(1).optional(),
+  familyMemberId: zod.string().uuid().nullish(),
+  birthdate: zod.string().nullish(),
+  school: zod.string().nullish(),
+  grade: zod.string().nullish(),
+  notes: zod.string().nullish(),
+});
+
+export const UpdateKidProfileResponse = zod.object({
+  kid: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    familyMemberId: zod.string().uuid().nullish(),
+    name: zod.string(),
+    birthdate: zod.string().nullish(),
+    school: zod.string().nullish(),
+    grade: zod.string().nullish(),
+    notes: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+export const DeleteKidProfileParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeleteKidProfileResponse = zod.object({
+  ok: zod.boolean(),
+});
+
 export const listFridgeScansQueryLimitMax = 50;
 
 export const ListFridgeScansQueryParams = zod.object({
@@ -3081,6 +3304,109 @@ export const GetFridgeScanResponse = zod.object({
       unit: zod.string().nullish(),
     }),
   ),
+});
+
+export const ConfirmScanItemParams = zod.object({
+  id: zod.coerce.string().uuid(),
+  itemId: zod.coerce.string().uuid(),
+});
+
+export const ConfirmScanItemBody = zod.object({
+  quantity: zod.number().optional(),
+  unit: zod.string().nullish(),
+});
+
+export const ConfirmScanItemResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+export const RejectScanItemParams = zod.object({
+  id: zod.coerce.string().uuid(),
+  itemId: zod.coerce.string().uuid(),
+});
+
+export const RejectScanItemResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+export const listPantryItemsQueryLimitMax = 200;
+
+export const ListPantryItemsQueryParams = zod.object({
+  category: zod.coerce.string().optional(),
+  location: zod.coerce.string().optional(),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listPantryItemsQueryLimitMax)
+    .optional(),
+});
+
+export const ListPantryItemsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      userId: zod.string().uuid(),
+      name: zod.string(),
+      normalizedName: zod.string(),
+      category: zod.string().nullish(),
+      location: zod.string(),
+      quantity: zod.number(),
+      unit: zod.string().nullish(),
+      expiresOn: zod.string().nullish(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+export const createPantryItemBodyQuantityMin = 0;
+
+export const CreatePantryItemBody = zod.object({
+  name: zod.string().min(1),
+  category: zod.string().optional(),
+  location: zod.enum(["pantry", "fridge", "freezer"]).optional(),
+  quantity: zod.number().min(createPantryItemBodyQuantityMin).optional(),
+  unit: zod.string().optional(),
+  expiresOn: zod.string().optional(),
+});
+
+export const UpdatePantryItemParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const updatePantryItemBodyQuantityMin = 0;
+
+export const UpdatePantryItemBody = zod.object({
+  name: zod.string().min(1).optional(),
+  category: zod.string().nullish(),
+  location: zod.enum(["pantry", "fridge", "freezer"]).optional(),
+  quantity: zod.number().min(updatePantryItemBodyQuantityMin).optional(),
+  unit: zod.string().nullish(),
+  expiresOn: zod.string().nullish(),
+});
+
+export const UpdatePantryItemResponse = zod.object({
+  item: zod.object({
+    id: zod.string().uuid(),
+    userId: zod.string().uuid(),
+    name: zod.string(),
+    normalizedName: zod.string(),
+    category: zod.string().nullish(),
+    location: zod.string(),
+    quantity: zod.number(),
+    unit: zod.string().nullish(),
+    expiresOn: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+    updatedAt: zod.coerce.date(),
+  }),
+});
+
+export const DeletePantryItemParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const DeletePantryItemResponse = zod.object({
+  ok: zod.boolean(),
 });
 
 export const GetDailyBriefingQueryParams = zod.object({
@@ -4100,180 +4426,4 @@ export const ListRecentSituationsResponse = zod.object({
       }),
     )
     .optional(),
-});
-
-export const ListFamilyMembersResponse = zod.object({
-  members: zod.array(
-    zod.object({
-      id: zod.string().uuid(),
-      name: zod.string(),
-      relationship: zod.string().nullish(),
-      email: zod.string().nullish(),
-      phone: zod.string().nullish(),
-      linkedUserId: zod.string().uuid().nullish(),
-      source: zod.string(),
-      createdAt: zod.coerce.date(),
-      updatedAt: zod.coerce.date(),
-    }),
-  ),
-});
-
-export const createFamilyMemberBodyNameMax = 120;
-
-export const createFamilyMemberBodyRelationshipMax = 32;
-
-export const createFamilyMemberBodyEmailMax = 320;
-
-export const createFamilyMemberBodyPhoneMax = 32;
-
-export const CreateFamilyMemberBody = zod.object({
-  name: zod.string().min(1).max(createFamilyMemberBodyNameMax),
-  relationship: zod
-    .string()
-    .max(createFamilyMemberBodyRelationshipMax)
-    .nullish(),
-  email: zod.string().max(createFamilyMemberBodyEmailMax).nullish(),
-  phone: zod.string().max(createFamilyMemberBodyPhoneMax).nullish(),
-});
-
-/**
- * @summary List upcoming events grouped by family member
- */
-export const getFamilyScheduleQueryDaysDefault = 14;
-export const getFamilyScheduleQueryDaysMax = 60;
-
-export const getFamilyScheduleQueryPerMemberDefault = 3;
-export const getFamilyScheduleQueryPerMemberMax = 10;
-
-export const GetFamilyScheduleQueryParams = zod.object({
-  days: zod.coerce
-    .number()
-    .min(1)
-    .max(getFamilyScheduleQueryDaysMax)
-    .default(getFamilyScheduleQueryDaysDefault),
-  perMember: zod.coerce
-    .number()
-    .min(1)
-    .max(getFamilyScheduleQueryPerMemberMax)
-    .default(getFamilyScheduleQueryPerMemberDefault),
-});
-
-export const GetFamilyScheduleResponse = zod.object({
-  from: zod.coerce.date(),
-  to: zod.coerce.date(),
-  entries: zod.array(
-    zod.object({
-      member: zod.object({
-        id: zod.string().uuid(),
-        name: zod.string(),
-        relationship: zod.string().nullish(),
-        email: zod.string().nullish(),
-        phone: zod.string().nullish(),
-        linkedUserId: zod.string().uuid().nullish(),
-        source: zod.string(),
-        createdAt: zod.coerce.date(),
-        updatedAt: zod.coerce.date(),
-      }),
-      events: zod.array(
-        zod.object({
-          id: zod.string().uuid(),
-          title: zod.string(),
-          startsAt: zod.coerce.date(),
-          endsAt: zod.coerce.date(),
-          allDay: zod.boolean(),
-          location: zod.string().nullish(),
-          calendarName: zod.string().nullish(),
-          calendarColor: zod.string().nullish(),
-        }),
-      ),
-    }),
-  ),
-});
-
-export const UpdateFamilyMemberParams = zod.object({
-  id: zod.coerce.string().uuid(),
-});
-
-export const updateFamilyMemberBodyNameMax = 120;
-
-export const updateFamilyMemberBodyRelationshipMax = 32;
-
-export const updateFamilyMemberBodyEmailMax = 320;
-
-export const updateFamilyMemberBodyPhoneMax = 32;
-
-export const UpdateFamilyMemberBody = zod.object({
-  name: zod.string().min(1).max(updateFamilyMemberBodyNameMax).optional(),
-  relationship: zod
-    .string()
-    .max(updateFamilyMemberBodyRelationshipMax)
-    .nullish(),
-  email: zod.string().max(updateFamilyMemberBodyEmailMax).nullish(),
-  phone: zod.string().max(updateFamilyMemberBodyPhoneMax).nullish(),
-});
-
-export const UpdateFamilyMemberResponse = zod.object({
-  member: zod.object({
-    id: zod.string().uuid(),
-    name: zod.string(),
-    relationship: zod.string().nullish(),
-    email: zod.string().nullish(),
-    phone: zod.string().nullish(),
-    linkedUserId: zod.string().uuid().nullish(),
-    source: zod.string(),
-    createdAt: zod.coerce.date(),
-    updatedAt: zod.coerce.date(),
-  }),
-});
-
-export const DeleteFamilyMemberParams = zod.object({
-  id: zod.coerce.string().uuid(),
-});
-
-export const DeleteFamilyMemberResponse = zod.object({
-  deleted: zod.boolean(),
-});
-
-export const GetMealPlanForWeekQueryParams = zod.object({
-  weekStart: zod
-    .date()
-    .describe("ISO date (YYYY-MM-DD) for the Monday that starts the week"),
-});
-
-export const GetMealPlanForWeekResponse = zod.object({
-  planId: zod.string().uuid(),
-  weekStart: zod.coerce.date(),
-  entries: zod.array(
-    zod.object({
-      id: zod.string().uuid(),
-      mealPlanId: zod.string().uuid(),
-      recipeId: zod.string().uuid().nullish(),
-      recipeName: zod.string().nullish(),
-      scheduledDate: zod.coerce.date(),
-      mealType: zod.string(),
-      servings: zod.number(),
-      notes: zod.string().nullish(),
-    }),
-  ),
-});
-
-export const UpsertMealPlanEntryBody = zod.object({
-  weekStart: zod.coerce.date(),
-  scheduledDate: zod.coerce.date(),
-  mealType: zod.enum(["breakfast", "lunch", "dinner", "snack"]),
-  recipeId: zod.string().uuid().nullish(),
-  recipeName: zod
-    .string()
-    .nullish()
-    .describe("If recipeId is null, free-text label for the planned meal."),
-  servings: zod.number().min(1).optional(),
-  notes: zod.string().nullish(),
-});
-
-export const DeleteMealPlanEntryParams = zod.object({
-  id: zod.coerce.string().uuid(),
-});
-
-export const DeleteMealPlanEntryResponse = zod.object({
-  deleted: zod.boolean(),
 });

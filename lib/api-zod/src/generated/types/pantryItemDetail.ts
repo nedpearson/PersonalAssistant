@@ -6,14 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface FamilyMember {
+export interface PantryItemDetail {
   id: string;
+  userId: string;
   name: string;
-  relationship?: string | null;
-  email?: string | null;
-  phone?: string | null;
-  linkedUserId?: string | null;
-  source: string;
+  normalizedName: string;
+  category?: string | null;
+  location: string;
+  quantity: number;
+  unit?: string | null;
+  expiresOn?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

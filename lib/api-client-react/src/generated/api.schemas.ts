@@ -27,16 +27,6 @@ export interface CalendarListResponse {
   calendars: CalendarItem[];
 }
 
-export type CalendarEventItemFamilyMember = {
-  id: string;
-  name: string;
-} | null;
-
-export type CalendarEventItemFamilyMembersItem = {
-  id: string;
-  name: string;
-};
-
 export interface CalendarEventItem {
   id: string;
   calendarId: string;
@@ -52,9 +42,6 @@ export interface CalendarEventItem {
   calendarColor?: string | null;
   calendarKind?: string | null;
   familyMemberId?: string | null;
-  familyMember?: CalendarEventItemFamilyMember;
-  /** All family members tagged on this event (primary first). */
-  familyMembers?: CalendarEventItemFamilyMembersItem[];
 }
 
 export interface CalendarEventListResponse {
@@ -130,11 +117,6 @@ export interface CreateCalendarEventRequest {
   attendees?: string[];
   /** Family member display name to link the event to. */
   familyMember?: string;
-  /** Family member UUIDs tagged on this event. The first ID becomes the
-primary `familyMemberId` on the event row; any with an email are
-also added as attendees. Use this from UI multi-select pickers.
- */
-  familyMemberIds?: string[];
   audience?: CreateCalendarEventRequestAudience;
   durationMinutes?: number;
 }
@@ -546,67 +528,6 @@ export interface VoiceTranscriptRequest {
 export interface ConvertNoteToTaskResponse {
   task: TaskItem;
   note: NoteItem;
-}
-
-export type ConvertNoteToEventRequestAudience =
-  | (typeof ConvertNoteToEventRequestAudience)[keyof typeof ConvertNoteToEventRequestAudience]
-  | null;
-
-export const ConvertNoteToEventRequestAudience = {
-  personal: "personal",
-  family: "family",
-} as const;
-
-/**
- * Optional confirmed slots from the user. When `startsAt` is supplied,
-the server skips parsing and creates the event directly. Otherwise it
-runs the note body through the parser.
-
- */
-export interface ConvertNoteToEventRequest {
-  title?: string | null;
-  startsAt?: string | null;
-  endsAt?: string | null;
-  location?: string | null;
-  audience?: ConvertNoteToEventRequestAudience;
-  durationMinutes?: number | null;
-}
-
-export type ConvertNoteToEventResponseStatus =
-  (typeof ConvertNoteToEventResponseStatus)[keyof typeof ConvertNoteToEventResponseStatus];
-
-export const ConvertNoteToEventResponseStatus = {
-  created: "created",
-  needs_datetime: "needs_datetime",
-  no_calendar: "no_calendar",
-} as const;
-
-export type ConvertNoteToEventResponseSuggestedAudience =
-  | (typeof ConvertNoteToEventResponseSuggestedAudience)[keyof typeof ConvertNoteToEventResponseSuggestedAudience]
-  | null;
-
-export const ConvertNoteToEventResponseSuggestedAudience = {
-  personal: "personal",
-  family: "family",
-} as const;
-
-/**
- * Either the event was created (`status: "created"`, `event` populated)
-or the parser couldn't find a time (`status: "needs_datetime"`,
-suggested* fields populated for the prompt).
-
- */
-export interface ConvertNoteToEventResponse {
-  status: ConvertNoteToEventResponseStatus;
-  spokenReply?: string | null;
-  event?: CalendarEventItem | null;
-  suggestedTitle?: string | null;
-  suggestedStartsAt?: string | null;
-  suggestedEndsAt?: string | null;
-  suggestedLocation?: string | null;
-  suggestedAudience?: ConvertNoteToEventResponseSuggestedAudience;
-  suggestedDurationMinutes?: number | null;
-  confidence?: number | null;
 }
 
 export interface DoorDashGroceryItem {
@@ -2459,77 +2380,103 @@ export interface OrchestratorSnapshot {
   recentSituations: OrchestratorSnapshotRecentSituationsItem[];
 }
 
-export interface FamilyMember {
+export interface FamilyMemberItem {
   id: string;
+  userId: string;
   name: string;
   relationship?: string | null;
   email?: string | null;
   phone?: string | null;
   linkedUserId?: string | null;
-  source: string;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface ListFamilyMembersResponse {
-  members: FamilyMember[];
+export interface FamilyMemberResponse {
+  member: FamilyMemberItem;
 }
 
-export interface FamilyMemberResponse {
-  member: FamilyMember;
+export interface FamilyMemberListResponse {
+  members: FamilyMemberItem[];
 }
 
 export interface CreateFamilyMemberRequest {
-  /**
-   * @minLength 1
-   * @maxLength 120
-   */
+  /** @minLength 1 */
   name: string;
-  /** @maxLength 32 */
-  relationship?: string | null;
-  /** @maxLength 320 */
-  email?: string | null;
-  /** @maxLength 32 */
-  phone?: string | null;
-}
-
-export interface FamilyScheduleEventItem {
-  id: string;
-  title: string;
-  startsAt: string;
-  endsAt: string;
-  allDay: boolean;
-  location?: string | null;
-  calendarName?: string | null;
-  calendarColor?: string | null;
-}
-
-export interface FamilyScheduleEntry {
-  member: FamilyMember;
-  events: FamilyScheduleEventItem[];
-}
-
-export interface FamilyScheduleResponse {
-  from: string;
-  to: string;
-  entries: FamilyScheduleEntry[];
+  relationship?: string;
+  email?: string;
+  phone?: string;
+  linkedUserId?: string;
 }
 
 export interface UpdateFamilyMemberRequest {
-  /**
-   * @minLength 1
-   * @maxLength 120
-   */
+  /** @minLength 1 */
   name?: string;
-  /** @maxLength 32 */
   relationship?: string | null;
-  /** @maxLength 320 */
   email?: string | null;
-  /** @maxLength 32 */
   phone?: string | null;
+  linkedUserId?: string | null;
 }
 
-export interface MealPlanEntry {
+export interface KidProfileItem {
+  id: string;
+  userId: string;
+  familyMemberId?: string | null;
+  name: string;
+  birthdate?: string | null;
+  school?: string | null;
+  grade?: string | null;
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface KidProfileResponse {
+  kid: KidProfileItem;
+}
+
+export interface KidProfileListResponse {
+  kids: KidProfileItem[];
+}
+
+export interface CreateKidProfileRequest {
+  /** @minLength 1 */
+  name: string;
+  familyMemberId?: string;
+  birthdate?: string;
+  school?: string;
+  grade?: string;
+  notes?: string;
+}
+
+export interface UpdateKidProfileRequest {
+  /** @minLength 1 */
+  name?: string;
+  familyMemberId?: string | null;
+  birthdate?: string | null;
+  school?: string | null;
+  grade?: string | null;
+  notes?: string | null;
+}
+
+export interface MealPlanItem {
+  id: string;
+  userId: string;
+  name: string;
+  weekStart: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MealPlanResponse {
+  plan: MealPlanItem;
+}
+
+export interface MealPlanListResponse {
+  plans: MealPlanItem[];
+}
+
+export interface MealPlanEntryItem {
   id: string;
   mealPlanId: string;
   recipeId?: string | null;
@@ -2540,36 +2487,166 @@ export interface MealPlanEntry {
   notes?: string | null;
 }
 
-export interface MealPlanWeekResponse {
-  planId: string;
-  weekStart: string;
-  entries: MealPlanEntry[];
-}
-
 export interface MealPlanEntryResponse {
-  entry: MealPlanEntry;
+  entry: MealPlanEntryItem;
 }
 
-export type UpsertMealPlanEntryRequestMealType =
-  (typeof UpsertMealPlanEntryRequestMealType)[keyof typeof UpsertMealPlanEntryRequestMealType];
+export interface MealPlanEntryListResponse {
+  entries: MealPlanEntryItem[];
+}
 
-export const UpsertMealPlanEntryRequestMealType = {
+export interface MealPlanDetailResponse {
+  plan: MealPlanItem;
+  entries: MealPlanEntryItem[];
+}
+
+export interface CreateMealPlanRequest {
+  /** @minLength 1 */
+  name: string;
+  weekStart: string;
+}
+
+export interface UpdateMealPlanRequest {
+  /** @minLength 1 */
+  name?: string;
+  weekStart?: string;
+}
+
+export type CreateMealPlanEntryRequestMealType =
+  (typeof CreateMealPlanEntryRequestMealType)[keyof typeof CreateMealPlanEntryRequestMealType];
+
+export const CreateMealPlanEntryRequestMealType = {
   breakfast: "breakfast",
   lunch: "lunch",
   dinner: "dinner",
   snack: "snack",
 } as const;
 
-export interface UpsertMealPlanEntryRequest {
-  weekStart: string;
+export interface CreateMealPlanEntryRequest {
+  recipeId?: string;
   scheduledDate: string;
-  mealType: UpsertMealPlanEntryRequestMealType;
+  mealType: CreateMealPlanEntryRequestMealType;
+  /** @minimum 1 */
+  servings?: number;
+  notes?: string;
+}
+
+export type UpdateMealPlanEntryRequestMealType =
+  (typeof UpdateMealPlanEntryRequestMealType)[keyof typeof UpdateMealPlanEntryRequestMealType];
+
+export const UpdateMealPlanEntryRequestMealType = {
+  breakfast: "breakfast",
+  lunch: "lunch",
+  dinner: "dinner",
+  snack: "snack",
+} as const;
+
+export interface UpdateMealPlanEntryRequest {
   recipeId?: string | null;
-  /** If recipeId is null, free-text label for the planned meal. */
-  recipeName?: string | null;
+  scheduledDate?: string;
+  mealType?: UpdateMealPlanEntryRequestMealType;
   /** @minimum 1 */
   servings?: number;
   notes?: string | null;
+}
+
+export interface MealPreferenceItem {
+  id: string;
+  userId: string;
+  familyMemberId?: string | null;
+  label: string;
+  value: string;
+  severity: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MealPreferenceResponse {
+  preference: MealPreferenceItem;
+}
+
+export interface MealPreferenceListResponse {
+  preferences: MealPreferenceItem[];
+}
+
+export type CreateMealPreferenceRequestSeverity =
+  (typeof CreateMealPreferenceRequestSeverity)[keyof typeof CreateMealPreferenceRequestSeverity];
+
+export const CreateMealPreferenceRequestSeverity = {
+  preference: "preference",
+  dislike: "dislike",
+  allergy: "allergy",
+} as const;
+
+export interface CreateMealPreferenceRequest {
+  /** @minLength 1 */
+  label: string;
+  /** @minLength 1 */
+  value: string;
+  severity?: CreateMealPreferenceRequestSeverity;
+  familyMemberId?: string;
+}
+
+export interface PantryItemDetail {
+  id: string;
+  userId: string;
+  name: string;
+  normalizedName: string;
+  category?: string | null;
+  location: string;
+  quantity: number;
+  unit?: string | null;
+  expiresOn?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PantryItemResponse {
+  item: PantryItemDetail;
+}
+
+export interface PantryItemListResponse {
+  items: PantryItemDetail[];
+}
+
+export type CreatePantryItemRequestLocation =
+  (typeof CreatePantryItemRequestLocation)[keyof typeof CreatePantryItemRequestLocation];
+
+export const CreatePantryItemRequestLocation = {
+  pantry: "pantry",
+  fridge: "fridge",
+  freezer: "freezer",
+} as const;
+
+export interface CreatePantryItemRequest {
+  /** @minLength 1 */
+  name: string;
+  category?: string;
+  location?: CreatePantryItemRequestLocation;
+  /** @minimum 0 */
+  quantity?: number;
+  unit?: string;
+  expiresOn?: string;
+}
+
+export type UpdatePantryItemRequestLocation =
+  (typeof UpdatePantryItemRequestLocation)[keyof typeof UpdatePantryItemRequestLocation];
+
+export const UpdatePantryItemRequestLocation = {
+  pantry: "pantry",
+  fridge: "fridge",
+  freezer: "freezer",
+} as const;
+
+export interface UpdatePantryItemRequest {
+  /** @minLength 1 */
+  name?: string;
+  category?: string | null;
+  location?: UpdatePantryItemRequestLocation;
+  /** @minimum 0 */
+  quantity?: number;
+  unit?: string | null;
+  expiresOn?: string | null;
 }
 
 export type ListCalendarEventsParams = {
@@ -2679,6 +2756,21 @@ export type ListFridgeScansParams = {
   /**
    * @minimum 1
    * @maximum 50
+   */
+  limit?: number;
+};
+
+export type ConfirmScanItemBody = {
+  quantity?: number;
+  unit?: string | null;
+};
+
+export type ListPantryItemsParams = {
+  category?: string;
+  location?: string;
+  /**
+   * @minimum 1
+   * @maximum 200
    */
   limit?: number;
 };
@@ -2796,32 +2888,4 @@ export type ListRecentSituationsParams = {
 
 export type ListRecentSituations200 = {
   items?: OrchestrationSituationAudit[];
-};
-
-export type GetFamilyScheduleParams = {
-  /**
-   * @minimum 1
-   * @maximum 60
-   */
-  days?: number;
-  /**
-   * @minimum 1
-   * @maximum 10
-   */
-  perMember?: number;
-};
-
-export type DeleteFamilyMember200 = {
-  deleted: boolean;
-};
-
-export type GetMealPlanForWeekParams = {
-  /**
-   * ISO date (YYYY-MM-DD) for the Monday that starts the week
-   */
-  weekStart: string;
-};
-
-export type DeleteMealPlanEntry200 = {
-  deleted: boolean;
 };
