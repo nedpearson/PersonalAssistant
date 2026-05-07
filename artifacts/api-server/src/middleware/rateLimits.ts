@@ -1,4 +1,4 @@
-import rateLimit, { type RateLimitRequestHandler } from "express-rate-limit";
+import rateLimit, { ipKeyGenerator, type RateLimitRequestHandler } from "express-rate-limit";
 import type { Request } from "express";
 import type { AuthRequest } from "./requireAuth";
 
@@ -38,7 +38,7 @@ export const chatRateLimiter: RateLimitRequestHandler = rateLimit({
   limit: 20,
   standardHeaders: "draft-7",
   legacyHeaders: false,
-  keyGenerator: (req: Request) => (req as AuthRequest).userId ?? req.ip ?? "unknown",
+  keyGenerator: (req: Request) => (req as AuthRequest).userId ?? ipKeyGenerator(req.ip ?? "unknown"),
   message: {
     error: "TooManyRequests",
     message: "Too many chat requests. Please wait a moment before sending more messages.",
