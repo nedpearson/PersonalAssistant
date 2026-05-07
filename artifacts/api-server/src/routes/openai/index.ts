@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, asc } from "drizzle-orm";
+import { eq, asc, and } from "drizzle-orm";
 import { z } from "zod/v4";
 import { requireAuth, type AuthRequest } from "../../middleware/requireAuth";
 import { db, conversations, messages } from "@workspace/db";
@@ -8,37 +8,47 @@ import { buildUserContext } from "../../services/aiContext";
 
 const router: IRouter = Router();
 
-// GET /openai/conversations — list all conversations
+// GET /openai/conversations — list conversations belonging to the authenticated user
 router.get("/openai/conversations", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
   const all = await db
     .select()
     .from(conversations)
+    .where(eq(conversations.userId, userId))
     .orderBy(asc(conversations.createdAt));
   res.json(all);
 });
 
-// POST /openai/conversations — create a new conversation
+// POST /openai/conversations — create a new conversation for the authenticated user
 const createSchema = z.object({ title: z.string().min(1) });
 
 router.post("/openai/conversations", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(422).json({ error: z.prettifyError(parsed.error) });
     return;
   }
-  const [conv] = await db.insert(conversations).values(parsed.data).returning();
+  const [conv] = await db
+    .insert(conversations)
+    .values({ ...parsed.data, userId })
+    .returning();
   res.status(201).json(conv);
 });
 
-// GET /openai/conversations/:id — get conversation with messages
+// GET /openai/conversations/:id — get conversation with messages (owner only)
 router.get("/openai/conversations/:id", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
   const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(idParam, 10);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const [conv] = await db.select().from(conversations).where(eq(conversations.id, id));
+  const [conv] = await db
+    .select()
+    .from(conversations)
+    .where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
   if (!conv) {
     res.status(404).json({ error: "Not found" });
     return;
@@ -51,28 +61,41 @@ router.get("/openai/conversations/:id", requireAuth, async (req, res) => {
   res.json({ ...conv, messages: msgs });
 });
 
-// DELETE /openai/conversations/:id
+// DELETE /openai/conversations/:id (owner only)
 router.delete("/openai/conversations/:id", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
   const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(idParam, 10);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const [conv] = await db.select().from(conversations).where(eq(conversations.id, id));
+  const [conv] = await db
+    .select()
+    .from(conversations)
+    .where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
   if (!conv) {
     res.status(404).json({ error: "Not found" });
     return;
   }
-  await db.delete(conversations).where(eq(conversations.id, id));
+  await db.delete(conversations).where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
   res.status(204).send();
 });
 
-// GET /openai/conversations/:id/messages
+// GET /openai/conversations/:id/messages (owner only)
 router.get("/openai/conversations/:id/messages", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
   const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(idParam, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [conv] = await db
+    .select()
+    .from(conversations)
+    .where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
+  if (!conv) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
   const msgs = await db
     .select()
     .from(messages)
@@ -81,7 +104,7 @@ router.get("/openai/conversations/:id/messages", requireAuth, async (req, res) =
   res.json(msgs);
 });
 
-// POST /openai/conversations/:id/messages — SSE streaming chat
+// POST /openai/conversations/:id/messages — SSE streaming chat (owner only)
 const sendSchema = z.object({ content: z.string().min(1) });
 
 router.post("/openai/conversations/:id/messages", requireAuth, async (req, res) => {
@@ -96,7 +119,10 @@ router.post("/openai/conversations/:id/messages", requireAuth, async (req, res) 
     return;
   }
 
-  const [conv] = await db.select().from(conversations).where(eq(conversations.id, id));
+  const [conv] = await db
+    .select()
+    .from(conversations)
+    .where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
   if (!conv) { res.status(404).json({ error: "Not found" }); return; }
 
   // Save user message
