@@ -2909,6 +2909,16 @@ paths:
           description: Missing-ingredient count per recipe (recipes not owned by the user are silently dropped)
           content: { application/json: { schema: { $ref: "#/components/schemas/MissingCountsResponse" } } }
 
+  /meals/pantry-staples:
+    get:
+      operationId: listPantryStaples
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Learned pantry staples (ingredients the user usually has on hand)
+          content: { application/json: { schema: { $ref: "#/components/schemas/PantryStaplesResponse" } } }
+
   /meals/missing-to-groceries:
     post:
       operationId: pushMissingToGroceries
@@ -6609,7 +6619,24 @@ components:
           type: array
           description: "Optional allow-list of ingredient names to send. When omitted, all missing items are sent. When provided, only items whose name (case-insensitive, trimmed) appears in the list are sent."
           items: { type: string }
+        recordSkippedAsStaples:
+          type: boolean
+          description: "When true and `onlyNames` is provided, any missing ingredients NOT in `onlyNames` are recorded as learned 'pantry staples' for this user so future previews can pre-uncheck them."
       required: [recipeId]
+    PantryStaple:
+      type: object
+      properties:
+        name: { type: string, description: "Normalized name (lowercase, alnum + spaces). Use to match against missing-ingredient names." }
+        label: { type: string, description: "Original-cased name to render in the UI." }
+        occurrences: { type: integer }
+      required: [name, label, occurrences]
+    PantryStaplesResponse:
+      type: object
+      properties:
+        staples:
+          type: array
+          items: { $ref: "#/components/schemas/PantryStaple" }
+      required: [staples]
     PushMissingToGroceriesResponse:
       type: object
       properties:

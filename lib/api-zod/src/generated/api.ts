@@ -2959,6 +2959,20 @@ export const GetMissingCountsForRecipesResponse = zod.object({
   ),
 });
 
+export const ListPantryStaplesResponse = zod.object({
+  staples: zod.array(
+    zod.object({
+      name: zod
+        .string()
+        .describe(
+          "Normalized name (lowercase, alnum + spaces). Use to match against missing-ingredient names.",
+        ),
+      label: zod.string().describe("Original-cased name to render in the UI."),
+      occurrences: zod.number(),
+    }),
+  ),
+});
+
 export const PushMissingToGroceriesBody = zod.object({
   recipeId: zod.string().uuid(),
   deliveryAddress: zod.string().nullish(),
@@ -2967,6 +2981,12 @@ export const PushMissingToGroceriesBody = zod.object({
     .optional()
     .describe(
       "Optional allow-list of ingredient names to send. When omitted, all missing items are sent. When provided, only items whose name (case-insensitive, trimmed) appears in the list are sent.",
+    ),
+  recordSkippedAsStaples: zod
+    .boolean()
+    .optional()
+    .describe(
+      "When true and `onlyNames` is provided, any missing ingredients NOT in `onlyNames` are recorded as learned 'pantry staples' for this user so future previews can pre-uncheck them.",
     ),
 });
 
@@ -2986,6 +3006,12 @@ export const PushMissingToDoordashBody = zod.object({
     .optional()
     .describe(
       "Optional allow-list of ingredient names to send. When omitted, all missing items are sent. When provided, only items whose name (case-insensitive, trimmed) appears in the list are sent.",
+    ),
+  recordSkippedAsStaples: zod
+    .boolean()
+    .optional()
+    .describe(
+      "When true and `onlyNames` is provided, any missing ingredients NOT in `onlyNames` are recorded as learned 'pantry staples' for this user so future previews can pre-uncheck them.",
     ),
 });
 

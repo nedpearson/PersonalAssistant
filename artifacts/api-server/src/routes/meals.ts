@@ -33,6 +33,7 @@ import {
   createMealPreference,
   deleteMealPreference,
 } from "../services/meals/mealPreferencesService";
+import { listPantryStaples } from "../services/personalization/pantryStaplesService";
 
 const router: IRouter = Router();
 
@@ -141,6 +142,12 @@ const pushBody = z.object({
   recipeId: z.string().uuid(),
   deliveryAddress: z.string().nullable().optional(),
   onlyNames: z.array(z.string()).optional(),
+  recordSkippedAsStaples: z.boolean().optional(),
+});
+
+router.get("/meals/pantry-staples", requireAuth, async (req: AuthRequest, res) => {
+  const staples = await listPantryStaples(req.userId);
+  res.json({ staples });
 });
 
 router.post("/meals/missing-to-groceries", requireAuth, async (req: AuthRequest, res) => {
@@ -151,6 +158,7 @@ router.post("/meals/missing-to-groceries", requireAuth, async (req: AuthRequest,
   }
   const result = await pushMissingToGroceries(req.userId, parsed.data.recipeId, "web", {
     onlyNames: parsed.data.onlyNames ?? null,
+    recordSkippedAsStaples: parsed.data.recordSkippedAsStaples ?? false,
   });
   if (!result) {
     res.status(404).json({ error: "NotFound", message: "Recipe not found." });

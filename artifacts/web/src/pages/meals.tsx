@@ -39,6 +39,8 @@ import {
   getListMealPreferencesQueryKey,
   getListGroceryItemsQueryKey,
   getMissingIngredients,
+  useListPantryStaples,
+  getListPantryStaplesQueryKey,
 } from "@workspace/api-client-react";
 import type {
   MealPlanItem,
@@ -63,6 +65,12 @@ const MEAL_COLORS: Record<MealType, string> = {
   dinner: "bg-indigo-50 text-indigo-700 border-indigo-200",
   snack: "bg-rose-50 text-rose-700 border-rose-200",
 };
+
+// Mirror of server-side `normalizeStapleName` so client-side staple matching
+// uses the exact same key as the learned-preferences row keys.
+function normalizeIngredient(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
 
 const SEVERITY_COLORS: Record<string, string> = {
   preference: "bg-blue-50 text-blue-700",
@@ -518,8 +526,24 @@ export default function MealsPage() {
     selected: Set<string>; // key: `${recipeId}::${normalizedName}`
   } | null>(null);
 
+  // Learned "pantry staples" — ingredients the user has previously unchecked.
+  // We re-fetch every time the preview opens so newly-learned items are
+  // pre-unchecked immediately on subsequent opens.
+  const stapleNamesQuery = useListPantryStaples();
+  const stapleNameSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of stapleNamesQuery.data?.staples ?? []) {
+      set.add(normalizeIngredient(s.name));
+    }
+    return set;
+  }, [stapleNamesQuery.data]);
+
   function selectionKey(recipeId: string, name: string): string {
-    return `${recipeId}::${name.toLowerCase().trim()}`;
+    return `${recipeId}::${normalizeIngredient(name)}`;
+  }
+
+  function isStaple(name: string): boolean {
+    return stapleNameSet.has(normalizeIngredient(name));
   }
 
   async function openSendPreview(recipeIds: string[], scopeLabel: string) {
@@ -529,6 +553,9 @@ export default function MealsPage() {
       return;
     }
     setPreview({ scopeLabel, loading: true, submitting: false, recipes: [], failedCount: 0, selected: new Set() });
+    // Refresh staples in parallel with missing-ingredients lookups so freshly-
+    // learned staples are reflected on the next preview open.
+    const staplesPromise = stapleNamesQuery.refetch();
     const results = await Promise.all(
       ids.map(async (id) => {
         try {
@@ -539,13 +566,22 @@ export default function MealsPage() {
         }
       }),
     );
+    const stapleResult = await staplesPromise;
+    const stapleSet = new Set<string>();
+    for (const s of stapleResult.data?.staples ?? []) {
+      stapleSet.add(normalizeIngredient(s.name));
+    }
     const recipesOut: PreviewRecipe[] = [];
     const selected = new Set<string>();
     let failedCount = 0;
     for (const r of results) {
       if (!r.ok) { failedCount += 1; continue; }
       recipesOut.push({ recipeId: r.data.recipeId, recipeName: r.data.recipeName, missing: r.data.missing });
-      for (const m of r.data.missing) selected.add(selectionKey(r.data.recipeId, m.name));
+      // Pre-uncheck any item the user has previously marked as a staple.
+      for (const m of r.data.missing) {
+        if (stapleSet.has(normalizeIngredient(m.name))) continue;
+        selected.add(selectionKey(r.data.recipeId, m.name));
+      }
     }
     setPreview({ scopeLabel, loading: false, submitting: false, recipes: recipesOut, failedCount, selected });
   }
@@ -583,19 +619,22 @@ export default function MealsPage() {
       const onlyNames = r.missing
         .map((m) => m.name)
         .filter((n) => preview.selected.has(selectionKey(r.recipeId, n)));
-      if (onlyNames.length === 0) {
-        // Nothing selected for this recipe — skip the API call entirely.
-        continue;
-      }
+      // Even when nothing is selected we still call the API so the server
+      // can learn the user's "you usually have this" staples from the
+      // unchecked items. The empty-allow-list path returns nothing_missing
+      // and adds 0 grocery rows.
       try {
-        const res = await pushMissing.mutateAsync({ data: { recipeId: r.recipeId, onlyNames } });
+        const res = await pushMissing.mutateAsync({
+          data: { recipeId: r.recipeId, onlyNames, recordSkippedAsStaples: true },
+        });
         if ((res.addedCount ?? 0) > 0) added += res.addedCount ?? 0;
-        else alreadyCookable += 1;
+        else if (onlyNames.length > 0) alreadyCookable += 1;
       } catch {
         failed += 1;
       }
     }
     qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+    qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
     cookable.mutate({ data: {} });
     setPreview(null);
     if (failed && added === 0 && alreadyCookable === 0) {
@@ -1086,6 +1125,7 @@ export default function MealsPage() {
                           {r.missing.map((m) => {
                             const k = selectionKey(r.recipeId, m.name);
                             const checked = preview.selected.has(k);
+                            const staple = isStaple(m.name);
                             return (
                               <li key={k}>
                                 <label className="flex cursor-pointer items-center gap-2 px-3 py-2 hover:bg-zinc-50">
@@ -1095,7 +1135,17 @@ export default function MealsPage() {
                                     onChange={() => togglePreviewItem(r.recipeId, m.name)}
                                     className="h-4 w-4 rounded border-zinc-300 text-orange-500 focus:ring-orange-400"
                                   />
-                                  <span className="flex-1 text-sm text-zinc-800">{m.name}</span>
+                                  <span className="flex-1 text-sm text-zinc-800">
+                                    {m.name}
+                                    {staple ? (
+                                      <span
+                                        className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700"
+                                        title="Learned from previous previews. Manage on the Memory page."
+                                      >
+                                        you usually have this
+                                      </span>
+                                    ) : null}
+                                  </span>
                                   <span className="text-xs text-zinc-500">
                                     {m.quantity}
                                     {m.unit ? ` ${m.unit}` : ""}

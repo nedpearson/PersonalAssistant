@@ -17,6 +17,7 @@ import {
   invalidateMissingCountsCache,
   setCachedMissingCounts,
 } from "./missingCountsCache";
+import { recordPantryStaples } from "../personalization/pantryStaplesService";
 
 /**
  * Returns the set of normalized ingredient names already staged for this
@@ -227,7 +228,7 @@ export async function pushMissingToGroceries(
   userId: string,
   recipeId: string,
   source: "web" | "mobile" | "siri" | "ai" | "google" | "system" = "web",
-  opts: { onlyNames?: string[] | null } = {},
+  opts: { onlyNames?: string[] | null; recordSkippedAsStaples?: boolean } = {},
 ): Promise<PushToGroceriesResult | null> {
   const data = await getMissingForRecipe(userId, recipeId);
   if (!data) return null;
@@ -245,6 +246,20 @@ export async function pushMissingToGroceries(
   const filteredMissing = allow === null
     ? data.missing
     : data.missing.filter((m) => allow.has(m.name.toLowerCase().trim()));
+  // When the caller opts in (preview UI), treat anything the user explicitly
+  // unchecked as a learned "pantry staple" so future previews start with it
+  // pre-unchecked. Fire-and-forget — never blocks or fails the request.
+  if (opts.recordSkippedAsStaples && allow !== null) {
+    const skipped = data.missing
+      .filter((m) => !allow.has(m.name.toLowerCase().trim()))
+      .map((m) => m.name);
+    if (skipped.length > 0) {
+      void recordPantryStaples(userId, skipped, {
+        source: "explicit",
+        rowSource: source === "ai" || source === "google" ? "system" : source,
+      });
+    }
+  }
   if (filteredMissing.length === 0) {
     return {
       status: "nothing_missing",

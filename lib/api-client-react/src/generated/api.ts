@@ -186,6 +186,7 @@ import type {
   OrderSimilarMealResponse,
   PantryItemListResponse,
   PantryItemResponse,
+  PantryStaplesResponse,
   ParseDoorDashOrderRequest,
   ParseGroceryPhraseRequest,
   ParseGroceryPhraseResponse,
@@ -11777,6 +11778,74 @@ export const useGetMissingCountsForRecipes = <
 > => {
   return useMutation(getGetMissingCountsForRecipesMutationOptions(options));
 };
+
+export const getListPantryStaplesUrl = () => {
+  return `/api/meals/pantry-staples`;
+};
+
+export const listPantryStaples = async (
+  options?: RequestInit,
+): Promise<PantryStaplesResponse> => {
+  return customFetch<PantryStaplesResponse>(getListPantryStaplesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListPantryStaplesQueryKey = () => {
+  return [`/api/meals/pantry-staples`] as const;
+};
+
+export const getListPantryStaplesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listPantryStaples>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listPantryStaples>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListPantryStaplesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listPantryStaples>>
+  > = ({ signal }) => listPantryStaples({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listPantryStaples>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListPantryStaplesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listPantryStaples>>
+>;
+export type ListPantryStaplesQueryError = ErrorType<unknown>;
+
+export function useListPantryStaples<
+  TData = Awaited<ReturnType<typeof listPantryStaples>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listPantryStaples>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListPantryStaplesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 export const getPushMissingToGroceriesUrl = () => {
   return `/api/meals/missing-to-groceries`;

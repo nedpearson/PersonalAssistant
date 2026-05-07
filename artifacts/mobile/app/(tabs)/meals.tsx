@@ -31,6 +31,8 @@ import {
   getListRecipesQueryKey,
   getListGroceryItemsQueryKey,
   getMissingIngredients,
+  useListPantryStaples,
+  getListPantryStaplesQueryKey,
 } from "@workspace/api-client-react";
 import type {
   MealPlanEntryItem,
@@ -292,8 +294,26 @@ export default function MealsScreen() {
     selected: Set<string>;
   } | null>(null);
 
+  function normalizeIngredient(s: string): string {
+    return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  }
+
   function selectionKey(recipeId: string, name: string): string {
-    return `${recipeId}::${name.toLowerCase().trim()}`;
+    return `${recipeId}::${normalizeIngredient(name)}`;
+  }
+
+  // Learned "pantry staples" — items the user previously unchecked. We
+  // pre-uncheck them on subsequent previews and show a hint badge.
+  const stapleNamesQuery = useListPantryStaples();
+  const stapleNameSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of stapleNamesQuery.data?.staples ?? []) {
+      set.add(normalizeIngredient(s.name));
+    }
+    return set;
+  }, [stapleNamesQuery.data]);
+  function isStaple(name: string): boolean {
+    return stapleNameSet.has(normalizeIngredient(name));
   }
 
   function plannedRecipeIdsForDay(dateStr: string): string[] {
@@ -316,6 +336,7 @@ export default function MealsScreen() {
       return;
     }
     setPreview({ scopeLabel, loading: true, submitting: false, recipes: [], failedCount: 0, selected: new Set() });
+    const staplesPromise = stapleNamesQuery.refetch();
     const results = await Promise.all(
       ids.map(async (id) => {
         try {
@@ -326,13 +347,21 @@ export default function MealsScreen() {
         }
       }),
     );
+    const stapleResult = await staplesPromise;
+    const stapleSet = new Set<string>();
+    for (const s of stapleResult.data?.staples ?? []) {
+      stapleSet.add(normalizeIngredient(s.name));
+    }
     const recipesOut: PreviewRecipe[] = [];
     const selected = new Set<string>();
     let failedCount = 0;
     for (const r of results) {
       if (!r.ok) { failedCount += 1; continue; }
       recipesOut.push({ recipeId: r.data.recipeId, recipeName: r.data.recipeName, missing: r.data.missing });
-      for (const m of r.data.missing) selected.add(selectionKey(r.data.recipeId, m.name));
+      for (const m of r.data.missing) {
+        if (stapleSet.has(normalizeIngredient(m.name))) continue;
+        selected.add(selectionKey(r.data.recipeId, m.name));
+      }
     }
     setPreview({ scopeLabel, loading: false, submitting: false, recipes: recipesOut, failedCount, selected });
   }
@@ -369,16 +398,21 @@ export default function MealsScreen() {
       const onlyNames = r.missing
         .map((m) => m.name)
         .filter((n) => preview.selected.has(selectionKey(r.recipeId, n)));
-      if (onlyNames.length === 0) continue;
+      // Always send — empty `onlyNames` still lets the server learn staples
+      // from the unchecked items. The empty-allow-list path returns
+      // nothing_missing and adds 0 grocery rows.
       try {
-        const res = await pushMissing.mutateAsync({ data: { recipeId: r.recipeId, onlyNames } });
+        const res = await pushMissing.mutateAsync({
+          data: { recipeId: r.recipeId, onlyNames, recordSkippedAsStaples: true },
+        });
         if ((res.addedCount ?? 0) > 0) added += res.addedCount ?? 0;
-        else alreadyCookable += 1;
+        else if (onlyNames.length > 0) alreadyCookable += 1;
       } catch {
         failed += 1;
       }
     }
     qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+    qc.invalidateQueries({ queryKey: getListPantryStaplesQueryKey() });
     cookable.mutate({ data: {} });
     setPreview(null);
     if (failed && added === 0 && alreadyCookable === 0) {
@@ -816,6 +850,7 @@ export default function MealsScreen() {
                       {r.missing.map((m) => {
                         const k = selectionKey(r.recipeId, m.name);
                         const checked = preview.selected.has(k);
+                        const staple = isStaple(m.name);
                         return (
                           <TouchableOpacity
                             key={k}
@@ -825,9 +860,18 @@ export default function MealsScreen() {
                             <View style={[styles.previewCheckbox, checked && { backgroundColor: "#16a34a", borderColor: "#16a34a" }]}>
                               {checked ? <Feather name="check" size={12} color="#fff" /> : null}
                             </View>
-                            <Text style={[styles.previewItemName, { color: colors.foreground }]} numberOfLines={1}>
-                              {m.name}
-                            </Text>
+                            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}>
+                              <Text style={[styles.previewItemName, { color: colors.foreground }]} numberOfLines={1}>
+                                {m.name}
+                              </Text>
+                              {staple ? (
+                                <View style={{ backgroundColor: "#dcfce7", borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1 }}>
+                                  <Text style={{ color: "#166534", fontSize: 9, fontFamily: "Inter_600SemiBold" }}>
+                                    you usually have this
+                                  </Text>
+                                </View>
+                              ) : null}
+                            </View>
                             <Text style={[styles.previewItemMeta, { color: colors.mutedForeground }]}>
                               {m.quantity}{m.unit ? ` ${m.unit}` : ""}
                               {m.inPantry && m.pantryQuantity != null ? ` · pantry: ${m.pantryQuantity}` : ""}

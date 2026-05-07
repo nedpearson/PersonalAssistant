@@ -285,6 +285,8 @@ export * from "./orderSimilarMealResponseStatus";
 export * from "./pantryItemDetail";
 export * from "./pantryItemListResponse";
 export * from "./pantryItemResponse";
+export * from "./pantryStaple";
+export * from "./pantryStaplesResponse";
 export * from "./parsedDoorDashOrder";
 export * from "./parsedDoorDashOrderItem";
 export * from "./parsedGroceryItem";
