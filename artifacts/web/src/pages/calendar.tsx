@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameMonth, isToday, isSameDay, addMonths, subMonths } from "date-fns";
 import {
   useSyncCalendar,
@@ -7,7 +7,9 @@ import {
   useListFamilyMembers,
   useGetCalendarEvent,
   useCreateCalendarEvent,
+  useUpdateCalendarEvent,
   getListCalendarEventsQueryKey,
+  getGetCalendarEventQueryKey,
   getGetFamilyScheduleQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -53,13 +55,19 @@ interface CreateEventFormState {
   familyMemberIds: string[];
 }
 
+function pad(n: number) {
+  return String(n).padStart(2, "0");
+}
+
+function dateToLocalInput(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function defaultStartsAt(): string {
   const d = new Date();
   d.setMinutes(d.getMinutes() + 60 - (d.getMinutes() % 15));
   d.setSeconds(0, 0);
-  // datetime-local needs YYYY-MM-DDTHH:MM in local time
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return dateToLocalInput(d);
 }
 
 const EMPTY_EVENT_FORM: CreateEventFormState = {
@@ -72,29 +80,73 @@ const EMPTY_EVENT_FORM: CreateEventFormState = {
   familyMemberIds: [],
 };
 
-function CreateEventModal({
+interface EditingEvent {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  location: string | null;
+  description: string | null;
+  calendarId: string;
+  familyMemberId: string | null;
+}
+
+function EventFormModal({
   open,
+  editing,
   onClose,
-  onCreated,
+  onSaved,
 }: {
   open: boolean;
+  editing: EditingEvent | null;
   onClose: () => void;
-  onCreated: () => void;
+  onSaved: () => void;
 }) {
   const { toast } = useToast();
   const calendarsQ = useListCalendars();
   const familyQ = useListFamilyMembers();
   const calendars = calendarsQ.data?.calendars ?? [];
   const family = familyQ.data?.members ?? [];
+  const isEdit = !!editing;
   const [form, setForm] = useState<CreateEventFormState>(EMPTY_EVENT_FORM);
+  const [pendingConfirm, setPendingConfirm] = useState<string | null>(null);
+  const qc = useQueryClient();
+
+  // Hydrate form when opening for a specific event (or reset for create).
+  useEffect(() => {
+    if (!open) return;
+    setPendingConfirm(null);
+    if (editing) {
+      const start = new Date(editing.startsAt);
+      const end = new Date(editing.endsAt);
+      const dur = Math.max(5, Math.round((end.getTime() - start.getTime()) / 60000) || 60);
+      setForm({
+        title: editing.title,
+        startsAt: dateToLocalInput(start),
+        durationMinutes: dur,
+        location: editing.location ?? "",
+        description: editing.description ?? "",
+        calendarId: editing.calendarId,
+        familyMemberIds: editing.familyMemberId ? [editing.familyMemberId] : [],
+      });
+    } else {
+      setForm(EMPTY_EVENT_FORM);
+    }
+  }, [open, editing]);
+
+  function close() {
+    setForm(EMPTY_EVENT_FORM);
+    setPendingConfirm(null);
+    onClose();
+  }
 
   const create = useCreateCalendarEvent({
     mutation: {
       onSuccess: (res) => {
         if (res.event) {
           toast({ title: "Event created", description: res.event.title ?? undefined });
-          onCreated();
-          setForm(EMPTY_EVENT_FORM);
+          onSaved();
+          close();
         } else {
           toast({
             title: "More info needed",
@@ -104,6 +156,28 @@ function CreateEventModal({
         }
       },
       onError: () => toast({ title: "Failed", description: "Could not create event", variant: "destructive" }),
+    },
+  });
+
+  const update = useUpdateCalendarEvent({
+    mutation: {
+      onSuccess: (res, vars) => {
+        if (res.status === "needs_confirmation") {
+          setPendingConfirm(
+            res.spokenReply ?? "This event has attendees. Confirm rescheduling?",
+          );
+          return;
+        }
+        if (res.event) {
+          toast({ title: "Event updated", description: res.event.title ?? undefined });
+          if (vars?.id) {
+            qc.invalidateQueries({ queryKey: getGetCalendarEventQueryKey(vars.id) });
+          }
+          onSaved();
+          close();
+        }
+      },
+      onError: () => toast({ title: "Failed", description: "Could not update event", variant: "destructive" }),
     },
   });
 
@@ -118,13 +192,28 @@ function CreateEventModal({
     }));
   }
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
+  function submit(confirmed = false) {
     const title = form.title.trim();
     if (!title) return;
     const startsAt = new Date(form.startsAt);
     if (Number.isNaN(startsAt.getTime())) {
       toast({ title: "Invalid date", variant: "destructive" });
+      return;
+    }
+    if (isEdit && editing) {
+      update.mutate({
+        id: editing.id,
+        data: {
+          title,
+          startsAt: startsAt.toISOString(),
+          durationMinutes: form.durationMinutes,
+          calendarId: form.calendarId || undefined,
+          location: form.location.trim(),
+          description: form.description.trim(),
+          familyMemberIds: form.familyMemberIds,
+          confirmed: confirmed || undefined,
+        },
+      });
       return;
     }
     create.mutate({
@@ -140,14 +229,17 @@ function CreateEventModal({
       },
     });
   }
+  const pending = create.isPending || update.isPending;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <form
-        onSubmit={submit}
+        onSubmit={(e) => { e.preventDefault(); submit(false); }}
         className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl"
       >
-        <h3 className="mb-4 text-base font-semibold text-zinc-900">New event</h3>
+        <h3 className="mb-4 text-base font-semibold text-zinc-900">
+          {isEdit ? "Edit event" : "New event"}
+        </h3>
         <div className="space-y-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-600">Title *</label>
@@ -244,20 +336,43 @@ function CreateEventModal({
             />
           </div>
         </div>
+        {pendingConfirm && (
+          <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            <p className="font-medium">Confirm reschedule</p>
+            <p className="mt-1">{pendingConfirm}</p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingConfirm(null)}
+                className="rounded px-2 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => submit(true)}
+                className="rounded bg-amber-600 px-3 py-1 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                {pending ? "Saving…" : "Yes, reschedule"}
+              </button>
+            </div>
+          </div>
+        )}
         <div className="mt-5 flex justify-end gap-2">
           <button
             type="button"
-            onClick={() => { setForm(EMPTY_EVENT_FORM); onClose(); }}
+            onClick={close}
             className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
           >
             Cancel
           </button>
           <button
             type="submit"
-            disabled={create.isPending}
+            disabled={pending}
             className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
           >
-            {create.isPending ? "Creating…" : "Create event"}
+            {pending ? "Saving…" : isEdit ? "Save changes" : "Create event"}
           </button>
         </div>
       </form>
@@ -265,7 +380,15 @@ function CreateEventModal({
   );
 }
 
-function EventDetailPanel({ event, onClose }: { event: CalendarEventItem; onClose: () => void }) {
+function EventDetailPanel({
+  event,
+  onClose,
+  onEdit,
+}: {
+  event: CalendarEventItem;
+  onClose: () => void;
+  onEdit: (e: EditingEvent) => void;
+}) {
   const start = new Date(event.startsAt);
   const end = new Date(event.endsAt);
   const detailQ = useGetCalendarEvent(event.id);
@@ -274,11 +397,33 @@ function EventDetailPanel({ event, onClose }: { event: CalendarEventItem; onClos
   const attendees = detail?.attendees ?? [];
   const familyMember = detail?.familyMember ?? null;
 
+  function handleEdit() {
+    const source = detail ?? event;
+    onEdit({
+      id: source.id,
+      title: source.title,
+      startsAt: source.startsAt,
+      endsAt: source.endsAt,
+      location: source.location ?? null,
+      description: source.description ?? detail?.description ?? null,
+      calendarId: source.calendarId,
+      familyMemberId: source.familyMember?.id ?? source.familyMemberId ?? null,
+    });
+  }
+
   return (
     <div className="fixed inset-y-0 right-0 z-30 w-80 border-l border-zinc-200 bg-white shadow-xl flex flex-col">
       <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
         <span className="text-sm font-semibold text-zinc-800">Event details</span>
-        <button onClick={onClose} className="text-zinc-400 hover:text-zinc-700 text-lg leading-none">&times;</button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleEdit}
+            className="rounded border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+          >
+            Edit
+          </button>
+          <button onClick={onClose} className="text-zinc-400 hover:text-zinc-700 text-lg leading-none">&times;</button>
+        </div>
       </div>
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
         <div>
@@ -372,7 +517,8 @@ function EventDetailPanel({ event, onClose }: { event: CalendarEventItem; onClos
 export default function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedEvent, setSelectedEvent] = useState<CalendarEventItem | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<EditingEvent | null>(null);
 
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
@@ -442,7 +588,7 @@ export default function CalendarPage() {
             <span className="text-xs text-zinc-400">Loading…</span>
           )}
           <button
-            onClick={() => setCreateOpen(true)}
+            onClick={() => { setEditing(null); setFormOpen(true); }}
             className="flex items-center gap-1.5 rounded-lg border border-indigo-600 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
           >
             + New event
@@ -457,11 +603,11 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      <CreateEventModal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        onCreated={() => {
-          setCreateOpen(false);
+      <EventFormModal
+        open={formOpen}
+        editing={editing}
+        onClose={() => { setFormOpen(false); setEditing(null); }}
+        onSaved={() => {
           qc.invalidateQueries({ queryKey: getListCalendarEventsQueryKey() });
           qc.invalidateQueries({ queryKey: getGetFamilyScheduleQueryKey() });
         }}
@@ -532,6 +678,10 @@ export default function CalendarPage() {
           <EventDetailPanel
             event={selectedEvent}
             onClose={() => setSelectedEvent(null)}
+            onEdit={(e) => {
+              setEditing(e);
+              setFormOpen(true);
+            }}
           />
         )}
       </div>

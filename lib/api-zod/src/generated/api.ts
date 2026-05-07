@@ -341,6 +341,124 @@ export const GetCalendarEventResponse = zod.object({
 });
 
 /**
+ * Updates an event's title / time / location / family-member tags.
+When the event has any attendees and the start or end time changes,
+the request must include `confirmed: true` (mirroring the voice
+`reschedule_event` confirmation gate). Without it the endpoint
+returns `200 { status: "needs_confirmation" }` and the client
+should re-submit with `confirmed: true`.
+
+ * @summary Edit or reschedule an existing calendar event
+ */
+export const UpdateCalendarEventParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const UpdateCalendarEventBody = zod
+  .object({
+    title: zod.string().optional(),
+    description: zod.string().nullish(),
+    location: zod.string().nullish(),
+    startsAt: zod.coerce.date().optional(),
+    endsAt: zod.coerce.date().optional(),
+    durationMinutes: zod
+      .number()
+      .optional()
+      .describe("Used to derive endsAt when startsAt is set without endsAt."),
+    allDay: zod.boolean().optional(),
+    calendarId: zod.string().uuid().optional(),
+    familyMemberIds: zod
+      .array(zod.string().uuid())
+      .optional()
+      .describe(
+        "Replaces the event's primary family-member tag. The first ID is\nstored on the event row; pass an empty array to clear the tag.\n",
+      ),
+    confirmed: zod
+      .boolean()
+      .optional()
+      .describe(
+        "Required (true) when the event has attendees and the start\/end\ntime is being changed. Mirrors the voice `reschedule_event`\nconfirmation gate.\n",
+      ),
+  })
+  .describe(
+    "Patch payload for an existing event. Every field is optional —\nonly included fields are updated. To clear `location` \/ `description`\nsend an empty string. To clear the family-member tag send\n`familyMemberIds: []`.\n",
+  );
+
+export const UpdateCalendarEventResponse = zod
+  .object({
+    event: zod
+      .object({
+        id: zod.string().uuid(),
+        calendarId: zod.string().uuid(),
+        title: zod.string(),
+        description: zod.string().nullish(),
+        location: zod.string().nullish(),
+        startsAt: zod.coerce.date(),
+        endsAt: zod.coerce.date(),
+        allDay: zod.boolean(),
+        recurrenceRule: zod.string().nullish(),
+        providerEventId: zod.string().nullish(),
+        calendarName: zod.string().nullish(),
+        calendarColor: zod.string().nullish(),
+        calendarKind: zod.string().nullish(),
+        familyMemberId: zod.string().uuid().nullish(),
+        familyMember: zod
+          .object({
+            id: zod.string().uuid(),
+            name: zod.string(),
+          })
+          .nullish(),
+        familyMembers: zod
+          .array(
+            zod.object({
+              id: zod.string().uuid(),
+              name: zod.string(),
+            }),
+          )
+          .optional()
+          .describe("All family members tagged on this event (primary first)."),
+      })
+      .and(
+        zod.object({
+          attendees: zod.array(
+            zod.object({
+              id: zod.string().uuid(),
+              email: zod.string(),
+              displayName: zod.string().nullish(),
+              response: zod.string(),
+              isOrganizer: zod.boolean(),
+            }),
+          ),
+          familyMember: zod
+            .object({
+              id: zod.string().uuid(),
+              name: zod.string(),
+            })
+            .nullish(),
+        }),
+      )
+      .nullish(),
+    navigation: zod
+      .object({
+        waze: zod.string().nullable(),
+        googleMaps: zod.string().nullable(),
+      })
+      .nullish(),
+    google: zod
+      .object({
+        pushed: zod.boolean(),
+        providerEventId: zod.string().nullable(),
+        error: zod.string().nullable(),
+      })
+      .nullish(),
+    status: zod.enum(["updated", "needs_confirmation"]).nullish(),
+    spokenReply: zod.string().nullish(),
+  })
+  .describe(
+    'Either `event` is present (updated successfully), or\n`status=\"needs_confirmation\"` indicating the caller must re-submit\nthe same payload with `confirmed: true` because attendees would be\naffected by a time change.\n',
+  );
+
+/**
  * @summary Delete a calendar event
  */
 export const DeleteCalendarEventParams = zod.object({

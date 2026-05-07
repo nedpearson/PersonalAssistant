@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { format, isToday, isSameDay, addDays, startOfWeek } from "date-fns";
 import { useColors } from "@/hooks/useColors";
 import * as Linking from "expo-linking";
@@ -21,6 +21,7 @@ import {
   useListFamilyMembers,
   useGetCalendarEvent,
   useCreateCalendarEvent,
+  useUpdateCalendarEvent,
   getGetCalendarEventQueryKey,
   getListCalendarEventsQueryKey,
   getListFamilyMembersQueryKey,
@@ -79,7 +80,27 @@ function WeekStrip({
   );
 }
 
-function EventCard({ event, expanded, onToggle }: { event: CalendarEventItem; expanded: boolean; onToggle: () => void }) {
+interface EditingEvent {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  location: string | null;
+  calendarId: string;
+  familyMemberId: string | null;
+}
+
+function EventCard({
+  event,
+  expanded,
+  onToggle,
+  onEdit,
+}: {
+  event: CalendarEventItem;
+  expanded: boolean;
+  onToggle: () => void;
+  onEdit: (e: EditingEvent) => void;
+}) {
   const colors = useColors();
   const accent = event.calendarColor ?? colors.primary;
   const start = new Date(event.startsAt);
@@ -159,29 +180,91 @@ function EventCard({ event, expanded, onToggle }: { event: CalendarEventItem; ex
             ))}
           </View>
         ) : null}
+        {expanded ? (
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+            <Pressable
+              onPress={() => {
+                const source = detail ?? event;
+                onEdit({
+                  id: source.id,
+                  title: source.title,
+                  startsAt: source.startsAt,
+                  endsAt: source.endsAt,
+                  location: source.location ?? null,
+                  calendarId: source.calendarId,
+                  familyMemberId:
+                    source.familyMember?.id ?? source.familyMemberId ?? null,
+                });
+              }}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 6,
+                borderWidth: 1,
+                borderColor: "#4f46e5",
+              }}
+            >
+              <Text style={{ color: "#4f46e5", fontSize: 12, fontWeight: "600" }}>Edit</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
 }
 
-function CreateEventModal({
+function EventFormModal({
   visible,
   defaultDate,
+  editing,
   onClose,
-  onCreated,
+  onSaved,
 }: {
   visible: boolean;
   defaultDate: Date;
+  editing: EditingEvent | null;
   onClose: () => void;
-  onCreated: () => void;
+  onSaved: () => void;
 }) {
   const colors = useColors();
+  const isEdit = !!editing;
+  const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [hours, setHours] = useState("9");
   const [minutes, setMinutes] = useState("00");
   const [duration, setDuration] = useState("60");
   const [location, setLocation] = useState("");
   const [familyIds, setFamilyIds] = useState<string[]>([]);
+  const [baseDate, setBaseDate] = useState<Date>(defaultDate);
+
+  // Hydrate per opened event (or reset for create).
+  useEffect(() => {
+    if (!visible) return;
+    if (editing) {
+      const start = new Date(editing.startsAt);
+      const end = new Date(editing.endsAt);
+      setTitle(editing.title);
+      setHours(String(start.getHours()));
+      setMinutes(String(start.getMinutes()).padStart(2, "0"));
+      const dur = Math.max(5, Math.round((end.getTime() - start.getTime()) / 60000) || 60);
+      setDuration(String(dur));
+      setLocation(editing.location ?? "");
+      setFamilyIds(editing.familyMemberId ? [editing.familyMemberId] : []);
+      setBaseDate(start);
+    } else {
+      setTitle("");
+      setHours("9");
+      setMinutes("00");
+      setDuration("60");
+      setLocation("");
+      setFamilyIds([]);
+      setBaseDate(defaultDate);
+    }
+  }, [visible, editing, defaultDate]);
+
+  function close() {
+    onClose();
+  }
 
   const familyQ = useListFamilyMembers(
     { query: { queryKey: getListFamilyMembersQueryKey() } },
@@ -192,10 +275,8 @@ function CreateEventModal({
     mutation: {
       onSuccess: (res) => {
         if (res.event) {
-          setTitle("");
-          setLocation("");
-          setFamilyIds([]);
-          onCreated();
+          onSaved();
+          close();
         } else {
           Alert.alert("More info needed", res.spokenReply ?? "Please add more details.");
         }
@@ -204,11 +285,41 @@ function CreateEventModal({
     },
   });
 
+  const update = useUpdateCalendarEvent({
+    mutation: {
+      onSuccess: (res, vars) => {
+        if (res.status === "needs_confirmation") {
+          Alert.alert(
+            "Confirm reschedule",
+            res.spokenReply ?? "This event has attendees. Confirm rescheduling?",
+            [
+              { text: "Back", style: "cancel" },
+              {
+                text: "Yes, reschedule",
+                style: "destructive",
+                onPress: () => submit(true),
+              },
+            ],
+          );
+          return;
+        }
+        if (res.event) {
+          if (vars?.id) {
+            qc.invalidateQueries({ queryKey: getGetCalendarEventQueryKey(vars.id) });
+          }
+          onSaved();
+          close();
+        }
+      },
+      onError: () => Alert.alert("Failed", "Could not update event."),
+    },
+  });
+
   function toggleFamily(id: string) {
     setFamilyIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   }
 
-  function submit() {
+  function submit(confirmed = false) {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
       Alert.alert("Missing title", "Please enter an event title.");
@@ -217,8 +328,22 @@ function CreateEventModal({
     const h = Math.min(23, Math.max(0, parseInt(hours, 10) || 0));
     const m = Math.min(59, Math.max(0, parseInt(minutes, 10) || 0));
     const dur = Math.min(1440, Math.max(5, parseInt(duration, 10) || 60));
-    const startsAt = new Date(defaultDate);
+    const startsAt = new Date(baseDate);
     startsAt.setHours(h, m, 0, 0);
+    if (isEdit && editing) {
+      update.mutate({
+        id: editing.id,
+        data: {
+          title: trimmedTitle,
+          startsAt: startsAt.toISOString(),
+          durationMinutes: dur,
+          location: location.trim(),
+          familyMemberIds: familyIds,
+          confirmed: confirmed || undefined,
+        },
+      });
+      return;
+    }
     create.mutate({
       data: {
         title: trimmedTitle,
@@ -230,18 +355,21 @@ function CreateEventModal({
       },
     });
   }
+  const pending = create.isPending || update.isPending;
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-          <TouchableOpacity onPress={onClose}>
+          <TouchableOpacity onPress={close}>
             <Text style={{ color: colors.mutedForeground, fontSize: 16 }}>Cancel</Text>
           </TouchableOpacity>
-          <Text style={{ fontSize: 17, fontFamily: "Inter_600SemiBold", color: colors.foreground }}>New event</Text>
-          <TouchableOpacity onPress={submit} disabled={create.isPending}>
-            <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600", opacity: create.isPending ? 0.5 : 1 }}>
-              {create.isPending ? "…" : "Save"}
+          <Text style={{ fontSize: 17, fontFamily: "Inter_600SemiBold", color: colors.foreground }}>
+            {isEdit ? "Edit event" : "New event"}
+          </Text>
+          <TouchableOpacity onPress={() => submit(false)} disabled={pending}>
+            <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600", opacity: pending ? 0.5 : 1 }}>
+              {pending ? "…" : "Save"}
             </Text>
           </TouchableOpacity>
         </View>
@@ -258,7 +386,7 @@ function CreateEventModal({
           </View>
           <View>
             <Text style={{ fontSize: 12, fontWeight: "600", color: colors.mutedForeground, marginBottom: 6 }}>
-              DATE · {format(defaultDate, "EEE, MMM d")}
+              DATE · {format(baseDate, "EEE, MMM d")}
             </Text>
             <View style={{ flexDirection: "row", gap: 8 }}>
               <View style={{ flex: 1 }}>
@@ -346,7 +474,8 @@ export default function CalendarScreen() {
   const colors = useColors();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<EditingEvent | null>(null);
   const qc = useQueryClient();
 
   const weekStart = startOfWeek(selectedDate);
@@ -377,7 +506,7 @@ export default function CalendarScreen() {
         </Text>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Pressable
-            onPress={() => setCreateOpen(true)}
+            onPress={() => { setEditing(null); setFormOpen(true); }}
             style={[styles.syncBtn, { backgroundColor: "#4f46e5" }]}
           >
             <Text style={styles.syncBtnText}>+ New</Text>
@@ -394,12 +523,12 @@ export default function CalendarScreen() {
         </View>
       </View>
 
-      <CreateEventModal
-        visible={createOpen}
+      <EventFormModal
+        visible={formOpen}
         defaultDate={selectedDate}
-        onClose={() => setCreateOpen(false)}
-        onCreated={() => {
-          setCreateOpen(false);
+        editing={editing}
+        onClose={() => { setFormOpen(false); setEditing(null); }}
+        onSaved={() => {
           qc.invalidateQueries({ queryKey: getListCalendarEventsQueryKey() });
           qc.invalidateQueries({ queryKey: getGetFamilyScheduleQueryKey() });
         }}
@@ -442,6 +571,7 @@ export default function CalendarScreen() {
               event={ev}
               expanded={expandedId === ev.id}
               onToggle={() => setExpandedId(expandedId === ev.id ? null : ev.id)}
+              onEdit={(e) => { setEditing(e); setFormOpen(true); }}
             />
           ))
         )}

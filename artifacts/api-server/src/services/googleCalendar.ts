@@ -97,6 +97,10 @@ export async function updateEvent(
       headers: { "Content-Type": "application/json" },
     },
   );
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Google Calendar updateEvent failed: ${res.status} ${body.slice(0, 300)}`);
+  }
   return await res.json() as GCalEvent;
 }
 

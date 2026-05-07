@@ -13,7 +13,10 @@ import {
   addAttendeeToEvent,
   createCalendar,
   getCalendarOwnedByUser,
+  updateEvent,
 } from "../services/calendar/calendarService";
+import { pushEventToGoogle } from "../services/calendar/calendarSyncService";
+import { updateEvent as googleUpdateEvent } from "../services/googleCalendar";
 import { getEventNavigation } from "../services/calendar/eventNavigationService";
 import { db, calendarsTable, calendarEventsTable, voiceCapturesTable } from "@workspace/db";
 import { eq, and, desc, isNull } from "drizzle-orm";
@@ -153,6 +156,133 @@ router.get("/calendar/events/:id", requireAuth, async (req, res) => {
     event: detail,
     navigation: getEventNavigation({ location: detail.location }),
   });
+});
+
+// PATCH /calendar/events/:id — edit/reschedule an existing event
+const updateEventSchema = z.object({
+  title: z.string().min(1).max(500).optional(),
+  description: z.string().max(5000).nullable().optional(),
+  location: z.string().max(500).nullable().optional(),
+  startsAt: z.string().optional(),
+  endsAt: z.string().optional(),
+  durationMinutes: z.number().int().positive().max(60 * 24).optional(),
+  allDay: z.boolean().optional(),
+  calendarId: z.string().uuid().optional(),
+  familyMemberIds: z.array(z.string().uuid()).max(20).optional(),
+  confirmed: z.boolean().optional(),
+});
+
+router.patch("/calendar/events/:id", requireAuth, requireConnectorOwner, async (req, res) => {
+  const userId = (req as AuthRequest).userId;
+  const eventId = String(req.params.id);
+  const parsed = updateEventSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
+    return;
+  }
+  const { confirmed, startsAt, endsAt, ...rest } = parsed.data;
+  const startsAtDate = startsAt ? new Date(startsAt) : undefined;
+  const endsAtDate = endsAt ? new Date(endsAt) : undefined;
+  if (startsAt && (!startsAtDate || Number.isNaN(startsAtDate.getTime()))) {
+    res.status(422).json({ error: "ValidationError", message: "startsAt must be a valid ISO date" });
+    return;
+  }
+  if (endsAt && (!endsAtDate || Number.isNaN(endsAtDate.getTime()))) {
+    res.status(422).json({ error: "ValidationError", message: "endsAt must be a valid ISO date" });
+    return;
+  }
+  try {
+    const result = await updateEvent(
+      userId,
+      eventId,
+      { ...rest, startsAt: startsAtDate, endsAt: endsAtDate, source: "web" },
+      { confirmed: confirmed === true },
+    );
+    if (result.status === "not_found") {
+      res.status(404).json({ error: "NotFound", message: "Event not found" });
+      return;
+    }
+    if (result.status === "invalid_family_member") {
+      res.status(422).json({
+        error: "InvalidFamilyMember",
+        message: "One or more familyMemberIds do not belong to this user.",
+        invalidFamilyMemberIds: result.invalidFamilyMemberIds ?? [],
+      });
+      return;
+    }
+    if (result.status === "needs_confirmation") {
+      const pc = result.pendingChange!;
+      res.status(200).json({
+        status: "needs_confirmation",
+        event: null,
+        navigation: null,
+        google: null,
+        spokenReply:
+          `This event has attendees — confirm rescheduling from ${pc.oldStartsAt.toISOString()} to ${pc.newStartsAt.toISOString()}.`,
+      });
+      return;
+    }
+
+    // Push to Google when the event is mirrored there.
+    const updatedRow = result.event!;
+    const cal = await getCalendarOwnedByUser(userId, updatedRow.calendarId);
+    let google: { pushed: boolean; providerEventId: string | null; error: string | null } = {
+      pushed: false,
+      providerEventId: updatedRow.providerEventId,
+      error: null,
+    };
+    if (cal?.providerCalendarId) {
+      if (updatedRow.providerEventId) {
+        try {
+          await googleUpdateEvent(cal.providerCalendarId, updatedRow.providerEventId, {
+            summary: updatedRow.title,
+            description: updatedRow.description ?? undefined,
+            location: updatedRow.location ?? undefined,
+            start: updatedRow.allDay
+              ? { date: updatedRow.startsAt.toISOString().slice(0, 10) }
+              : { dateTime: updatedRow.startsAt.toISOString(), timeZone: cal.timezone ?? "UTC" },
+            end: updatedRow.allDay
+              ? { date: updatedRow.endsAt.toISOString().slice(0, 10) }
+              : { dateTime: updatedRow.endsAt.toISOString(), timeZone: cal.timezone ?? "UTC" },
+          });
+          google = { pushed: true, providerEventId: updatedRow.providerEventId, error: null };
+        } catch (err) {
+          req.log.warn({ err }, "google calendar update failed");
+          google = {
+            pushed: false,
+            providerEventId: updatedRow.providerEventId,
+            error: err instanceof Error ? err.message : String(err),
+          };
+        }
+      } else {
+        // Not yet pushed — create on Google now.
+        google = await pushEventToGoogle({
+          userId,
+          localEventId: updatedRow.id,
+          providerCalendarId: cal.providerCalendarId,
+          existingProviderEventId: null,
+          timezone: cal.timezone,
+          title: updatedRow.title,
+          description: updatedRow.description,
+          location: updatedRow.location,
+          startsAt: updatedRow.startsAt,
+          endsAt: updatedRow.endsAt,
+          allDay: updatedRow.allDay,
+        });
+      }
+    }
+
+    const detail = await getEventOwnedByUser(userId, eventId);
+    res.status(200).json({
+      status: "updated",
+      event: detail,
+      navigation: detail?.location ? getEventNavigation({ location: detail.location }) : null,
+      google,
+    });
+  } catch (err) {
+    req.log.error({ err }, "update event failed");
+    res.status(500).json({ error: "InternalError", message: "Failed to update event" });
+  }
 });
 
 // POST /calendar/events/:id/attendees — add an attendee to an existing event

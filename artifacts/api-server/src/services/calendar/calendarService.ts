@@ -10,7 +10,7 @@ import {
   calendarAttendeesTable,
   familyMembersTable,
 } from "@workspace/db/schema";
-import { and, eq, gte, lte, isNull, asc } from "drizzle-orm";
+import { and, eq, gte, lte, isNull, asc, inArray } from "drizzle-orm";
 import type { Source } from "@workspace/db";
 import { normalizeLocation } from "./eventLocationService";
 import { scheduleNotificationSilent } from "../notifications/notificationSchedulerService";
@@ -214,7 +214,12 @@ export async function getEventOwnedByUser(userId: string, eventId: string) {
     const [m] = await db
       .select({ id: familyMembersTable.id, name: familyMembersTable.name })
       .from(familyMembersTable)
-      .where(eq(familyMembersTable.id, event.familyMemberId))
+      .where(
+        and(
+          eq(familyMembersTable.id, event.familyMemberId),
+          eq(familyMembersTable.userId, userId),
+        ),
+      )
       .limit(1);
     familyMember = m ?? null;
   }
@@ -347,6 +352,177 @@ export async function rescheduleEvent(
     .where(eq(calendarEventsTable.id, eventId))
     .returning();
   return updated ?? null;
+}
+
+export interface UpdateEventInput {
+  title?: string;
+  description?: string | null;
+  location?: string | null;
+  startsAt?: Date;
+  endsAt?: Date;
+  durationMinutes?: number;
+  allDay?: boolean;
+  calendarId?: string;
+  /** When provided, replaces the primary family-member tag (first id, or null when empty). */
+  familyMemberIds?: string[];
+  source?: Source;
+}
+
+export interface UpdateEventResult {
+  status: "updated" | "needs_confirmation" | "not_found" | "invalid_family_member";
+  invalidFamilyMemberIds?: string[];
+  event?: typeof calendarEventsTable.$inferSelect;
+  /** Old/new times so the caller can craft a confirmation prompt. */
+  pendingChange?: {
+    hasAttendees: boolean;
+    oldStartsAt: Date;
+    newStartsAt: Date;
+    oldEndsAt: Date;
+    newEndsAt: Date;
+  };
+}
+
+const DEFAULT_EVENT_DURATION_MS = 60 * 60 * 1000;
+
+/**
+ * Edit an existing event. Mirrors the voice `reschedule_event` rule:
+ * when the event has any attendees AND the start/end time is changing,
+ * the caller must opt-in with `confirmed=true` (passed via the route).
+ * Without it we return `needs_confirmation` and write nothing.
+ *
+ * Family-member tag updates replace the primary `familyMemberId` only —
+ * attendees are NOT auto-mutated to keep edits non-destructive.
+ */
+export async function updateEvent(
+  userId: string,
+  eventId: string,
+  input: UpdateEventInput,
+  opts: { confirmed?: boolean } = {},
+): Promise<UpdateEventResult> {
+  const [existing] = await db
+    .select()
+    .from(calendarEventsTable)
+    .where(
+      and(
+        eq(calendarEventsTable.id, eventId),
+        eq(calendarEventsTable.userId, userId),
+        isNull(calendarEventsTable.deletedAt),
+      ),
+    )
+    .limit(1);
+  if (!existing) return { status: "not_found" };
+
+  // Calendar reassignment: validate ownership.
+  if (input.calendarId && input.calendarId !== existing.calendarId) {
+    const cal = await getCalendarOwnedByUser(userId, input.calendarId);
+    if (!cal) return { status: "not_found" };
+  }
+
+  const newStartsAt = input.startsAt ?? existing.startsAt;
+  let newEndsAt = input.endsAt ?? existing.endsAt;
+  if (input.startsAt && !input.endsAt) {
+    if (input.durationMinutes && input.durationMinutes > 0) {
+      newEndsAt = new Date(newStartsAt.getTime() + input.durationMinutes * 60_000);
+    } else {
+      const oldDur = existing.endsAt
+        ? existing.endsAt.getTime() - existing.startsAt.getTime()
+        : DEFAULT_EVENT_DURATION_MS;
+      newEndsAt = new Date(newStartsAt.getTime() + oldDur);
+    }
+  }
+
+  const timeChanged =
+    newStartsAt.getTime() !== existing.startsAt.getTime() ||
+    newEndsAt.getTime() !== existing.endsAt.getTime();
+
+  // Confirmation gate: mirror the voice reschedule_event rule.
+  if (timeChanged && !opts.confirmed) {
+    const [attendeeRow] = await db
+      .select({ id: calendarAttendeesTable.id })
+      .from(calendarAttendeesTable)
+      .where(
+        and(
+          eq(calendarAttendeesTable.eventId, eventId),
+          isNull(calendarAttendeesTable.deletedAt),
+        ),
+      )
+      .limit(1);
+    if (attendeeRow) {
+      return {
+        status: "needs_confirmation",
+        pendingChange: {
+          hasAttendees: true,
+          oldStartsAt: existing.startsAt,
+          newStartsAt,
+          oldEndsAt: existing.endsAt,
+          newEndsAt,
+        },
+      };
+    }
+  }
+
+  const patch: Record<string, unknown> = {
+    updatedAt: new Date(),
+    syncVersion: sql`${calendarEventsTable.syncVersion} + 1`,
+  };
+  if (input.title !== undefined) patch.title = input.title;
+  if (input.description !== undefined) {
+    const trimmed = input.description?.trim() ?? "";
+    patch.description = trimmed.length === 0 ? null : trimmed;
+  }
+  if (input.location !== undefined) patch.location = normalizeLocation(input.location);
+  if (input.allDay !== undefined) patch.allDay = input.allDay;
+  if (input.calendarId !== undefined) patch.calendarId = input.calendarId;
+  if (timeChanged) {
+    patch.startsAt = newStartsAt;
+    patch.endsAt = newEndsAt;
+  }
+  if (input.familyMemberIds !== undefined) {
+    const ids = input.familyMemberIds.filter((id) => typeof id === "string" && id.length > 0);
+    if (ids.length > 0) {
+      const owned = await db
+        .select({ id: familyMembersTable.id })
+        .from(familyMembersTable)
+        .where(
+          and(
+            eq(familyMembersTable.userId, userId),
+            isNull(familyMembersTable.deletedAt),
+            inArray(familyMembersTable.id, ids),
+          ),
+        );
+      const ownedSet = new Set(owned.map((r) => r.id));
+      const invalid = ids.filter((id) => !ownedSet.has(id));
+      if (invalid.length > 0) {
+        return { status: "invalid_family_member", invalidFamilyMemberIds: invalid };
+      }
+    }
+    patch.familyMemberId = ids[0] ?? null;
+  }
+  if (input.source) patch.source = input.source;
+
+  const [updated] = await db
+    .update(calendarEventsTable)
+    .set(patch)
+    .where(eq(calendarEventsTable.id, eventId))
+    .returning();
+  if (!updated) return { status: "not_found" };
+
+  recordSyncEventSilent({
+    userId,
+    objectType: "calendar_event",
+    objectId: updated.id,
+    operation: "update",
+    payload: {
+      title: updated.title,
+      startsAt: updated.startsAt.toISOString(),
+      familyMemberId: updated.familyMemberId,
+    },
+    source: updated.source,
+  });
+
+  if (timeChanged) runCalendarImpactedPredictionsSilent(userId);
+
+  return { status: "updated", event: updated };
 }
 
 export async function cancelEvent(userId: string, eventId: string) {

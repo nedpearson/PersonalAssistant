@@ -139,6 +139,64 @@ also added as attendees. Use this from UI multi-select pickers.
   durationMinutes?: number;
 }
 
+/**
+ * Patch payload for an existing event. Every field is optional —
+only included fields are updated. To clear `location` / `description`
+send an empty string. To clear the family-member tag send
+`familyMemberIds: []`.
+
+ */
+export interface UpdateCalendarEventRequest {
+  title?: string;
+  description?: string | null;
+  location?: string | null;
+  startsAt?: string;
+  endsAt?: string;
+  /** Used to derive endsAt when startsAt is set without endsAt. */
+  durationMinutes?: number;
+  allDay?: boolean;
+  calendarId?: string;
+  /** Replaces the event's primary family-member tag. The first ID is
+stored on the event row; pass an empty array to clear the tag.
+ */
+  familyMemberIds?: string[];
+  /** Required (true) when the event has attendees and the start/end
+time is being changed. Mirrors the voice `reschedule_event`
+confirmation gate.
+ */
+  confirmed?: boolean;
+}
+
+export type UpdateCalendarEventResultGoogle = {
+  pushed: boolean;
+  providerEventId: string | null;
+  error: string | null;
+} | null;
+
+export type UpdateCalendarEventResultStatus =
+  | (typeof UpdateCalendarEventResultStatus)[keyof typeof UpdateCalendarEventResultStatus]
+  | null;
+
+export const UpdateCalendarEventResultStatus = {
+  updated: "updated",
+  needs_confirmation: "needs_confirmation",
+} as const;
+
+/**
+ * Either `event` is present (updated successfully), or
+`status="needs_confirmation"` indicating the caller must re-submit
+the same payload with `confirmed: true` because attendees would be
+affected by a time change.
+
+ */
+export interface UpdateCalendarEventResult {
+  event?: CalendarEventDetail | null;
+  navigation?: EventNavigationLinks | null;
+  google?: UpdateCalendarEventResultGoogle;
+  status?: UpdateCalendarEventResultStatus;
+  spokenReply?: string | null;
+}
+
 export type CreateCalendarRequestKind =
   (typeof CreateCalendarRequestKind)[keyof typeof CreateCalendarRequestKind];
 

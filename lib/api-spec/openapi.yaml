@@ -408,6 +408,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateCalendarEvent
+      tags: [calendar]
+      summary: Edit or reschedule an existing calendar event
+      description: |
+        Updates an event's title / time / location / family-member tags.
+        When the event has any attendees and the start or end time changes,
+        the request must include `confirmed: true` (mirroring the voice
+        `reschedule_event` confirmation gate). Without it the endpoint
+        returns `200 { status: "needs_confirmation" }` and the client
+        should re-submit with `confirmed: true`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCalendarEventRequest"
+      responses:
+        "200":
+          description: Event updated, or confirmation required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateCalendarEventResult"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     delete:
       operationId: deleteCalendarEvent
       tags: [calendar]
@@ -4145,6 +4190,85 @@ components:
         durationMinutes:
           type: integer
       required: [title, startsAt]
+
+    UpdateCalendarEventRequest:
+      type: object
+      description: |
+        Patch payload for an existing event. Every field is optional —
+        only included fields are updated. To clear `location` / `description`
+        send an empty string. To clear the family-member tag send
+        `familyMemberIds: []`.
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+          description: Used to derive endsAt when startsAt is set without endsAt.
+        allDay:
+          type: boolean
+        calendarId:
+          type: string
+          format: uuid
+        familyMemberIds:
+          type: array
+          description: |
+            Replaces the event's primary family-member tag. The first ID is
+            stored on the event row; pass an empty array to clear the tag.
+          items:
+            type: string
+            format: uuid
+        confirmed:
+          type: boolean
+          description: |
+            Required (true) when the event has attendees and the start/end
+            time is being changed. Mirrors the voice `reschedule_event`
+            confirmation gate.
+
+    UpdateCalendarEventResult:
+      type: object
+      description: |
+        Either `event` is present (updated successfully), or
+        `status="needs_confirmation"` indicating the caller must re-submit
+        the same payload with `confirmed: true` because attendees would be
+        affected by a time change.
+      properties:
+        event:
+          $ref: "#/components/schemas/CalendarEventDetail"
+          nullable: true
+        navigation:
+          $ref: "#/components/schemas/EventNavigationLinks"
+          nullable: true
+        google:
+          type: object
+          nullable: true
+          properties:
+            pushed: { type: boolean }
+            providerEventId:
+              type: string
+              nullable: true
+            error:
+              type: string
+              nullable: true
+          required: [pushed, providerEventId, error]
+        status:
+          type: string
+          nullable: true
+          enum: [updated, needs_confirmation]
+        spokenReply:
+          type: string
+          nullable: true
 
     CreateCalendarRequest:
       type: object

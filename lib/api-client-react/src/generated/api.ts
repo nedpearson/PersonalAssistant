@@ -231,6 +231,8 @@ import type {
   TaskResponse,
   Timeline,
   TimelineConflictList,
+  UpdateCalendarEventRequest,
+  UpdateCalendarEventResult,
   UpdateFamilyMemberRequest,
   UpdateGroceryCategoryRequest,
   UpdateGroceryItemRequest,
@@ -1667,6 +1669,101 @@ export function useGetCalendarEvent<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Updates an event's title / time / location / family-member tags.
+When the event has any attendees and the start or end time changes,
+the request must include `confirmed: true` (mirroring the voice
+`reschedule_event` confirmation gate). Without it the endpoint
+returns `200 { status: "needs_confirmation" }` and the client
+should re-submit with `confirmed: true`.
+
+ * @summary Edit or reschedule an existing calendar event
+ */
+export const getUpdateCalendarEventUrl = (id: string) => {
+  return `/api/calendar/events/${id}`;
+};
+
+export const updateCalendarEvent = async (
+  id: string,
+  updateCalendarEventRequest: UpdateCalendarEventRequest,
+  options?: RequestInit,
+): Promise<UpdateCalendarEventResult> => {
+  return customFetch<UpdateCalendarEventResult>(getUpdateCalendarEventUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateCalendarEventRequest),
+  });
+};
+
+export const getUpdateCalendarEventMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCalendarEvent>>,
+    TError,
+    { id: string; data: BodyType<UpdateCalendarEventRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateCalendarEvent>>,
+  TError,
+  { id: string; data: BodyType<UpdateCalendarEventRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateCalendarEvent"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateCalendarEvent>>,
+    { id: string; data: BodyType<UpdateCalendarEventRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateCalendarEvent(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateCalendarEventMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateCalendarEvent>>
+>;
+export type UpdateCalendarEventMutationBody =
+  BodyType<UpdateCalendarEventRequest>;
+export type UpdateCalendarEventMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Edit or reschedule an existing calendar event
+ */
+export const useUpdateCalendarEvent = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCalendarEvent>>,
+    TError,
+    { id: string; data: BodyType<UpdateCalendarEventRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateCalendarEvent>>,
+  TError,
+  { id: string; data: BodyType<UpdateCalendarEventRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateCalendarEventMutationOptions(options));
+};
 
 /**
  * @summary Delete a calendar event
