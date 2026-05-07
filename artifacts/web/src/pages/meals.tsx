@@ -53,6 +53,7 @@ import { LoadingState } from "@/components/LoadingState";
 import { ErrorState } from "@/components/ErrorState";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
 const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
@@ -64,6 +65,14 @@ const MEAL_COLORS: Record<MealType, string> = {
   dinner: "bg-indigo-50 text-indigo-700 border-indigo-200",
   snack: "bg-rose-50 text-rose-700 border-rose-200",
 };
+
+function formatSkippedStaples(names: string[], total: number): string {
+  if (names.length === 0) return `${total} you usually have`;
+  const head = names.slice(0, 3);
+  const remaining = total - head.length;
+  if (remaining <= 0) return head.join(", ");
+  return `${head.join(", ")} and ${remaining} more`;
+}
 
 // Mirror of server-side `normalizeStapleName` so client-side staple matching
 // uses the exact same key as the learned-preferences row keys.
@@ -646,12 +655,18 @@ export default function MealsPage() {
         }
         const recipeCount = res.results.filter((r) => r.status === "added").length;
         const skipped = res.skippedStapleCount ?? 0;
+        const skippedNames = res.skippedStapleNames ?? [];
         const stapleHint = skipped > 0
-          ? ` · skipped ${skipped} you usually have`
+          ? ` · skipped ${formatSkippedStaples(skippedNames, skipped)}`
           : "";
         toast({
           title: `DoorDash draft ready (${res.itemCount} item${res.itemCount === 1 ? "" : "s"})`,
           description: `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` · ${res.storeName}` : ""}${stapleHint}.`,
+          action: skipped > 0 ? (
+            <ToastAction altText="Manage learned staples" onClick={() => { window.location.assign("/settings/memory"); }}>
+              Manage
+            </ToastAction>
+          ) : undefined,
         });
         if (res.deepLinkUrl) {
           window.open(res.deepLinkUrl, "_blank", "noopener,noreferrer");

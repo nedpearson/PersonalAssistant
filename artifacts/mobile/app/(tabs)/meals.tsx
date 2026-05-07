@@ -58,6 +58,29 @@ const SUGGESTED_STAPLES = [
 ] as const;
 
 const STAPLES_DISMISS_CATEGORY = "ui";
+
+function formatSkippedStaples(names: string[], total: number): string {
+  if (names.length === 0) return `${total} you usually have`;
+  const head = names.slice(0, 3);
+  const remaining = total - head.length;
+  if (remaining <= 0) return head.join(", ");
+  return `${head.join(", ")} and ${remaining} more`;
+}
+
+function openMemoryPage() {
+  const apiBase =
+    process.env.EXPO_PUBLIC_API_URL ||
+    (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "");
+  const webBase = apiBase.replace(/\/api\/?$/, "").replace(/\/$/, "");
+  const url = webBase ? `${webBase}/settings/memory` : "https://lifeflow.ai/settings/memory";
+  Linking.openURL(url).catch(() => {
+    Alert.alert(
+      "Memory page",
+      "Open LifeFlow on the web and go to Settings → Memory to manage learned pantry staples.",
+    );
+  });
+}
+
 const STAPLES_DISMISS_KEY = "staples_suggestions_dismissed";
 const STAPLES_DISMISS_PARAMS = { category: STAPLES_DISMISS_CATEGORY };
 const STAPLES_DISMISS_QUERY_KEY = getListLearnedPreferencesQueryKey(
@@ -414,20 +437,35 @@ export default function MealsScreen() {
         // this" hint so the learning isn't invisible.
         const res = await bulkPushDoordash.mutateAsync({ data: { recipeIds: ids } });
         const skipped = res.skippedStapleCount ?? 0;
+        const skippedNames = res.skippedStapleNames ?? [];
         if (res.status === "nothing_missing" || res.itemCount === 0) {
-          Alert.alert(
-            "Nothing to order",
-            skipped > 0
-              ? `You usually have ${skipped} of them — skipped.`
-              : "You already have everything for this week.",
-          );
+          if (skipped > 0) {
+            Alert.alert(
+              "Nothing to order",
+              `Skipped ${formatSkippedStaples(skippedNames, skipped)}.`,
+              [
+                { text: "Manage", onPress: openMemoryPage },
+                { text: "OK", style: "cancel" },
+              ],
+            );
+          } else {
+            Alert.alert("Nothing to order", "You already have everything for this week.");
+          }
           return;
         }
         const recipeCount = (res.results ?? []).filter((r) => r.status === "added").length;
-        const stapleHint = skipped > 0 ? `\nSkipped ${skipped} you usually have.` : "";
+        const stapleHint = skipped > 0
+          ? `\nSkipped ${formatSkippedStaples(skippedNames, skipped)}.`
+          : "";
         Alert.alert(
           `DoorDash draft ready (${res.itemCount} item${res.itemCount === 1 ? "" : "s"})`,
           `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` at ${res.storeName}` : ""}.${stapleHint}`,
+          skipped > 0
+            ? [
+                { text: "Manage", onPress: openMemoryPage },
+                { text: "OK", style: "cancel" },
+              ]
+            : undefined,
         );
         if (res.deepLinkUrl) void Linking.openURL(res.deepLinkUrl);
       } catch {
@@ -588,9 +626,20 @@ export default function MealsScreen() {
           return;
         }
         const recipeCount = (res.results ?? []).filter((r) => r.status === "added").length;
+        const skipped = res.skippedStapleCount ?? 0;
+        const skippedNames = res.skippedStapleNames ?? [];
+        const stapleHint = skipped > 0
+          ? `\nSkipped ${formatSkippedStaples(skippedNames, skipped)}.`
+          : "";
         Alert.alert(
           `DoorDash draft ready (${res.itemCount} item${res.itemCount === 1 ? "" : "s"})`,
-          `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` at ${res.storeName}` : ""}.`,
+          `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` at ${res.storeName}` : ""}.${stapleHint}`,
+          skipped > 0
+            ? [
+                { text: "Manage", onPress: openMemoryPage },
+                { text: "OK", style: "cancel" },
+              ]
+            : undefined,
         );
         if (res.deepLinkUrl) {
           void Linking.openURL(res.deepLinkUrl);
