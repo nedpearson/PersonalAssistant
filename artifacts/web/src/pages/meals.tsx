@@ -1,5 +1,5 @@
 import { UtensilsCrossed, ChevronLeft, ChevronRight, X, Loader2, BookOpen, Sparkles, ShoppingCart, Truck } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { format, startOfWeek, addDays } from "date-fns";
 import {
   useGetMealPlanForWeek,
@@ -63,13 +63,29 @@ export default function MealsPage() {
   const recipes: Recipe[] = (recipesQuery.data?.recipes ?? []) as Recipe[];
 
   const cookable = useFindCookableRecipes();
+  const plannedRecipeIdsKey = useMemo(
+    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))).sort().join(","),
+    [entries],
+  );
   useEffect(() => {
     cookable.mutate({ data: {} });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [weekStartStr, plannedRecipeIdsKey]);
   const cookableNames = new Set<string>(
     (cookable.data?.cookableNow ?? []).map((r: { name: string }) => r.name),
   );
+  const missingByRecipeId = useMemo(() => {
+    const m = new Map<string, number>();
+    const buckets = [
+      cookable.data?.cookableNow ?? [],
+      cookable.data?.almostCookable ?? [],
+      cookable.data?.others ?? [],
+    ];
+    for (const bucket of buckets) {
+      for (const r of bucket) m.set(r.recipeId, r.missingCount);
+    }
+    return m;
+  }, [cookable.data]);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: getGetMealPlanForWeekQueryKey({ weekStart: weekStartStr }) });
   const upsert = useUpsertMealPlanEntry({
@@ -120,6 +136,7 @@ export default function MealsPage() {
       onError: () => toast({ title: "Failed", description: "Could not get suggestions", variant: "destructive" }),
     },
   });
+  const bulkSendingRef = useRef(false);
   const pushMissingDoordash = usePushMissingToDoordash({
     mutation: {
       onSuccess: (res) => toast({
@@ -133,6 +150,7 @@ export default function MealsPage() {
     mutation: {
       onSuccess: (res) => {
         qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+        if (bulkSendingRef.current) return;
         toast({
           title: res.addedCount > 0 ? "Sent to groceries" : "Already cookable",
           description: res.addedCount > 0
@@ -140,13 +158,71 @@ export default function MealsPage() {
             : "Nothing was missing — you can cook this now!",
         });
       },
-      onError: () => toast({ title: "Failed", description: "Could not push missing ingredients", variant: "destructive" }),
+      onError: () => {
+        if (bulkSendingRef.current) return;
+        toast({ title: "Failed", description: "Could not push missing ingredients", variant: "destructive" });
+      },
     },
   });
 
   const [picker, setPicker] = useState<{ date: string; mealType: string } | null>(null);
   const [search, setSearch] = useState("");
+  const [sendingScope, setSendingScope] = useState<string | null>(null);
   const filtered = recipes.filter((r) => !search.trim() || r.name.toLowerCase().includes(search.toLowerCase()));
+
+  async function sendMissingForRecipes(recipeIds: string[], scopeKey: string, scopeLabel: string) {
+    const ids = Array.from(new Set(recipeIds));
+    if (ids.length === 0) {
+      toast({ title: "Nothing planned", description: `No recipes planned for ${scopeLabel}.` });
+      return;
+    }
+    setSendingScope(scopeKey);
+    bulkSendingRef.current = true;
+    let added = 0;
+    let alreadyCookable = 0;
+    let failed = 0;
+    try {
+      for (const recipeId of ids) {
+        try {
+          const res = await pushMissing.mutateAsync({ data: { recipeId } });
+          if ((res.addedCount ?? 0) > 0) added += res.addedCount ?? 0;
+          else alreadyCookable += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+    } finally {
+      bulkSendingRef.current = false;
+      setSendingScope(null);
+    }
+    qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+    cookable.mutate({ data: {} });
+    if (failed && added === 0 && alreadyCookable === 0) {
+      toast({ title: "Failed", description: "Could not send missing ingredients.", variant: "destructive" });
+      return;
+    }
+    const parts: string[] = [];
+    if (added) parts.push(`Added ${added} item${added === 1 ? "" : "s"} to your grocery list`);
+    if (alreadyCookable) parts.push(`${alreadyCookable} already cookable`);
+    if (failed) parts.push(`${failed} failed`);
+    toast({
+      title: added > 0 ? `Sent missing for ${scopeLabel}` : `Already cookable`,
+      description: parts.join(" · ") || "Nothing was missing.",
+    });
+  }
+
+  function plannedRecipeIdsForDay(dateStr: string): string[] {
+    return Array.from(
+      new Set(entries.filter((e) => e.scheduledDate === dateStr && e.recipeId).map((e) => e.recipeId!)),
+    );
+  }
+  const weekRecipeIds = useMemo(
+    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))),
+    [entries],
+  );
+  function plannedRecipeIdsForWeek(): string[] {
+    return weekRecipeIds;
+  }
 
   function selectRecipe(recipe: Recipe | null, label?: string) {
     if (!picker) return;
@@ -174,14 +250,25 @@ export default function MealsPage() {
             <p className="text-xs text-zinc-500">Plan your weekly meals from your saved recipes</p>
           </div>
         </div>
-        <button
-          onClick={() => suggest.mutate({ data: { text: "Suggest meals for this week" } })}
-          disabled={suggest.isPending}
-          className="flex items-center gap-1.5 rounded-lg border border-orange-300 px-3 py-1.5 text-xs font-medium text-orange-600 hover:bg-orange-50 disabled:opacity-50"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          {suggest.isPending ? "Thinking…" : "Suggest meals"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => sendMissingForRecipes(plannedRecipeIdsForWeek(), "week", "this week")}
+            disabled={sendingScope !== null || plannedRecipeIdsForWeek().length === 0}
+            className="flex items-center gap-1.5 rounded-lg border border-green-300 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-50 disabled:opacity-50"
+            title="Send all missing ingredients for this week to your default grocery list"
+          >
+            <ShoppingCart className="h-3.5 w-3.5" />
+            {sendingScope === "week" ? "Sending…" : "Send week's missing"}
+          </button>
+          <button
+            onClick={() => suggest.mutate({ data: { text: "Suggest meals for this week" } })}
+            disabled={suggest.isPending}
+            className="flex items-center gap-1.5 rounded-lg border border-orange-300 px-3 py-1.5 text-xs font-medium text-orange-600 hover:bg-orange-50 disabled:opacity-50"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {suggest.isPending ? "Thinking…" : "Suggest meals"}
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 overflow-auto">
@@ -219,11 +306,19 @@ export default function MealsPage() {
                 <div className="border-r border-zinc-100 p-3" />
                 {days.map((day) => {
                   const isToday = isoDate(day) === isoDate(new Date());
+                  const dateStr = isoDate(day);
+                  const dayRecipeIds = plannedRecipeIdsForDay(dateStr);
+                  const dayResolved = dayRecipeIds.every((id) => missingByRecipeId.has(id));
+                  const dayMissing = dayRecipeIds.reduce(
+                    (sum, id) => sum + (missingByRecipeId.get(id) ?? 0),
+                    0,
+                  );
+                  const scopeKey = `day:${dateStr}`;
                   return (
                     <div
                       key={day.toISOString()}
                       className={cn(
-                        "border-r border-zinc-100 p-3 text-center last:border-r-0",
+                        "border-r border-zinc-100 p-2 text-center last:border-r-0",
                         isToday && "bg-indigo-50",
                       )}
                     >
@@ -231,6 +326,23 @@ export default function MealsPage() {
                       <p className={cn("text-sm font-semibold", isToday ? "text-indigo-600" : "text-zinc-800")}>
                         {format(day, "d")}
                       </p>
+                      {dayRecipeIds.length > 0 && (
+                        <button
+                          onClick={() => sendMissingForRecipes(dayRecipeIds, scopeKey, format(day, "EEE MMM d"))}
+                          disabled={sendingScope !== null}
+                          className="mt-1 flex w-full items-center justify-center gap-0.5 rounded bg-green-50 px-1 py-0.5 text-[9px] font-semibold text-green-700 hover:bg-green-100 disabled:opacity-50"
+                          title={`Send ${dayMissing} missing ingredient${dayMissing === 1 ? "" : "s"} to your grocery list`}
+                        >
+                          <ShoppingCart className="h-2.5 w-2.5" />
+                          {sendingScope === scopeKey
+                            ? "…"
+                            : !dayResolved
+                              ? "…"
+                              : dayMissing > 0
+                                ? `+${dayMissing}`
+                                : "Ready"}
+                        </button>
+                      )}
                     </div>
                   );
                 })}
@@ -259,26 +371,53 @@ export default function MealsPage() {
                             >
                               <p className="line-clamp-2 text-xs font-medium text-orange-900">{label}</p>
                             </button>
-                            {entry.recipeId && (
-                              <div className="mt-1 flex flex-wrap gap-1">
-                                <button
-                                  onClick={() => pushMissing.mutate({ data: { recipeId: entry.recipeId! } })}
-                                  className="flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-700 hover:bg-green-200"
-                                  title="Send missing ingredients to groceries"
-                                >
-                                  <ShoppingCart className="h-2.5 w-2.5" />
-                                  List
-                                </button>
-                                <button
-                                  onClick={() => pushMissingDoordash.mutate({ data: { recipeId: entry.recipeId! } })}
-                                  className="flex items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 hover:bg-red-200"
-                                  title="Create DoorDash draft for missing ingredients"
-                                >
-                                  <Truck className="h-2.5 w-2.5" />
-                                  Order
-                                </button>
-                              </div>
-                            )}
+                            {entry.recipeId && (() => {
+                              const slotMissing = missingByRecipeId.get(entry.recipeId);
+                              const known = slotMissing !== undefined;
+                              const ready = known && slotMissing === 0;
+                              return (
+                                <>
+                                  <div className="mt-1">
+                                    <span
+                                      className={cn(
+                                        "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold",
+                                        ready
+                                          ? "bg-green-100 text-green-700"
+                                          : known
+                                            ? "bg-amber-100 text-amber-700"
+                                            : "bg-zinc-100 text-zinc-500",
+                                      )}
+                                    >
+                                      {ready
+                                        ? "Ready to cook"
+                                        : known
+                                          ? `${slotMissing} missing`
+                                          : "Checking…"}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1 flex flex-wrap gap-1">
+                                    <button
+                                      onClick={() => pushMissing.mutate({ data: { recipeId: entry.recipeId! } })}
+                                      disabled={ready || sendingScope !== null}
+                                      className="flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-700 hover:bg-green-200 disabled:opacity-40"
+                                      title="Send missing ingredients to groceries"
+                                    >
+                                      <ShoppingCart className="h-2.5 w-2.5" />
+                                      List
+                                    </button>
+                                    <button
+                                      onClick={() => pushMissingDoordash.mutate({ data: { recipeId: entry.recipeId! } })}
+                                      disabled={ready || sendingScope !== null}
+                                      className="flex items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 hover:bg-red-200 disabled:opacity-40"
+                                      title="Create DoorDash draft for missing ingredients"
+                                    >
+                                      <Truck className="h-2.5 w-2.5" />
+                                      Order
+                                    </button>
+                                  </div>
+                                </>
+                              );
+                            })()}
                             <button
                               onClick={() => remove.mutate({ id: entry.id })}
                               aria-label="Clear meal"

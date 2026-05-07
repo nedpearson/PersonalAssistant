@@ -10,7 +10,7 @@ import {
   TextInput,
   Alert,
 } from "react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -89,13 +89,29 @@ export default function MealsScreen() {
   const recipes: Recipe[] = (recipesQuery.data?.recipes ?? []) as Recipe[];
 
   const cookable = useFindCookableRecipes();
+  const plannedRecipeIdsKey = useMemo(
+    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))).sort().join(","),
+    [entries],
+  );
   useEffect(() => {
     cookable.mutate({ data: {} });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [weekStartStr, plannedRecipeIdsKey]);
   const cookableNames = new Set<string>(
     (cookable.data?.cookableNow ?? []).map((r: { name: string }) => r.name),
   );
+  const missingByRecipeId = useMemo(() => {
+    const m = new Map<string, number>();
+    const buckets = [
+      cookable.data?.cookableNow ?? [],
+      cookable.data?.almostCookable ?? [],
+      cookable.data?.others ?? [],
+    ];
+    for (const bucket of buckets) {
+      for (const r of bucket) m.set(r.recipeId, r.missingCount);
+    }
+    return m;
+  }, [cookable.data]);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: getGetMealPlanForWeekQueryKey({ weekStart: weekStartStr }) });
   const upsert = useUpsertMealPlanEntry({ mutation: { onSuccess: invalidate, onError: () => Alert.alert("Error", "Failed to save meal.") } });
@@ -137,6 +153,7 @@ export default function MealsScreen() {
       onError: () => Alert.alert("Error", "Could not get meal suggestions."),
     },
   });
+  const bulkSendingRef = useRef(false);
   const pushMissingDoordash = usePushMissingToDoordash({
     mutation: {
       onSuccess: (res) => {
@@ -152,19 +169,75 @@ export default function MealsScreen() {
     mutation: {
       onSuccess: (res) => {
         qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+        if (bulkSendingRef.current) return;
         const added = res.addedCount ?? 0;
         Alert.alert(
           "Sent to groceries",
           added > 0 ? `Added ${added} missing item${added === 1 ? "" : "s"} to your default list.` : "Nothing was missing — you can cook this now!",
         );
       },
-      onError: () => Alert.alert("Error", "Could not push missing ingredients."),
+      onError: () => {
+        if (bulkSendingRef.current) return;
+        Alert.alert("Error", "Could not push missing ingredients.");
+      },
     },
   });
 
   const [picker, setPicker] = useState<{ date: string; mealType: string } | null>(null);
   const [search, setSearch] = useState("");
+  const [sendingScope, setSendingScope] = useState<string | null>(null);
   const filteredRecipes = recipes.filter((r) => !search.trim() || r.name.toLowerCase().includes(search.toLowerCase()));
+
+  function plannedRecipeIdsForDay(dateStr: string): string[] {
+    return Array.from(
+      new Set(entries.filter((e) => e.scheduledDate === dateStr && e.recipeId).map((e) => e.recipeId!)),
+    );
+  }
+  const weekRecipeIds = useMemo(
+    () => Array.from(new Set(entries.filter((e) => e.recipeId).map((e) => e.recipeId!))),
+    [entries],
+  );
+  function plannedRecipeIdsForWeek(): string[] {
+    return weekRecipeIds;
+  }
+
+  async function sendMissingForRecipes(recipeIds: string[], scopeKey: string, scopeLabel: string) {
+    const ids = Array.from(new Set(recipeIds));
+    if (ids.length === 0) {
+      Alert.alert("Nothing planned", `No recipes planned for ${scopeLabel}.`);
+      return;
+    }
+    setSendingScope(scopeKey);
+    bulkSendingRef.current = true;
+    let added = 0;
+    let alreadyCookable = 0;
+    let failed = 0;
+    try {
+      for (const recipeId of ids) {
+        try {
+          const res = await pushMissing.mutateAsync({ data: { recipeId } });
+          if ((res.addedCount ?? 0) > 0) added += res.addedCount ?? 0;
+          else alreadyCookable += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+    } finally {
+      bulkSendingRef.current = false;
+      setSendingScope(null);
+    }
+    qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+    cookable.mutate({ data: {} });
+    if (failed && added === 0 && alreadyCookable === 0) {
+      Alert.alert("Error", "Could not send missing ingredients.");
+      return;
+    }
+    const parts: string[] = [];
+    if (added) parts.push(`Added ${added} item${added === 1 ? "" : "s"} to your grocery list`);
+    if (alreadyCookable) parts.push(`${alreadyCookable} already cookable`);
+    if (failed) parts.push(`${failed} failed`);
+    Alert.alert(added > 0 ? `Sent missing for ${scopeLabel}` : "Already cookable", parts.join("\n") || "Nothing was missing.");
+  }
 
   function handlePick(recipe: Recipe | null, label?: string) {
     if (!picker) return;
@@ -212,6 +285,18 @@ export default function MealsScreen() {
         <Text style={styles.suggestBtnText}>{suggest.isPending ? "Thinking…" : "Suggest meals for this week"}</Text>
       </TouchableOpacity>
 
+      {/* Send week's missing */}
+      <TouchableOpacity
+        onPress={() => sendMissingForRecipes(plannedRecipeIdsForWeek(), "week", "this week")}
+        disabled={sendingScope !== null || plannedRecipeIdsForWeek().length === 0}
+        style={[styles.weekMissingBtn, { borderColor: "#16a34a", opacity: plannedRecipeIdsForWeek().length === 0 ? 0.5 : 1 }]}
+      >
+        <Feather name="shopping-cart" size={14} color="#16a34a" />
+        <Text style={styles.weekMissingBtnText}>
+          {sendingScope === "week" ? "Sending…" : "Send week's missing to groceries"}
+        </Text>
+      </TouchableOpacity>
+
       {/* Week nav */}
       <View style={[styles.weekNav, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Pressable onPress={() => setWeekStart((w) => addDays(w, -7))} style={styles.weekBtn}>
@@ -237,6 +322,35 @@ export default function MealsScreen() {
               <Text style={[styles.dayName, { color: colors.foreground }]}>
                 {d.label} · {d.date.getDate()}
               </Text>
+              {(() => {
+                const dateStr = toIsoDate(d.date);
+                const dayRecipeIds = plannedRecipeIdsForDay(dateStr);
+                if (dayRecipeIds.length === 0) return null;
+                const dayResolved = dayRecipeIds.every((id) => missingByRecipeId.has(id));
+                const dayMissing = dayRecipeIds.reduce(
+                  (sum, id) => sum + (missingByRecipeId.get(id) ?? 0),
+                  0,
+                );
+                const scopeKey = `day:${dateStr}`;
+                return (
+                  <TouchableOpacity
+                    onPress={() => sendMissingForRecipes(dayRecipeIds, scopeKey, `${d.label} ${d.date.getDate()}`)}
+                    disabled={sendingScope !== null}
+                    style={styles.dayMissingBtn}
+                  >
+                    <Feather name="shopping-cart" size={11} color="#16a34a" />
+                    <Text style={styles.dayMissingBtnText}>
+                      {sendingScope === scopeKey
+                        ? "Sending…"
+                        : !dayResolved
+                          ? "Checking…"
+                          : dayMissing > 0
+                            ? `Send ${dayMissing} missing`
+                            : "Ready to cook"}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })()}
             </View>
             <View style={styles.mealSlots}>
               {MEAL_TYPES.map((m) => {
@@ -264,24 +378,58 @@ export default function MealsScreen() {
                     >
                       {entryLabel(entry)}
                     </Text>
-                    {entry?.recipeId ? (
-                      <View style={{ flexDirection: "row", gap: 4, marginTop: 4 }}>
-                        <TouchableOpacity
-                          onPress={() => pushMissing.mutate({ data: { recipeId: entry.recipeId! } })}
-                          style={styles.pushBtn}
-                        >
-                          <Feather name="shopping-cart" size={10} color="#16a34a" />
-                          <Text style={styles.pushBtnText}>List</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          onPress={() => pushMissingDoordash.mutate({ data: { recipeId: entry.recipeId! } })}
-                          style={[styles.pushBtn, { backgroundColor: "#fee2e2" }]}
-                        >
-                          <Feather name="truck" size={10} color="#dc2626" />
-                          <Text style={[styles.pushBtnText, { color: "#dc2626" }]}>Order</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : null}
+                    {entry?.recipeId ? (() => {
+                      const slotMissing = missingByRecipeId.get(entry.recipeId);
+                      const known = slotMissing !== undefined;
+                      const ready = known && slotMissing === 0;
+                      return (
+                        <>
+                          <View
+                            style={[
+                              styles.missingBadge,
+                              ready
+                                ? { backgroundColor: "#dcfce7" }
+                                : known
+                                  ? { backgroundColor: "#fef3c7" }
+                                  : { backgroundColor: colors.border + "40" },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.missingBadgeText,
+                                {
+                                  color: ready
+                                    ? "#166534"
+                                    : known
+                                      ? "#92400e"
+                                      : colors.mutedForeground,
+                                },
+                              ]}
+                            >
+                              {ready ? "Ready" : known ? `${slotMissing} missing` : "…"}
+                            </Text>
+                          </View>
+                          <View style={{ flexDirection: "row", gap: 4, marginTop: 4 }}>
+                            <TouchableOpacity
+                              onPress={() => pushMissing.mutate({ data: { recipeId: entry.recipeId! } })}
+                              disabled={ready || sendingScope !== null}
+                              style={[styles.pushBtn, (ready || sendingScope !== null) && { opacity: 0.4 }]}
+                            >
+                              <Feather name="shopping-cart" size={10} color="#16a34a" />
+                              <Text style={styles.pushBtnText}>List</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => pushMissingDoordash.mutate({ data: { recipeId: entry.recipeId! } })}
+                              disabled={ready || sendingScope !== null}
+                              style={[styles.pushBtn, { backgroundColor: "#fee2e2" }, (ready || sendingScope !== null) && { opacity: 0.4 }]}
+                            >
+                              <Feather name="truck" size={10} color="#dc2626" />
+                              <Text style={[styles.pushBtnText, { color: "#dc2626" }]}>Order</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </>
+                      );
+                    })() : null}
                   </Pressable>
                 );
               })}
@@ -394,4 +542,10 @@ const styles = StyleSheet.create({
   suggestBtnText: { color: "#f97316", fontFamily: "Inter_600SemiBold", fontSize: 13 },
   pushBtn: { marginTop: 4, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#dcfce7", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
   pushBtnText: { fontSize: 9, fontFamily: "Inter_600SemiBold", color: "#16a34a" },
+  weekMissingBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1, borderRadius: 12, paddingVertical: 10 },
+  weekMissingBtnText: { color: "#16a34a", fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  dayMissingBtn: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#dcfce7", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
+  dayMissingBtnText: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: "#16a34a" },
+  missingBadge: { marginTop: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, alignSelf: "center" },
+  missingBadgeText: { fontSize: 9, fontFamily: "Inter_600SemiBold" },
 });
