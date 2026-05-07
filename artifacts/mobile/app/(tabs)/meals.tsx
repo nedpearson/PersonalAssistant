@@ -25,6 +25,7 @@ import {
   usePushMissingToGroceries,
   usePushMissingToGroceriesBulk,
   usePushMissingToDoordash,
+  usePushMissingToDoordashBulk,
   getListMealPlansQueryKey,
   getGetMealPlanQueryKey,
   getListRecipesQueryKey,
@@ -183,6 +184,23 @@ export default function MealsScreen() {
       onError: () => Alert.alert("Error", "Could not create DoorDash draft."),
     },
   });
+  const bulkPushDoordash = usePushMissingToDoordashBulk({
+    mutation: {
+      onSuccess: (res) => {
+        void qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+        const recipeCount = (res.results ?? []).filter((r) => r.status === "added").length;
+        if (res.status === "nothing_missing" || res.itemCount === 0) {
+          Alert.alert("Already cookable", "Nothing was missing for this week — you can cook them all now!");
+          return;
+        }
+        Alert.alert(
+          "DoorDash draft ready",
+          `${res.itemCount} item${res.itemCount === 1 ? "" : "s"} across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` at ${res.storeName}` : ""}.`,
+        );
+      },
+      onError: () => Alert.alert("Error", "Could not order week's missing on DoorDash."),
+    },
+  });
   const bulkPushMissing = usePushMissingToGroceriesBulk({
     mutation: {
       onSuccess: (res) => {
@@ -290,6 +308,32 @@ export default function MealsScreen() {
         <Feather name="shopping-cart" size={14} color="#16a34a" />
         <Text style={[styles.suggestBtnText, { color: "#16a34a" }]}>
           {bulkPushMissing.isPending ? "Sending…" : "Send week's missing to groceries"}
+        </Text>
+      </TouchableOpacity>
+
+      {/* Order week's missing → DoorDash (bulk) */}
+      <TouchableOpacity
+        onPress={() => {
+          const weekDates = new Set(days.map((d) => toIsoDate(d.date)));
+          const recipeIds = Array.from(
+            new Set(
+              entries
+                .filter((e) => weekDates.has(e.scheduledDate) && !!e.recipeId)
+                .map((e) => e.recipeId as string),
+            ),
+          );
+          if (recipeIds.length === 0) {
+            Alert.alert("No planned recipes", "Add a recipe to a slot this week first.");
+            return;
+          }
+          bulkPushDoordash.mutate({ data: { recipeIds } });
+        }}
+        disabled={bulkPushDoordash.isPending}
+        style={[styles.suggestBtn, { borderColor: "#dc2626" }]}
+      >
+        <Feather name="shopping-bag" size={14} color="#dc2626" />
+        <Text style={[styles.suggestBtnText, { color: "#dc2626" }]}>
+          {bulkPushDoordash.isPending ? "Ordering…" : "Order week's missing on DoorDash"}
         </Text>
       </TouchableOpacity>
 

@@ -13,6 +13,7 @@ import {
   pushMissingToGroceries,
   pushMissingToGroceriesBulk,
   pushMissingToDoordash,
+  pushMissingToDoordashBulk,
 } from "../services/meals/missingIngredientsService";
 import { runMealAgent } from "../services/meals/mealActionAgent";
 import { orderSimilarMeal } from "../services/meals/orderSimilarService";
@@ -180,6 +181,24 @@ router.post("/meals/missing-to-doordash", requireAuth, async (req: AuthRequest, 
     res.status(404).json({ error: "NotFound", message: "Recipe not found." });
     return;
   }
+  res.status(201).json(result);
+});
+
+const bulkDoordashBody = z.object({
+  recipeIds: z.array(z.string().uuid()).max(100),
+  deliveryAddress: z.string().nullable().optional(),
+});
+
+router.post("/meals/missing-to-doordash/bulk", requireAuth, async (req: AuthRequest, res) => {
+  const parsed = bulkDoordashBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
+    return;
+  }
+  const result = await pushMissingToDoordashBulk(req.userId, parsed.data.recipeIds, {
+    deliveryAddress: parsed.data.deliveryAddress ?? null,
+    source: "web",
+  });
   res.status(201).json(result);
 });
 

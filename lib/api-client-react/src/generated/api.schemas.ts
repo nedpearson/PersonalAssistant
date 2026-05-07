@@ -1802,6 +1802,50 @@ export interface BulkPushMissingToGroceriesResponse {
   results: BulkPushMissingRecipeResult[];
 }
 
+export interface BulkPushMissingToDoordashRequest {
+  /** @maxItems 100 */
+  recipeIds: string[];
+  deliveryAddress?: string | null;
+}
+
+export type BulkPushMissingToDoordashRecipeResultStatus =
+  (typeof BulkPushMissingToDoordashRecipeResultStatus)[keyof typeof BulkPushMissingToDoordashRecipeResultStatus];
+
+export const BulkPushMissingToDoordashRecipeResultStatus = {
+  added: "added",
+  nothing_missing: "nothing_missing",
+  not_found: "not_found",
+} as const;
+
+export interface BulkPushMissingToDoordashRecipeResult {
+  recipeId: string;
+  recipeName: string;
+  status: BulkPushMissingToDoordashRecipeResultStatus;
+  addedCount: number;
+  itemIds: string[];
+  missing: MissingIngredient[];
+}
+
+export type BulkPushMissingToDoordashResponseStatus =
+  (typeof BulkPushMissingToDoordashResponseStatus)[keyof typeof BulkPushMissingToDoordashResponseStatus];
+
+export const BulkPushMissingToDoordashResponseStatus = {
+  draft: "draft",
+  nothing_missing: "nothing_missing",
+} as const;
+
+export interface BulkPushMissingToDoordashResponse {
+  status: BulkPushMissingToDoordashResponseStatus;
+  listId: string;
+  draftId?: string | null;
+  itemCount: number;
+  storeName?: string | null;
+  deepLinkUrl?: string | null;
+  totalAdded: number;
+  spokenReply: string;
+  results: BulkPushMissingToDoordashRecipeResult[];
+}
+
 export type PushMissingToDoordashResponseStatus =
   (typeof PushMissingToDoordashResponseStatus)[keyof typeof PushMissingToDoordashResponseStatus];
 

@@ -2950,6 +2950,19 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/PushMissingToDoordashResponse" } } }
         "404": { description: Recipe not found }
 
+  /meals/missing-to-doordash/bulk:
+    post:
+      operationId: pushMissingToDoordashBulk
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/BulkPushMissingToDoordashRequest" } } }
+      responses:
+        "201":
+          description: One DoorDash grocery draft built from missing ingredients across many recipes. Recipes the user does not own come back as `not_found`.
+          content: { application/json: { schema: { $ref: "#/components/schemas/BulkPushMissingToDoordashResponse" } } }
+
   /meals/suggest:
     post:
       operationId: suggestMeals
@@ -6637,6 +6650,44 @@ components:
           type: array
           items: { $ref: "#/components/schemas/BulkPushMissingRecipeResult" }
       required: [listId, totalAdded, results]
+    BulkPushMissingToDoordashRequest:
+      type: object
+      properties:
+        recipeIds:
+          type: array
+          maxItems: 100
+          items: { type: string, format: uuid }
+        deliveryAddress: { type: string, nullable: true }
+      required: [recipeIds]
+    BulkPushMissingToDoordashRecipeResult:
+      type: object
+      properties:
+        recipeId: { type: string, format: uuid }
+        recipeName: { type: string }
+        status: { type: string, enum: [added, nothing_missing, not_found] }
+        addedCount: { type: integer }
+        itemIds:
+          type: array
+          items: { type: string, format: uuid }
+        missing:
+          type: array
+          items: { $ref: "#/components/schemas/MissingIngredient" }
+      required: [recipeId, recipeName, status, addedCount, itemIds, missing]
+    BulkPushMissingToDoordashResponse:
+      type: object
+      properties:
+        status: { type: string, enum: [draft, nothing_missing] }
+        listId: { type: string, format: uuid }
+        draftId: { type: string, format: uuid, nullable: true }
+        itemCount: { type: integer }
+        storeName: { type: string, nullable: true }
+        deepLinkUrl: { type: string, nullable: true }
+        totalAdded: { type: integer }
+        spokenReply: { type: string }
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/BulkPushMissingToDoordashRecipeResult" }
+      required: [status, listId, itemCount, totalAdded, spokenReply, results]
     PushMissingToDoordashResponse:
       type: object
       properties:

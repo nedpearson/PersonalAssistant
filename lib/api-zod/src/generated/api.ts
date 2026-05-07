@@ -2977,6 +2977,15 @@ export const PushMissingToDoordashBody = zod.object({
   deliveryAddress: zod.string().nullish(),
 });
 
+export const pushMissingToDoordashBulkBodyRecipeIdsMax = 100;
+
+export const PushMissingToDoordashBulkBody = zod.object({
+  recipeIds: zod
+    .array(zod.string().uuid())
+    .max(pushMissingToDoordashBulkBodyRecipeIdsMax),
+  deliveryAddress: zod.string().nullish(),
+});
+
 export const SuggestMealsBody = zod.object({
   text: zod.string().optional(),
   ingredient: zod.string().nullish(),

@@ -22,6 +22,7 @@ import {
   useCreateMealPreference,
   useDeleteMealPreference,
   usePushMissingToGroceriesBulk,
+  usePushMissingToDoordashBulk,
   getListMealPlansQueryKey,
   getGetMealPlanQueryKey,
   getListMealPreferencesQueryKey,
@@ -333,6 +334,7 @@ export default function MealsPage() {
   const { mutateAsync: createPlan, isPending: creatingPlan } = useCreateMealPlan();
   const { mutateAsync: deletePlanEntry } = useDeleteMealPlanEntry();
   const { mutateAsync: bulkPush, isPending: bulkPushPending } = usePushMissingToGroceriesBulk();
+  const { mutateAsync: bulkPushDoordash, isPending: bulkPushDoordashPending } = usePushMissingToDoordashBulk();
 
   const plans = plansData?.plans ?? [];
   const entries = planDetail?.entries ?? [];
@@ -380,6 +382,40 @@ export default function MealsPage() {
       });
     } catch {
       toast({ title: "Failed to send missing ingredients", variant: "destructive" });
+    }
+  }
+
+  async function handleOrderWeekDoordash() {
+    if (!selectedPlanId) return;
+    const weekDates = new Set(days.map((d) => format(d, "yyyy-MM-dd")));
+    const recipeIds = Array.from(
+      new Set(
+        entries
+          .filter((e) => weekDates.has(e.scheduledDate) && !!e.recipeId)
+          .map((e) => e.recipeId as string),
+      ),
+    );
+    if (recipeIds.length === 0) {
+      toast({ title: "No planned recipes this week" });
+      return;
+    }
+    try {
+      const res = await bulkPushDoordash({ data: { recipeIds } });
+      await qc.invalidateQueries({ queryKey: getListGroceryItemsQueryKey() });
+      const recipeCount = res.results.filter((r) => r.status === "added").length;
+      if (res.status === "nothing_missing" || res.itemCount === 0) {
+        toast({ title: "Nothing missing — you can cook all of them now" });
+        return;
+      }
+      toast({
+        title: `DoorDash draft ready (${res.itemCount} item${res.itemCount === 1 ? "" : "s"})`,
+        description: `Across ${recipeCount} recipe${recipeCount === 1 ? "" : "s"}${res.storeName ? ` · ${res.storeName}` : ""}.`,
+      });
+      if (res.deepLinkUrl) {
+        window.open(res.deepLinkUrl, "_blank", "noopener,noreferrer");
+      }
+    } catch {
+      toast({ title: "Failed to order week's missing on DoorDash", variant: "destructive" });
     }
   }
 
@@ -463,14 +499,24 @@ export default function MealsPage() {
                   <ChevronRight className="h-4 w-4" />
                 </button>
                 {selectedPlanId && (
-                  <button
-                    onClick={() => void handleSendWeekMissing()}
-                    disabled={bulkPushPending}
-                    className="ml-2 flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-100 disabled:opacity-50 transition-colors"
-                  >
-                    <ShoppingCart className="h-3.5 w-3.5" />
-                    {bulkPushPending ? "Sending…" : "Send week's missing"}
-                  </button>
+                  <>
+                    <button
+                      onClick={() => void handleSendWeekMissing()}
+                      disabled={bulkPushPending}
+                      className="ml-2 flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-100 disabled:opacity-50 transition-colors"
+                    >
+                      <ShoppingCart className="h-3.5 w-3.5" />
+                      {bulkPushPending ? "Sending…" : "Send week's missing"}
+                    </button>
+                    <button
+                      onClick={() => void handleOrderWeekDoordash()}
+                      disabled={bulkPushDoordashPending}
+                      className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 transition-colors"
+                    >
+                      <ShoppingCart className="h-3.5 w-3.5" />
+                      {bulkPushDoordashPending ? "Ordering…" : "Order week's missing on DoorDash"}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
