@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "wouter";
-import { Brain, Trash2, ArrowLeft, Pencil } from "lucide-react";
+import { Brain, Trash2, ArrowLeft, Pencil, Eraser } from "lucide-react";
 import {
   useGetPersonalizationSummary,
   useDeleteLearnedPreference,
   useUpdateLearnedPreference,
+  useForgetPantryStapleQuantity,
   getGetPersonalizationSummaryQueryKey,
   customFetch,
 } from "@workspace/api-client-react";
@@ -43,6 +44,7 @@ export default function MemoryPage() {
   const { toast } = useToast();
   const deleteLearned = useDeleteLearnedPreference();
   const updateLearned = useUpdateLearnedPreference();
+  const forgetStapleQty = useForgetPantryStapleQuantity();
 
   const [pendingDelete, setPendingDelete] = useState<{
     item: PersonalizationItem;
@@ -85,6 +87,26 @@ export default function MemoryPage() {
       });
     } finally {
       setPendingDelete(null);
+    }
+  }
+
+  async function handleForgetStapleQuantity(item: PersonalizationItem) {
+    const name = (item.metadata?.key as string | undefined) ?? item.label;
+    if (!name) return;
+    try {
+      await forgetStapleQty.mutateAsync({ name });
+      toast({
+        title: "Cleared",
+        description: `Forgot the remembered quantity for "${item.label}".`,
+      });
+      await invalidate();
+    } catch (err) {
+      toast({
+        title: "Couldn't clear quantity",
+        description:
+          (err as { data?: { message?: string } })?.data?.message ?? String(err),
+        variant: "destructive",
+      });
     }
   }
 
@@ -167,64 +189,99 @@ export default function MemoryPage() {
                     <span className="text-xs text-zinc-400">{items.length}</span>
                   </div>
                   <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white">
-                    {items.map((item) => (
-                      <li
-                        key={`${sectionKey}-${item.id}`}
-                        className="flex items-start gap-3 px-4 py-3"
-                      >
-                        <div className="flex-1 min-w-0">
+                    {items.map((item) => {
+                      const meta = item.metadata as
+                        | {
+                            lastQuantity?: number;
+                            lastUnit?: string | null;
+                          }
+                        | undefined;
+                      const hasRememberedQty =
+                        item.category === "pantry_staple" &&
+                        typeof meta?.lastQuantity === "number" &&
+                        Number.isFinite(meta.lastQuantity);
+                      const rememberedQtyText = hasRememberedQty
+                        ? `${meta!.lastQuantity}${meta?.lastUnit ? ` ${meta.lastUnit}` : ""}`
+                        : null;
+                      return (
+                        <li
+                          key={`${sectionKey}-${item.id}`}
+                          className="flex items-start gap-3 px-4 py-3"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="truncate text-sm font-medium text-zinc-900">
+                                {item.label}
+                              </span>
+                              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-500">
+                                {item.category}
+                              </span>
+                              {rememberedQtyText ? (
+                                <span
+                                  className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700"
+                                  title="Pre-filled when you un-skip this staple"
+                                >
+                                  Remembers {rememberedQtyText}
+                                </span>
+                              ) : null}
+                            </div>
+                            {item.value !== undefined && item.value !== null ? (
+                              <pre className="mt-1 whitespace-pre-wrap break-words text-xs text-zinc-500">
+                                {typeof item.value === "string"
+                                  ? item.value
+                                  : JSON.stringify(item.value, null, 2)}
+                              </pre>
+                            ) : null}
+                            <div className="mt-1 text-[10px] uppercase tracking-wide text-zinc-400">
+                              via {item.source}
+                            </div>
+                          </div>
                           <div className="flex items-center gap-2">
-                            <span className="truncate text-sm font-medium text-zinc-900">
-                              {item.label}
-                            </span>
-                            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-500">
-                              {item.category}
-                            </span>
+                            {hasRememberedQty ? (
+                              <button
+                                type="button"
+                                onClick={() => handleForgetStapleQuantity(item)}
+                                disabled={forgetStapleQty.isPending}
+                                className="rounded-md p-1.5 text-zinc-400 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50"
+                                aria-label={`Forget remembered quantity for ${item.label}`}
+                                title="Forget remembered quantity"
+                              >
+                                <Eraser className="h-3.5 w-3.5" />
+                              </button>
+                            ) : null}
+                            {item.editable && item.origin === "learned" ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditing({
+                                    item,
+                                    label: item.label,
+                                    valueText:
+                                      typeof item.value === "string"
+                                        ? item.value
+                                        : JSON.stringify(item.value, null, 2),
+                                  })
+                                }
+                                className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                                aria-label={`Edit ${item.label}`}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            ) : null}
+                            {item.deleteEndpoint ? (
+                              <button
+                                type="button"
+                                onClick={() => setPendingDelete({ item })}
+                                className="rounded-md p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                                aria-label={`Forget ${item.label}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            ) : null}
                           </div>
-                          {item.value !== undefined && item.value !== null ? (
-                            <pre className="mt-1 whitespace-pre-wrap break-words text-xs text-zinc-500">
-                              {typeof item.value === "string"
-                                ? item.value
-                                : JSON.stringify(item.value, null, 2)}
-                            </pre>
-                          ) : null}
-                          <div className="mt-1 text-[10px] uppercase tracking-wide text-zinc-400">
-                            via {item.source}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {item.editable && item.origin === "learned" ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setEditing({
-                                  item,
-                                  label: item.label,
-                                  valueText:
-                                    typeof item.value === "string"
-                                      ? item.value
-                                      : JSON.stringify(item.value, null, 2),
-                                })
-                              }
-                              className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-                              aria-label={`Edit ${item.label}`}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                          ) : null}
-                          {item.deleteEndpoint ? (
-                            <button
-                              type="button"
-                              onClick={() => setPendingDelete({ item })}
-                              className="rounded-md p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600"
-                              aria-label={`Forget ${item.label}`}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          ) : null}
-                        </div>
-                      </li>
-                    ))}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               );

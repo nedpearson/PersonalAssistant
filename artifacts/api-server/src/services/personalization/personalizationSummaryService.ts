@@ -15,6 +15,10 @@ import {
   kidProfilesTable,
 } from "@workspace/db";
 import { listLearned, type LearnedPreference } from "./learnedPreferenceService";
+import {
+  PANTRY_STAPLE_CATEGORY,
+  PANTRY_STAPLE_QTY_CATEGORY,
+} from "./pantryStaplesService";
 
 export interface PersonalizationItem {
   id: string;
@@ -323,23 +327,54 @@ async function loadFamily(userId: string): Promise<PersonalizationItem[]> {
 
 async function loadLearned(userId: string): Promise<PersonalizationItem[]> {
   const learned: LearnedPreference[] = await listLearned(userId);
-  return learned.map((l) => ({
-    id: l.id,
-    category: l.category,
-    label: l.value.label ?? `${l.category}:${l.key}`,
-    value: l.value.value,
-    source: l.value.source,
-    origin: "learned" as const,
-    editable: true,
-    deleteEndpoint: `/preferences/learned/${l.id}`,
-    metadata: {
-      key: l.key,
-      confidence: l.value.confidence,
-      occurrences: l.value.occurrences,
-      firstSeenAt: l.value.firstSeenAt,
-      lastSeenAt: l.value.lastSeenAt,
-    },
-  }));
+
+  // Build a map of remembered (quantity, unit) per pantry-staple key so we can
+  // surface them inline on the matching `pantry_staple` row instead of as a
+  // separate, opaque `pantry_staple_qty` entry.
+  const qtyByKey = new Map<string, { id: string; quantity: number; unit: string | null }>();
+  for (const l of learned) {
+    if (l.category !== PANTRY_STAPLE_QTY_CATEGORY) continue;
+    const v = l.value.value as { quantity?: unknown; unit?: unknown } | null | undefined;
+    const qty =
+      v && typeof v === "object" && typeof v.quantity === "number" && Number.isFinite(v.quantity) && v.quantity > 0
+        ? v.quantity
+        : null;
+    if (qty == null) continue;
+    const unit =
+      v && typeof v === "object" && typeof v.unit === "string" && v.unit.trim().length > 0 ? v.unit : null;
+    qtyByKey.set(l.key, { id: l.id, quantity: qty, unit });
+  }
+
+  return learned
+    .filter((l) => l.category !== PANTRY_STAPLE_QTY_CATEGORY)
+    .map((l) => {
+      const isStaple = l.category === PANTRY_STAPLE_CATEGORY;
+      const remembered = isStaple ? qtyByKey.get(l.key) ?? null : null;
+      return {
+        id: l.id,
+        category: l.category,
+        label: l.value.label ?? `${l.category}:${l.key}`,
+        value: l.value.value,
+        source: l.value.source,
+        origin: "learned" as const,
+        editable: true,
+        deleteEndpoint: `/preferences/learned/${l.id}`,
+        metadata: {
+          key: l.key,
+          confidence: l.value.confidence,
+          occurrences: l.value.occurrences,
+          firstSeenAt: l.value.firstSeenAt,
+          lastSeenAt: l.value.lastSeenAt,
+          ...(remembered
+            ? {
+                lastQuantity: remembered.quantity,
+                lastUnit: remembered.unit,
+                quantityMemoryId: remembered.id,
+              }
+            : {}),
+        },
+      };
+    });
 }
 
 export async function buildPersonalizationSummary(userId: string): Promise<PersonalizationSummary> {

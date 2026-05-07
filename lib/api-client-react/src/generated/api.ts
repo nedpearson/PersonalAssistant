@@ -12099,6 +12099,87 @@ export const useRemovePantryStaple = <
   return useMutation(getRemovePantryStapleMutationOptions(options));
 };
 
+export const getForgetPantryStapleQuantityUrl = (name: string) => {
+  return `/api/meals/pantry-staples/${name}/quantity`;
+};
+
+export const forgetPantryStapleQuantity = async (
+  name: string,
+  options?: RequestInit,
+): Promise<PantryStaplesResponse> => {
+  return customFetch<PantryStaplesResponse>(
+    getForgetPantryStapleQuantityUrl(name),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
+};
+
+export const getForgetPantryStapleQuantityMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof forgetPantryStapleQuantity>>,
+    TError,
+    { name: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof forgetPantryStapleQuantity>>,
+  TError,
+  { name: string },
+  TContext
+> => {
+  const mutationKey = ["forgetPantryStapleQuantity"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof forgetPantryStapleQuantity>>,
+    { name: string }
+  > = (props) => {
+    const { name } = props ?? {};
+
+    return forgetPantryStapleQuantity(name, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ForgetPantryStapleQuantityMutationResult = NonNullable<
+  Awaited<ReturnType<typeof forgetPantryStapleQuantity>>
+>;
+
+export type ForgetPantryStapleQuantityMutationError = ErrorType<unknown>;
+
+export const useForgetPantryStapleQuantity = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof forgetPantryStapleQuantity>>,
+    TError,
+    { name: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof forgetPantryStapleQuantity>>,
+  TError,
+  { name: string },
+  TContext
+> => {
+  return useMutation(getForgetPantryStapleQuantityMutationOptions(options));
+};
+
 export const getPushMissingToGroceriesUrl = () => {
   return `/api/meals/missing-to-groceries`;
 };

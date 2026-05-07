@@ -2978,6 +2978,22 @@ paths:
           description: Staple removed (or not found)
           content: { application/json: { schema: { $ref: "#/components/schemas/PantryStaplesResponse" } } }
 
+  /meals/pantry-staples/{name}/quantity:
+    delete:
+      operationId: forgetPantryStapleQuantity
+      tags: [meals]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+          description: "Staple name (server normalizes: lowercase, alnum + single spaces)."
+      responses:
+        "200":
+          description: "Remembered (quantity, unit) cleared for the staple. The staple itself is left in place."
+          content: { application/json: { schema: { $ref: "#/components/schemas/PantryStaplesResponse" } } }
+
   /meals/missing-to-groceries:
     post:
       operationId: pushMissingToGroceries

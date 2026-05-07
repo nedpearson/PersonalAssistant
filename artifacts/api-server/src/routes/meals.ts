@@ -188,6 +188,17 @@ router.delete("/meals/pantry-staples/:name", requireAuth, async (req: AuthReques
   res.json({ staples });
 });
 
+router.delete("/meals/pantry-staples/:name/quantity", requireAuth, async (req: AuthRequest, res) => {
+  const raw = typeof req.params.name === "string" ? req.params.name : "";
+  if (!raw) {
+    res.status(422).json({ error: "ValidationError", message: "Missing name." });
+    return;
+  }
+  await forgetStapleQuantity(req.userId, raw);
+  const staples = await listPantryStaples(req.userId);
+  res.json({ staples });
+});
+
 router.post("/meals/missing-to-groceries", requireAuth, async (req: AuthRequest, res) => {
   const parsed = pushBody.safeParse(req.body);
   if (!parsed.success) {

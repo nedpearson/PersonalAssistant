@@ -3089,6 +3089,40 @@ export const RemovePantryStapleResponse = zod.object({
   ),
 });
 
+export const ForgetPantryStapleQuantityParams = zod.object({
+  name: zod.coerce
+    .string()
+    .describe(
+      "Staple name (server normalizes: lowercase, alnum + single spaces).",
+    ),
+});
+
+export const ForgetPantryStapleQuantityResponse = zod.object({
+  staples: zod.array(
+    zod.object({
+      name: zod
+        .string()
+        .describe(
+          "Normalized name (lowercase, alnum + spaces). Use to match against missing-ingredient names.",
+        ),
+      label: zod.string().describe("Original-cased name to render in the UI."),
+      occurrences: zod.number(),
+      lastQuantity: zod
+        .number()
+        .nullish()
+        .describe(
+          "Last quantity the user accepted when un-skipping this staple, if any. Used to pre-fill the inline editor so they don't have to retype '2 gallons' every time.",
+        ),
+      lastUnit: zod
+        .string()
+        .nullish()
+        .describe(
+          "Last unit the user accepted when un-skipping this staple, if any. Used to pre-fill the inline editor.",
+        ),
+    }),
+  ),
+});
+
 export const PushMissingToGroceriesBody = zod.object({
   recipeId: zod.string().uuid(),
   deliveryAddress: zod.string().nullish(),
