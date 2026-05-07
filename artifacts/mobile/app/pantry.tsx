@@ -16,12 +16,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   useListPantryItems,
   useCreatePantryItem,
+  useUpdatePantryItem,
   useDeletePantryItem,
   useListPantryStaples,
   useAddPantryStaple,
   useRemovePantryStaple,
+  useListFridgeScans,
   getListPantryItemsQueryKey,
   getListPantryStaplesQueryKey,
+  getListFridgeScansQueryKey,
 } from "@workspace/api-client-react";
 import type {
   PantryItemDetail,
@@ -32,6 +35,16 @@ import { useColors } from "@/hooks/useColors";
 
 const LOCATIONS = ["pantry", "fridge", "freezer"] as const;
 type Location = (typeof LOCATIONS)[number];
+
+function formatScanDate(d: Date | string): string {
+  const date = typeof d === "string" ? new Date(d) : d;
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 function StaplesSection() {
   const colors = useColors();
@@ -173,6 +186,155 @@ function StaplesSection() {
   );
 }
 
+function PantryItemRow({
+  item,
+  onChanged,
+}: {
+  item: PantryItemDetail;
+  onChanged: () => void;
+}) {
+  const colors = useColors();
+  const updateItem = useUpdatePantryItem();
+  const deleteItem = useDeletePantryItem();
+  const [editing, setEditing] = useState(false);
+  const [qty, setQty] = useState(String(item.quantity));
+
+  const expired = item.expiresOn && new Date(item.expiresOn) < new Date();
+
+  function save() {
+    const next = parseFloat(qty);
+    if (!isFinite(next) || next < 0 || next > 10000) {
+      setQty(String(item.quantity));
+      setEditing(false);
+      return;
+    }
+    if (next === item.quantity) {
+      setEditing(false);
+      return;
+    }
+    updateItem.mutate(
+      { id: item.id, data: { quantity: next } },
+      {
+        onSuccess: () => {
+          setEditing(false);
+          onChanged();
+        },
+        onError: () => {
+          setQty(String(item.quantity));
+          setEditing(false);
+          Alert.alert("Couldn't update");
+        },
+      },
+    );
+  }
+
+  function handleDelete() {
+    Alert.alert("Remove item?", `Remove "${item.name}" from your ${item.location}?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () =>
+          deleteItem.mutate(
+            { id: item.id },
+            { onSuccess: onChanged, onError: () => Alert.alert("Couldn't remove") },
+          ),
+      },
+    ]);
+  }
+
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        paddingVertical: 8,
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
+      }}
+    >
+      <View style={{ flex: 1 }}>
+        <Text
+          style={{
+            color: expired ? "#dc2626" : colors.foreground,
+            fontSize: 13,
+            fontFamily: "Inter_500Medium",
+          }}
+        >
+          {item.name}
+          {expired ? <Text style={{ color: "#dc2626", fontSize: 11 }}>  · expired</Text> : null}
+        </Text>
+        {item.category || item.expiresOn ? (
+          <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
+            {[
+              item.category,
+              item.expiresOn
+                ? `Expires ${new Date(item.expiresOn).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+        ) : null}
+      </View>
+
+      {editing ? (
+        <>
+          <TextInput
+            value={qty}
+            onChangeText={setQty}
+            keyboardType="decimal-pad"
+            autoFocus
+            onBlur={save}
+            onSubmitEditing={save}
+            style={{
+              width: 60,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 8,
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              color: colors.foreground,
+              fontSize: 12,
+              textAlign: "center",
+            }}
+          />
+          {item.unit ? (
+            <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>{item.unit}</Text>
+          ) : null}
+        </>
+      ) : (
+        <Pressable
+          onPress={() => setEditing(true)}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 4,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 8,
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+          }}
+        >
+          <Text style={{ color: colors.foreground, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>
+            {item.quantity}
+          </Text>
+          {item.unit ? (
+            <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>{item.unit}</Text>
+          ) : null}
+          <Feather name="edit-2" size={10} color={colors.mutedForeground} />
+        </Pressable>
+      )}
+
+      <Pressable onPress={handleDelete} style={{ padding: 6, borderRadius: 8 }}>
+        <Feather name="trash-2" size={14} color={colors.mutedForeground} />
+      </Pressable>
+    </View>
+  );
+}
+
 function ItemsSection({ location }: { location: Location }) {
   const colors = useColors();
   const qc = useQueryClient();
@@ -181,8 +343,11 @@ function ItemsSection({ location }: { location: Location }) {
     query: { queryKey: getListPantryItemsQueryKey(params) },
   });
   const createItem = useCreatePantryItem();
-  const deleteItem = useDeletePantryItem();
+  const [showAdd, setShowAdd] = useState(false);
   const [name, setName] = useState("");
+  const [qty, setQty] = useState("1");
+  const [unit, setUnit] = useState("");
+  const [category, setCategory] = useState("");
 
   const items: PantryItemDetail[] = itemsQuery.data?.items ?? [];
 
@@ -190,14 +355,30 @@ function ItemsSection({ location }: { location: Location }) {
     qc.invalidateQueries({ queryKey: getListPantryItemsQueryKey(params) });
   }
 
+  function resetForm() {
+    setName("");
+    setQty("1");
+    setUnit("");
+    setCategory("");
+  }
+
   function handleAdd() {
     const trimmed = name.trim();
     if (!trimmed) return;
     createItem.mutate(
-      { data: { name: trimmed, location: location as CreatePantryItemRequestLocation } },
+      {
+        data: {
+          name: trimmed,
+          quantity: Math.max(0, Math.min(10000, parseFloat(qty) || 1)),
+          unit: unit.trim() || undefined,
+          category: category.trim() || undefined,
+          location: location as CreatePantryItemRequestLocation,
+        },
+      },
       {
         onSuccess: () => {
-          setName("");
+          resetForm();
+          setShowAdd(false);
           invalidate();
         },
         onError: () => Alert.alert("Couldn't add item", "Please try again."),
@@ -205,20 +386,15 @@ function ItemsSection({ location }: { location: Location }) {
     );
   }
 
-  function handleDelete(item: PantryItemDetail) {
-    Alert.alert("Remove item?", `Remove "${item.name}" from your ${location}?`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Remove",
-        style: "destructive",
-        onPress: () =>
-          deleteItem.mutate(
-            { id: item.id },
-            { onSuccess: invalidate, onError: () => Alert.alert("Couldn't remove") },
-          ),
-      },
-    ]);
-  }
+  const inputStyle = {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    color: colors.foreground,
+    fontSize: 13,
+  } as const;
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -235,42 +411,82 @@ function ItemsSection({ location }: { location: Location }) {
             Track what you currently have.
           </Text>
         </View>
-      </View>
-
-      <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder={`Add to ${location}`}
-          placeholderTextColor={colors.mutedForeground}
-          style={{
-            flex: 1,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 10,
-            paddingHorizontal: 12,
-            paddingVertical: 8,
-            color: colors.foreground,
-            fontSize: 13,
-          }}
-          onSubmitEditing={handleAdd}
-          returnKeyType="done"
-        />
         <TouchableOpacity
-          onPress={handleAdd}
-          disabled={createItem.isPending || !name.trim()}
+          onPress={() => setShowAdd((v) => !v)}
           style={{
-            backgroundColor: "#0ea5e9",
-            opacity: createItem.isPending || !name.trim() ? 0.5 : 1,
-            paddingHorizontal: 14,
-            borderRadius: 10,
+            backgroundColor: showAdd ? colors.muted : "#0ea5e9",
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 8,
+            flexDirection: "row",
             alignItems: "center",
-            justifyContent: "center",
+            gap: 4,
           }}
         >
-          <Feather name="plus" size={16} color="#fff" />
+          <Feather name={showAdd ? "x" : "plus"} size={12} color={showAdd ? colors.foreground : "#fff"} />
+          <Text
+            style={{
+              color: showAdd ? colors.foreground : "#fff",
+              fontSize: 11,
+              fontFamily: "Inter_600SemiBold",
+            }}
+          >
+            {showAdd ? "Cancel" : "Add"}
+          </Text>
         </TouchableOpacity>
       </View>
+
+      {showAdd ? (
+        <View style={{ gap: 8, marginTop: 4 }}>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="Item name *"
+            placeholderTextColor={colors.mutedForeground}
+            autoFocus
+            style={inputStyle}
+          />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <TextInput
+              value={qty}
+              onChangeText={setQty}
+              placeholder="Qty"
+              placeholderTextColor={colors.mutedForeground}
+              keyboardType="decimal-pad"
+              style={[inputStyle, { flex: 1 }]}
+            />
+            <TextInput
+              value={unit}
+              onChangeText={setUnit}
+              placeholder="Unit (oz, lbs…)"
+              placeholderTextColor={colors.mutedForeground}
+              style={[inputStyle, { flex: 2 }]}
+            />
+          </View>
+          <TextInput
+            value={category}
+            onChangeText={setCategory}
+            placeholder="Category (optional)"
+            placeholderTextColor={colors.mutedForeground}
+            style={inputStyle}
+          />
+          <TouchableOpacity
+            onPress={handleAdd}
+            disabled={createItem.isPending || !name.trim()}
+            style={{
+              backgroundColor: "#0ea5e9",
+              opacity: createItem.isPending || !name.trim() ? 0.5 : 1,
+              paddingVertical: 10,
+              borderRadius: 10,
+              alignItems: "center",
+            }}
+          >
+            <Text style={{ color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" }}>
+              {createItem.isPending ? "Adding…" : `Add to ${location}`}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {itemsQuery.isLoading ? (
         <ActivityIndicator color={colors.primary} style={{ marginTop: 10 }} />
@@ -281,35 +497,78 @@ function ItemsSection({ location }: { location: Location }) {
       ) : (
         <View style={{ marginTop: 8 }}>
           {items.map((item) => (
+            <PantryItemRow key={item.id} item={item} onChanged={invalidate} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function ScansSection() {
+  const colors = useColors();
+  const scansQuery = useListFridgeScans(undefined, {
+    query: { queryKey: getListFridgeScansQueryKey() },
+  });
+  const scans = scansQuery.data?.scans ?? [];
+
+  return (
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={styles.cardHeader}>
+        <View style={[styles.iconBox, { backgroundColor: "#14b8a618" }]}>
+          <Feather name="camera" size={16} color="#14b8a6" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.cardTitle, { color: colors.foreground }]}>Recent AI scans</Text>
+          <Text style={[styles.cardDesc, { color: colors.mutedForeground }]}>
+            Scans use computer vision to detect items and add them automatically.
+          </Text>
+        </View>
+      </View>
+
+      {scansQuery.isLoading ? (
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 10 }} />
+      ) : scans.length === 0 ? (
+        <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 10 }}>
+          No scans yet. Use voice ("scan my fridge") to start an AI scan.
+        </Text>
+      ) : (
+        <View style={{ marginTop: 4 }}>
+          {scans.slice(0, 5).map((scan) => (
             <View
-              key={item.id}
+              key={scan.id}
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 8,
+                gap: 10,
                 paddingVertical: 8,
                 borderTopWidth: 1,
                 borderTopColor: colors.border,
               }}
             >
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.foreground, fontSize: 13, fontFamily: "Inter_500Medium" }}>
-                  {item.name}
-                </Text>
-                {item.category || item.unit ? (
-                  <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
-                    {[item.category, item.unit ? `${item.quantity} ${item.unit}` : null]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                ) : null}
-              </View>
-              <Pressable
-                onPress={() => handleDelete(item)}
-                style={{ padding: 6, borderRadius: 8 }}
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 8,
+                  backgroundColor: "#14b8a618",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
               >
-                <Feather name="trash-2" size={14} color={colors.mutedForeground} />
-              </Pressable>
+                <Feather name="camera" size={14} color="#14b8a6" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{ color: colors.foreground, fontSize: 13, fontFamily: "Inter_500Medium" }}
+                  numberOfLines={1}
+                >
+                  {scan.summary || `Fridge scan · ${scan.detectedCount} item${scan.detectedCount === 1 ? "" : "s"}`}
+                </Text>
+                <Text style={{ color: colors.mutedForeground, fontSize: 11 }}>
+                  {formatScanDate(scan.scannedAt)}
+                </Text>
+              </View>
             </View>
           ))}
         </View>
@@ -374,6 +633,8 @@ export default function PantryScreen() {
         </View>
 
         <ItemsSection location={activeTab} />
+
+        <ScansSection />
       </ScrollView>
     </>
   );
