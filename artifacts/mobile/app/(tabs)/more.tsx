@@ -130,6 +130,16 @@ const SECTIONS = [
     comingSoon: false,
   },
   {
+    id: "memory",
+    label: "Memory",
+    desc: "What LifeFlow remembers",
+    icon: "cpu" as FeatherIconName,
+    sfSymbol: "brain.head.profile",
+    route: "/memory",
+    color: "#14b8a6",
+    comingSoon: false,
+  },
+  {
     id: "account",
     label: "Settings",
     desc: "Account & preferences",

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { View, Text, Pressable, TextInput, StyleSheet, Alert, Linking } from "react-native";
+import { View, Text, Pressable, TextInput, StyleSheet, Alert } from "react-native";
+import { router } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import {
   useAddItemToDoorDashDraft,
@@ -13,17 +14,7 @@ interface Props {
 }
 
 function openMemoryPage() {
-  const apiBase =
-    process.env.EXPO_PUBLIC_API_URL ||
-    (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "");
-  const webBase = apiBase.replace(/\/api\/?$/, "").replace(/\/$/, "");
-  const url = webBase ? `${webBase}/settings/memory` : "https://lifeflow.ai/settings/memory";
-  Linking.openURL(url).catch(() => {
-    Alert.alert(
-      "Memory page",
-      "Open LifeFlow on the web and go to Settings → Memory to manage learned pantry staples.",
-    );
-  });
+  router.navigate("/memory" as Parameters<typeof router.navigate>[0]);
 }
 
 export function SkippedStaplesChips({ draftId, skippedStaples, onChanged }: Props) {
