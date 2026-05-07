@@ -1,0 +1,766 @@
+LIFEFLOW AI — GLOBAL COMPLETION, API, ERROR, AND PRODUCTION AUDIT PROMPT
+
+You are a principal software architect, senior full-stack engineer, native mobile engineer, AI systems engineer, QA lead, security engineer, and production release manager.
+
+Perform a complete end-to-end audit and completion pass on LifeFlow AI.
+
+Primary objective:
+Make sure the entire app is fully built out, globally connected, production-ready, and free of missing APIs, broken buttons, broken routes, broken sync, dead UI, placeholder logic, fake integrations, TypeScript errors, runtime errors, mobile errors, desktop errors, backend errors, database errors, and API mapping issues.
+
+This audit must cover:
+- desktop app
+- mobile app
+- backend API
+- database
+- Prisma schema
+- sync engine
+- Siri/App Intents
+- Google Calendar
+- Gmail
+- Google Home / Assistant handoff
+- Google Maps
+- Waze
+- DoorDash
+- alarms
+- timers
+- reminders
+- tasks
+- notes
+- groceries
+- meal planning
+- fridge scanner
+- family coordination
+- daily briefings
+- automations
+- notifications
+- AI agents
+- memory engine
+- predictive assistant
+- analytics
+- billing/subscriptions if implemented
+- onboarding
+- settings
+- global search
+- global command bar
+- admin/debug center
+
+==================================================
+1. GLOBAL ROUTE AUDIT
+==================================================
+
+Scan every frontend route in:
+- desktop/web app
+- mobile app
+
+For every route:
+- verify it loads
+- verify it is protected when required
+- verify it has loading state
+- verify it has empty state
+- verify it has error state
+- verify all buttons work
+- verify all forms submit
+- verify all drill-downs open
+- verify all linked-object views work
+- verify no placeholder-only screens remain
+- verify no TODO-only screens remain
+- verify no console errors
+
+Fix every issue found.
+
+==================================================
+2. GLOBAL BUTTON + CLICK AUDIT
+==================================================
+
+Audit every:
+- button
+- card
+- menu item
+- tab
+- icon action
+- dropdown
+- modal
+- drawer
+- list row
+- command result
+- dashboard metric
+- notification
+- AI suggestion
+- search result
+- drill-down link
+
+Every clickable element must:
+- perform a real action
+- navigate correctly
+- open the correct drawer/page
+- show disabled state if unavailable
+- explain why if disabled
+- never silently fail
+
+Remove or complete any dead UI.
+
+==================================================
+3. API COVERAGE AUDIT
+==================================================
+
+Scan all frontend API calls and ensure every call has a matching backend route.
+
+For every API route:
+- verify method
+- verify URL path
+- verify request schema
+- verify response schema
+- verify auth guard
+- verify userId scoping
+- verify validation
+- verify error handling
+- verify audit logging where relevant
+- verify frontend consumes the exact response shape
+
+Fix:
+- missing backend routes
+- wrong method names
+- mismatched payloads
+- mismatched field names
+- missing response fields
+- broken imports
+- stale API clients
+- unhandled errors
+
+Create or update centralized API clients for web and mobile.
+
+==================================================
+4. DATABASE + PRISMA AUDIT
+==================================================
+
+Audit Prisma schema and all database access.
+
+Verify:
+- all models exist
+- all required relations are valid
+- all indexes are correct
+- all enums are complete
+- all migrations run
+- all seed data is safe
+- all CRUD operations match schema
+- no orphaned relations
+- no broken relation names
+- no missing userId scoping
+- no unsafe deletes where soft delete is expected
+- no nullable fields causing runtime crashes
+
+Run:
+- prisma validate
+- prisma generate
+- migration check
+- seed check
+
+Fix every schema, migration, and query issue.
+
+==================================================
+5. DESKTOP + MOBILE SYNC AUDIT
+==================================================
+
+Verify desktop and mobile use:
+- same backend
+- same database
+- same user account
+- same auth system
+- same sync contracts
+- same shared schemas
+- same source of truth
+
+Test sync for:
+- tasks
+- reminders
+- notes
+- groceries
+- meal plans
+- recipes
+- pantry items
+- fridge scans
+- calendar events
+- family members
+- DoorDash drafts
+- navigation requests
+- voice commands
+- AI Inbox items
+- automations
+- notifications
+- preferences
+- learned memory
+
+Fix:
+- missing syncVersion
+- stale client cache
+- broken offline queue
+- sync conflicts
+- duplicate records
+- failed push/pull flows
+- missing mobile updates
+- missing desktop updates
+
+==================================================
+6. SIRI + APP INTENTS AUDIT
+==================================================
+
+Audit Siri/App Intents.
+
+Verify:
+- all App Intent files exist
+- all intents compile
+- all shortcuts are registered
+- universal “Add to LifeFlow” command works
+- grocery voice commands work
+- task voice commands work
+- reminder voice commands work
+- calendar voice commands work
+- DoorDash voice commands work
+- Waze/Google Maps navigation commands work
+- alarms/timers commands work
+- daily briefing command works
+- open/search/do commands work
+
+Verify every Siri command:
+- creates VoiceCapture
+- calls backend
+- routes through AI command router
+- creates/opens correct object
+- syncs to desktop
+- returns a Siri confirmation
+- logs audit trail
+
+No fake Siri screens.
+No placeholder native files.
+No broken deep links.
+
+==================================================
+7. GOOGLE INTEGRATION AUDIT
+==================================================
+
+Audit Google integrations.
+
+Google OAuth:
+- connect
+- refresh token
+- disconnect
+- reconnect
+- encrypted token storage
+- least-privilege scopes
+
+Google Calendar:
+- list calendars
+- create calendar
+- create event
+- edit event
+- delete with confirmation
+- recurring events
+- attendees
+- invites
+- reminders
+- shared family calendar
+- event sync
+
+Gmail:
+- read authorized metadata
+- read selected email body
+- classify emails
+- summarize threads
+- convert email to task
+- convert email to calendar event
+- draft reply
+- never auto-send email
+
+Google Home / Assistant handoff:
+- webhook works
+- account linking works where implemented
+- signed webhook tokens work
+- commands route into same AI router
+
+Google Maps:
+- directions links work
+- event locations work
+- saved locations work
+- navigation handoff works
+
+Fix every missing scope, route, token issue, mapping issue, and error state.
+
+==================================================
+8. WAZE AUDIT
+==================================================
+
+Audit Waze integration.
+
+Verify:
+- Waze deep links are generated correctly
+- addresses are URL encoded
+- coordinates are supported
+- navigate=yes is included where appropriate
+- fallback to Google Maps or Apple Maps exists
+- event locations open in Waze
+- family pickup/dropoff opens in Waze
+- saved locations open in Waze
+- DoorDash pickup locations open in Waze if pickup mode exists
+- navigation history logs correctly
+
+Fix:
+- malformed links
+- missing location resolver
+- missing fallback
+- broken navigation buttons
+- broken Siri navigation commands
+
+==================================================
+9. DOORDASH FULL ORDERING AUDIT
+==================================================
+
+Audit DoorDash completely.
+
+DoorDash must support:
+- restaurants
+- groceries
+- convenience
+- retail
+- household
+- pharmacy/OTC where available
+- reorders
+- favorites
+- delivery addresses
+- substitutions
+- order drafts
+- handoff logs
+
+Verify:
+- DoorDash integration mode is detected
+- official API path works if configured
+- deeplink mode works if configured
+- share sheet mode works if configured
+- manual handoff mode works
+- Apple Reminders export fallback works if implemented
+- restaurant order draft works
+- grocery order draft works
+- retail/convenience draft works
+- reorder template works
+- favorite merchant works
+- unmatched items are visible
+- substitutions are visible
+- delivery address is captured
+- order screen opens ready for user confirmation where supported
+
+Hard rules:
+- never auto-purchase
+- never store card data
+- never scrape DoorDash
+- never bypass DoorDash checkout
+- every paid/cost action requires approval
+- every order draft has audit log
+
+Fix:
+- missing DoorDash routes
+- broken draft creation
+- broken handoff links
+- broken item matching
+- missing unmatched item UI
+- missing approval gate
+- missing safety copy
+- missing error states
+
+==================================================
+10. AI AGENT SYSTEM AUDIT
+==================================================
+
+Audit all AI agents.
+
+Agents:
+- Executive Orchestrator
+- Voice Intent Agent
+- Calendar Agent
+- Gmail Agent
+- Grocery Agent
+- Meal Planner Agent
+- DoorDash Agent
+- Navigation Agent
+- Family Agent
+- Automation Agent
+- Prediction Agent
+- Safety Agent
+- Validation Agent
+- Sync Agent
+- UX Agent
+- Self-Healing Agent
+
+Verify:
+- each agent has a real service file
+- each agent has typed input/output
+- all AI outputs are validated with Zod
+- invalid AI JSON is handled
+- confidence scores are used
+- risky actions are gated
+- no direct unvalidated database writes
+- audit logs are created
+- retry logic exists
+- fallback logic exists
+
+Fix every weak, fake, or unsafe AI flow.
+
+==================================================
+11. GLOBAL COMMAND ROUTER AUDIT
+==================================================
+
+Audit the master command router.
+
+Commands must support:
+- create task
+- create reminder
+- create note
+- create calendar event
+- add grocery
+- mark grocery purchased
+- plan meal
+- scan fridge
+- create DoorDash draft
+- reorder DoorDash favorite
+- open Waze
+- open Google Maps
+- create alarm
+- create timer
+- daily briefing
+- open section
+- search app
+- update item
+- delete with confirmation
+
+Test command examples:
+- “we need carrots”
+- “order Canes 3 Finger Combo with 2 extra toasts”
+- “navigate to Jack’s practice”
+- “open Waze to my next event”
+- “remind me to pay insurance Friday”
+- “what’s my day”
+- “mark carrots purchased”
+- “show DoorDash drafts”
+- “set alarm for 6:30”
+- “email Mom the calendar invite”
+
+Fix all routing misses.
+
+==================================================
+12. NOTIFICATIONS + ALARMS + TIMERS AUDIT
+==================================================
+
+Audit:
+- push notifications
+- local notifications
+- task reminders
+- calendar reminders
+- grocery reminders
+- meal prep reminders
+- kid reminders
+- DoorDash draft reminders
+- leave-now reminders
+- alarm notifications
+- timer notifications
+- morning briefing
+- evening briefing
+
+Verify:
+- permissions flow
+- scheduling
+- cancellation
+- recurring reminders
+- delivery logs
+- fallback behavior
+- mobile sync
+- desktop visibility
+
+Fix every missing notification path.
+
+==================================================
+13. FAMILY COORDINATION AUDIT
+==================================================
+
+Audit:
+- kid profiles
+- family members
+- school schedules
+- sports schedules
+- medical notes
+- pickup/dropoff
+- emergency contacts
+- shared calendar links
+- shared reminders
+- linked notes/tasks/events
+- custody schedule logic if implemented
+
+Every family item must drill down and sync.
+
+==================================================
+14. MEALS + FRIDGE + PANTRY AUDIT
+==================================================
+
+Audit:
+- meal planner
+- recipe library
+- simple recipe generation
+- kid-friendly meals
+- budget meals
+- grocery ingredient add
+- DoorDash ingredient draft
+- fridge scan upload
+- pantry scan upload
+- ingredient detection
+- confidence scoring
+- user correction
+- pantry inventory
+- missing ingredients
+- recipe suggestions
+
+Fix:
+- broken vision API
+- broken image upload
+- missing storage
+- broken ingredient matching
+- broken grocery add
+- broken DoorDash add
+
+==================================================
+15. ONBOARDING + SETTINGS AUDIT
+==================================================
+
+Audit onboarding:
+- create account
+- connect Google
+- configure Siri
+- configure DoorDash
+- configure Waze/Google Maps preference
+- configure Google Home
+- add family members
+- add kids
+- choose grocery categories
+- choose meal preferences
+- enable notifications
+- set default address
+- choose navigation preference
+
+Audit settings:
+- integrations
+- preferences
+- privacy
+- memory
+- billing
+- notifications
+- devices
+- sync
+- account deletion
+- data export
+
+Fix incomplete onboarding and broken settings.
+
+==================================================
+16. GLOBAL SEARCH + DRILL-DOWN AUDIT
+==================================================
+
+Search must cover:
+- tasks
+- reminders
+- notes
+- groceries
+- meals
+- recipes
+- calendar events
+- Gmail summaries
+- DoorDash drafts
+- family members
+- saved locations
+- navigation history
+- Siri commands
+- automations
+- notifications
+
+Every result must open correct detail view.
+
+Every drill-down must show:
+- full details
+- source
+- linked objects
+- history
+- actions
+- AI suggestions
+- audit trail where relevant
+
+Fix missing search sources and dead drill-downs.
+
+==================================================
+17. SECURITY + PRIVACY AUDIT
+==================================================
+
+Verify:
+- auth required
+- userId scoping
+- OAuth encryption
+- no tokens in logs
+- no private email body in logs
+- no payment data storage
+- no unsafe DoorDash automation
+- no auto email sending
+- no destructive action without confirmation
+- no hidden memory
+- memory can be edited/deleted
+- data export works
+- account deletion works
+- rate limiting works
+- validation works
+
+Fix all security issues.
+
+==================================================
+18. PERFORMANCE AUDIT
+==================================================
+
+Optimize:
+- frontend bundle size
+- mobile startup time
+- API response times
+- Prisma query performance
+- sync efficiency
+- AI command latency
+- image upload performance
+- notification scheduling
+- memory usage
+- battery impact
+
+Add indexes where needed.
+Remove unnecessary rerenders.
+Add pagination where needed.
+Add caching where safe.
+
+==================================================
+19. TESTING AUDIT
+==================================================
+
+Add or fix tests:
+
+Backend:
+- auth
+- sync
+- command router
+- AI validation
+- Google OAuth
+- Calendar
+- Gmail
+- DoorDash draft
+- Waze/Google Maps links
+- reminders
+- notifications
+
+Frontend:
+- route loading
+- core forms
+- drill-downs
+- command bar
+- grocery flows
+- DoorDash flows
+- calendar flows
+- settings
+
+Mobile:
+- login
+- sync
+- voice command submission
+- offline queue
+- navigation handoff
+- DoorDash handoff
+
+Run all tests and fix failures.
+
+==================================================
+20. BUILD + DEPLOYMENT AUDIT
+==================================================
+
+Run:
+- npm install
+- prisma validate
+- prisma generate
+- migration check
+- typecheck
+- lint
+- server build
+- web build
+- mobile compile check where possible
+- Replit start command check
+- environment variable check
+
+Fix:
+- missing dependencies
+- wrong imports
+- bad build scripts
+- broken Replit config
+- missing environment documentation
+- broken production start command
+- broken CORS
+- broken API URL config
+
+==================================================
+21. DOCUMENTATION COMPLETION
+==================================================
+
+Update or create:
+
+README.md
+REPLIT_SETUP.md
+MOBILE_APP_SETUP.md
+SYNC_ENGINE.md
+SIRI_APP_INTENTS.md
+ALARMS_TIMERS.md
+GOOGLE_HOME_INTEGRATION.md
+GOOGLE_OAUTH_SETUP.md
+GOOGLE_CALENDAR_GMAIL.md
+GOOGLE_MAPS_INTEGRATION.md
+WAZE_INTEGRATION.md
+DOORDASH_FULL_ORDERING.md
+DOORDASH_SAFETY.md
+AI_AGENTS.md
+COMMAND_ROUTER.md
+DATABASE_SCHEMA.md
+API_REFERENCE.md
+ENVIRONMENT.md
+PRODUCTION_CHECKLIST.md
+SECURITY_PRIVACY.md
+TROUBLESHOOTING.md
+
+Docs must match actual implementation.
+
+==================================================
+22. FINAL ACCEPTANCE TEST
+==================================================
+
+The following must work end-to-end:
+
+1. User logs in on desktop.
+2. User logs in on mobile.
+3. User says: “Siri, we need carrots.”
+4. Carrots appear in mobile grocery list.
+5. Carrots appear on desktop.
+6. User says: “Siri, add dentist Tuesday at 3.”
+7. Event appears in app and Google Calendar.
+8. User opens Waze to the event.
+9. User says: “Siri, order Canes 3 Finger Combo with 2 extra toasts.”
+10. DoorDash draft is created.
+11. Draft opens ready for user confirmation where supported.
+12. No payment is submitted automatically.
+13. User says: “Siri, what’s my day look like.”
+14. Daily briefing includes calendar, tasks, groceries, DoorDash drafts, reminders, and navigation.
+15. User edits command on desktop.
+16. Learning system remembers correction.
+17. Mobile and desktop remain synced.
+18. No console errors.
+19. No API errors.
+20. No TypeScript/build errors.
+
+FINAL REQUIREMENT:
+Do not stop at reporting issues.
+Fix every issue found.
+If an integration cannot be completed because an external API is unavailable, implement the safest real fallback and document it clearly.
+
+Final deliverable:
+LifeFlow AI must be globally complete, fully connected, API-complete, error-free, synced across desktop/mobile, and production-ready.
