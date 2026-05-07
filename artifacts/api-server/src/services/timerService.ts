@@ -1,6 +1,8 @@
 import { db, timersTable } from "@workspace/db";
 import { and, eq, isNull, desc } from "drizzle-orm";
 import type { Source } from "@workspace/db";
+import { scheduleNotificationSilent } from "./notifications/notificationSchedulerService";
+import { recordSyncEventSilent } from "./sync/syncEventService";
 
 export interface CreateTimerData {
   label?: string | null;
@@ -23,6 +25,26 @@ export async function createTimer(userId: string, data: CreateTimerData) {
       status: "running",
     })
     .returning();
+  if (row) {
+    scheduleNotificationSilent({
+      userId,
+      category: "timer",
+      title: row.label ? `Timer: ${row.label}` : `Timer (${row.durationSeconds}s)`,
+      scheduledFor: row.expiresAt,
+      linkedObjectType: "timer",
+      linkedObjectId: row.id,
+      deepLink: `lifeflow://timers/${row.id}`,
+      source: row.source,
+    });
+    recordSyncEventSilent({
+      userId,
+      objectType: "timer",
+      objectId: row.id,
+      operation: "create",
+      payload: { label: row.label, expiresAt: row.expiresAt.toISOString() },
+      source: row.source,
+    });
+  }
   return row!;
 }
 

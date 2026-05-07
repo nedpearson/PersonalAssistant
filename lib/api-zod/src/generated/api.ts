@@ -3536,3 +3536,124 @@ export const FindCookableRecipesResponse = zod.object({
   ),
   totalScanned: zod.number(),
 });
+
+export const listNotificationsQueryLimitMax = 200;
+
+export const ListNotificationsQueryParams = zod.object({
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listNotificationsQueryLimitMax)
+    .optional(),
+  unreadOnly: zod.coerce.boolean().optional(),
+  category: zod.coerce.string().optional(),
+});
+
+export const ListNotificationsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      title: zod.string(),
+      body: zod.string().nullish(),
+      category: zod.string(),
+      deepLink: zod.string().nullish(),
+      linkedObjectType: zod.string().nullish(),
+      linkedObjectId: zod.string().nullish(),
+      readAt: zod.coerce.date().nullish(),
+      sentAt: zod.coerce.date().nullish(),
+      scheduledFor: zod.coerce.date().nullish(),
+      source: zod.string(),
+      createdAt: zod.coerce.date(),
+      updatedAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+export const GetNotificationUnreadCountResponse = zod.object({
+  count: zod.number(),
+});
+
+export const MarkAllNotificationsReadResponse = zod.object({
+  ok: zod.boolean(),
+  updated: zod.number(),
+});
+
+export const MarkNotificationReadParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const MarkNotificationReadResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+export const DismissNotificationParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const listSyncActivityQueryLimitMax = 200;
+
+export const ListSyncActivityQueryParams = zod.object({
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listSyncActivityQueryLimitMax)
+    .optional(),
+  since: zod.date().optional(),
+  source: zod.coerce.string().optional(),
+  objectType: zod.coerce.string().optional(),
+});
+
+export const ListSyncActivityResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      objectType: zod.string(),
+      objectId: zod.string(),
+      operation: zod.string(),
+      source: zod.string(),
+      deviceId: zod.string().nullish(),
+      payload: zod.record(zod.string(), zod.unknown()).nullish(),
+      appliedAt: zod.coerce.date(),
+      toSyncVersion: zod.number().nullish(),
+    }),
+  ),
+});
+
+export const GetSyncStatusResponse = zod.object({
+  serverTime: zod.coerce.date(),
+  lastEventAt: zod.coerce.date().nullish(),
+  totalEvents: zod.number(),
+  perDomain: zod.object({
+    tasks: zod.coerce.date().nullish(),
+    events: zod.coerce.date().nullish(),
+    doordash: zod.coerce.date().nullish(),
+    navigation: zod.coerce.date().nullish(),
+    voice: zod.coerce.date().nullish(),
+    notifications: zod.coerce.date().nullish(),
+  }),
+  perSource: zod.record(zod.string(), zod.number()),
+});
+
+export const getSyncChangesQueryLimitMax = 200;
+
+export const GetSyncChangesQueryParams = zod.object({
+  limit: zod.coerce.number().min(1).max(getSyncChangesQueryLimitMax).optional(),
+  since: zod.date().optional(),
+});
+
+export const GetSyncChangesResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      objectType: zod.string(),
+      objectId: zod.string(),
+      operation: zod.string(),
+      source: zod.string(),
+      deviceId: zod.string().nullish(),
+      payload: zod.record(zod.string(), zod.unknown()).nullish(),
+      appliedAt: zod.coerce.date(),
+      toSyncVersion: zod.number().nullish(),
+    }),
+  ),
+  nextSince: zod.coerce.date().nullish(),
+});

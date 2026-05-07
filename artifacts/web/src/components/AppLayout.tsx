@@ -25,8 +25,10 @@ import {
   Settings,
   Menu,
   Mic,
+  Activity,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SyncStatusBadge } from "@/components/SyncStatusBadge";
 
 type NavItem = {
   href: string;
@@ -66,6 +68,10 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "AI",
     items: [{ href: "/ai", label: "AI Inbox", icon: Sparkles }],
+  },
+  {
+    label: "System",
+    items: [{ href: "/activity", label: "Activity", icon: Activity }],
   },
 ];
 
@@ -195,8 +201,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="hidden items-center justify-end gap-2 border-b border-zinc-200 bg-white px-4 py-2 md:flex">
+          <SyncStatusBadge />
+        </header>
         <header className="flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3 md:hidden">
           <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">LifeFlow AI</p>
+          <SyncStatusBadge />
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
               <button className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100">

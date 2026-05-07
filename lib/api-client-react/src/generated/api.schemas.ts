@@ -2092,6 +2092,81 @@ export interface PersonalizationSummary {
   learned: PersonalizationItem[];
 }
 
+export interface SimpleOk {
+  ok: boolean;
+}
+
+export interface Notification {
+  id: string;
+  title: string;
+  body?: string | null;
+  category: string;
+  deepLink?: string | null;
+  linkedObjectType?: string | null;
+  linkedObjectId?: string | null;
+  readAt?: string | null;
+  sentAt?: string | null;
+  scheduledFor?: string | null;
+  source: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NotificationList {
+  items: Notification[];
+}
+
+export interface NotificationUnreadCount {
+  count: number;
+}
+
+export interface NotificationMarkAllResponse {
+  ok: boolean;
+  updated: number;
+}
+
+export type SyncEventPayload = { [key: string]: unknown } | null;
+
+export interface SyncEvent {
+  id: string;
+  objectType: string;
+  objectId: string;
+  operation: string;
+  source: string;
+  deviceId?: string | null;
+  payload?: SyncEventPayload;
+  appliedAt: string;
+  toSyncVersion?: number | null;
+}
+
+export interface SyncActivityList {
+  items: SyncEvent[];
+}
+
+export interface SyncStatusPerDomain {
+  tasks?: string | null;
+  events?: string | null;
+  doordash?: string | null;
+  navigation?: string | null;
+  voice?: string | null;
+  notifications?: string | null;
+}
+
+export type SyncStatusPerSource = { [key: string]: number };
+
+export interface SyncStatus {
+  serverTime: string;
+  lastEventAt?: string | null;
+  totalEvents: number;
+  perDomain: SyncStatusPerDomain;
+  perSource: SyncStatusPerSource;
+}
+
+export interface SyncChangesResponse {
+  items: SyncEvent[];
+  nextSince?: string | null;
+}
+
 export type ListCalendarEventsParams = {
   from?: string;
   to?: string;
@@ -2221,4 +2296,34 @@ export const GetDailyBriefingScope = {
 
 export type ListLearnedPreferencesParams = {
   category?: string;
+};
+
+export type ListNotificationsParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: number;
+  unreadOnly?: boolean;
+  category?: string;
+};
+
+export type ListSyncActivityParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: number;
+  since?: string;
+  source?: string;
+  objectType?: string;
+};
+
+export type GetSyncChangesParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: number;
+  since?: string;
 };

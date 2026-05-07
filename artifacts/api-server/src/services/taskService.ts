@@ -1,5 +1,7 @@
 import { db, tasksTable } from "@workspace/db";
 import { eq, and, isNull, isNotNull, lte, gte, lt, desc } from "drizzle-orm";
+import { scheduleNotificationSilent } from "./notifications/notificationSchedulerService";
+import { recordSyncEventSilent } from "./sync/syncEventService";
 
 export type TaskView = "today" | "upcoming" | "overdue" | "completed" | "all";
 
@@ -112,6 +114,28 @@ export async function createTask(userId: string, data: CreateTaskData) {
       source: "web",
     })
     .returning();
+  if (task) {
+    recordSyncEventSilent({
+      userId,
+      objectType: "task",
+      objectId: task.id,
+      operation: "create",
+      payload: { title: task.title, dueAt: task.dueAt?.toISOString() ?? null },
+      source: task.source,
+    });
+    if (task.dueAt) {
+      scheduleNotificationSilent({
+        userId,
+        category: "task_reminder",
+        title: `Task: ${task.title}`,
+        body: task.description ?? null,
+        scheduledFor: task.dueAt,
+        linkedObjectType: "task",
+        linkedObjectId: task.id,
+        deepLink: `lifeflow://tasks/${task.id}`,
+      });
+    }
+  }
   return task;
 }
 

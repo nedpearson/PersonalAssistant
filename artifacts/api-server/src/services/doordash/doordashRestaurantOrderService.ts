@@ -23,6 +23,8 @@ import { matchItem } from "./doordashMenuMatchService";
 import { resolveMerchant } from "./doordashMerchantResolverService";
 import { buildDeepLink, logHandoff } from "./doordashHandoffService";
 import { recordHistory } from "./doordashOrderHistoryService";
+import { scheduleNotificationSilent } from "../notifications/notificationSchedulerService";
+import { recordSyncEventSilent } from "../sync/syncEventService";
 import { recordObservation } from "../personalization/learnedPreferenceService";
 import {
   createAddress,
@@ -241,6 +243,43 @@ export async function createRestaurantOrderDraft(
       source,
     })
     .returning();
+
+  if (draft) {
+    recordSyncEventSilent({
+      userId,
+      objectType: "doordash_draft",
+      objectId: draft.id,
+      operation: "create",
+      payload: {
+        merchantName: finalStoreName ?? null,
+        vertical,
+        itemCount: parsed.items.length,
+      },
+      source,
+    });
+    scheduleNotificationSilent({
+      userId,
+      category: "doordash_draft",
+      title: `DoorDash draft ready${finalStoreName ? `: ${finalStoreName}` : ""}`,
+      body: `${parsed.items.length} item(s) — review and send.`,
+      scheduledFor: new Date(),
+      linkedObjectType: "doordash_draft",
+      linkedObjectId: draft.id,
+      deepLink: `lifeflow://doordash/drafts/${draft.id}`,
+      source,
+    });
+    scheduleNotificationSilent({
+      userId,
+      category: "doordash_checkout",
+      title: `Checkout reminder${finalStoreName ? `: ${finalStoreName}` : ""}`,
+      body: "Your DoorDash draft is still waiting.",
+      scheduledFor: new Date(Date.now() + 30 * 60 * 1000),
+      linkedObjectType: "doordash_draft",
+      linkedObjectId: draft.id,
+      deepLink: `lifeflow://doordash/drafts/${draft.id}`,
+      source,
+    });
+  }
 
   // 5) Insert items + modifiers, with menu matching.
   let matchedCount = 0;

@@ -1,6 +1,7 @@
 import { db, voiceCapturesTable } from "@workspace/db";
 import { auditLogService } from "../auditLog";
 import type { sourceEnum } from "@workspace/db/schema";
+import { recordSyncEventSilent } from "../sync/syncEventService";
 
 type DbSource = (typeof sourceEnum.enumValues)[number];
 export type VoiceSource = "siri" | "mobile" | "web" | "ai" | "system" | "google";
@@ -29,6 +30,19 @@ export async function createVoiceCapture(params: CreateCaptureParams) {
       source: normalizeSource(params.source),
     })
     .returning();
+  if (row) {
+    recordSyncEventSilent({
+      userId: params.userId,
+      objectType: "voice_capture",
+      objectId: row.id,
+      operation: "create",
+      payload: {
+        transcript: params.transcript.slice(0, 200),
+        intent: params.intent ?? null,
+      },
+      source: row.source,
+    });
+  }
   return row;
 }
 

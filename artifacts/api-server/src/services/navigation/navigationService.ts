@@ -12,6 +12,7 @@ import {
 import type { Source } from "@workspace/db";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { buildWazeDeepLink } from "./wazeDeepLinkService";
+import { recordSyncEventSilent } from "../sync/syncEventService";
 import {
   buildGoogleMapsDeepLink,
   type TravelMode,
@@ -208,7 +209,7 @@ export async function navigate(
   }
 
   // Persist history + handoff log (best-effort).
-  await db.insert(navigationHistoryTable).values({
+  const [historyRow] = await db.insert(navigationHistoryTable).values({
     userId,
     destinationLabel: dest.label,
     address: dest.address,
@@ -220,7 +221,17 @@ export async function navigate(
     sourceObjectType: dest.sourceObjectType,
     sourceObjectId: dest.sourceObjectId,
     source,
-  });
+  }).returning();
+  if (historyRow) {
+    recordSyncEventSilent({
+      userId,
+      objectType: "navigation",
+      objectId: historyRow.id,
+      operation: "create",
+      payload: { provider: chosen, address: dest.address, label: dest.label ?? null },
+      source,
+    });
+  }
   await db.insert(routeHandoffLogsTable).values({
     userId,
     provider: chosen,

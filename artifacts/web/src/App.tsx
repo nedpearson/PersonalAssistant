@@ -18,6 +18,7 @@ import FamilyPage from "@/pages/family";
 import NotesPage from "@/pages/notes";
 import SettingsPage from "@/pages/settings";
 import MemoryPage from "@/pages/memory";
+import ActivityPage from "@/pages/activity";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 
@@ -84,6 +85,9 @@ function Router() {
       </Route>
       <Route path="/settings/memory">
         <AuthGate><MemoryPage /></AuthGate>
+      </Route>
+      <Route path="/activity">
+        <AuthGate><ActivityPage /></AuthGate>
       </Route>
       <Route path="/account">
         <Redirect to="/settings" />

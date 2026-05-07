@@ -70,6 +70,16 @@ const SECTIONS = [
     comingSoon: true,
   },
   {
+    id: "activity",
+    label: "Activity",
+    desc: "Notifications & sync",
+    icon: "activity" as FeatherIconName,
+    sfSymbol: "bell.badge",
+    route: "/activity",
+    color: "#10b981",
+    comingSoon: false,
+  },
+  {
     id: "ai",
     label: "AI Inbox",
     desc: "Chat & suggestions",

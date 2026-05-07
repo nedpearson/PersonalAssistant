@@ -22,6 +22,8 @@ import mealsRouter from "./meals";
 import pantryRouter from "./pantry";
 import briefingRouter from "./briefing";
 import preferencesRouter from "./preferences";
+import notificationsRouter from "./notifications";
+import syncRouter from "./sync";
 
 const router: IRouter = Router();
 
@@ -48,5 +50,7 @@ router.use(mealsRouter);
 router.use(pantryRouter);
 router.use(briefingRouter);
 router.use(preferencesRouter);
+router.use(notificationsRouter);
+router.use(syncRouter);
 
 export default router;

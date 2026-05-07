@@ -13,6 +13,8 @@ import {
 import { and, eq, gte, lte, isNull, asc } from "drizzle-orm";
 import type { Source } from "@workspace/db";
 import { normalizeLocation } from "./eventLocationService";
+import { scheduleNotificationSilent } from "../notifications/notificationSchedulerService";
+import { recordSyncEventSilent } from "../sync/syncEventService";
 
 export interface CreateLocalEventInput {
   calendarId: string;
@@ -105,6 +107,47 @@ export async function createLocalEvent(userId: string, input: CreateLocalEventIn
       source: input.source ?? "web",
     })
     .returning();
+  if (row) {
+    recordSyncEventSilent({
+      userId,
+      objectType: "calendar_event",
+      objectId: row.id,
+      operation: "create",
+      payload: {
+        title: row.title,
+        startsAt: row.startsAt.toISOString(),
+        familyMemberId: row.familyMemberId,
+      },
+      source: row.source,
+    });
+    if (row.location && !row.allDay) {
+      const leaveBy = new Date(row.startsAt.getTime() - 20 * 60 * 1000);
+      if (leaveBy.getTime() > Date.now()) {
+        scheduleNotificationSilent({
+          userId,
+          category: "leave_for_event",
+          title: `Leave soon: ${row.title}`,
+          body: `Heading to ${row.location} — leave by ${leaveBy.toLocaleTimeString()}`,
+          scheduledFor: leaveBy,
+          linkedObjectType: "calendar_event",
+          linkedObjectId: row.id,
+          deepLink: `lifeflow://calendar/${row.id}`,
+          source: row.source,
+        });
+      }
+    }
+    scheduleNotificationSilent({
+      userId,
+      category: row.familyMemberId ? "kid_reminder" : "calendar_reminder",
+      title: row.title,
+      body: row.location ?? null,
+      scheduledFor: row.startsAt,
+      linkedObjectType: "calendar_event_start",
+      linkedObjectId: row.id,
+      deepLink: `lifeflow://calendar/${row.id}`,
+      source: row.source,
+    });
+  }
   return row;
 }
 

@@ -3064,6 +3064,127 @@ paths:
           description: Recipes ranked by missing-ingredient count
           content: { application/json: { schema: { $ref: "#/components/schemas/FindCookableRecipesResponse" } } }
 
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - in: query
+          name: unreadOnly
+          schema: { type: boolean }
+        - in: query
+          name: category
+          schema: { type: string }
+      responses:
+        "200":
+          description: Notification feed
+          content: { application/json: { schema: { $ref: "#/components/schemas/NotificationList" } } }
+
+  /notifications/unread-count:
+    get:
+      operationId: getNotificationUnreadCount
+      tags: [notifications]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Unread count
+          content: { application/json: { schema: { $ref: "#/components/schemas/NotificationUnreadCount" } } }
+
+  /notifications/mark-all-read:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Marked
+          content: { application/json: { schema: { $ref: "#/components/schemas/NotificationMarkAllResponse" } } }
+
+  /notifications/{id}/read:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: markNotificationRead
+      tags: [notifications]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Marked
+          content: { application/json: { schema: { $ref: "#/components/schemas/SimpleOk" } } }
+        "404":
+          description: Not found
+
+  /notifications/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      operationId: dismissNotification
+      tags: [notifications]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204":
+          description: Dismissed
+
+  /sync/activity:
+    get:
+      operationId: listSyncActivity
+      tags: [sync]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - in: query
+          name: since
+          schema: { type: string, format: date-time }
+        - in: query
+          name: source
+          schema: { type: string }
+        - in: query
+          name: objectType
+          schema: { type: string }
+      responses:
+        "200":
+          description: Activity feed
+          content: { application/json: { schema: { $ref: "#/components/schemas/SyncActivityList" } } }
+
+  /sync/status:
+    get:
+      operationId: getSyncStatus
+      tags: [sync]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Sync status snapshot
+          content: { application/json: { schema: { $ref: "#/components/schemas/SyncStatus" } } }
+
+  /sync/changes:
+    get:
+      operationId: getSyncChanges
+      tags: [sync]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - in: query
+          name: since
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Raw sync_event page
+          content: { application/json: { schema: { $ref: "#/components/schemas/SyncChangesResponse" } } }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -6166,3 +6287,93 @@ components:
         family: { type: array, items: { $ref: "#/components/schemas/PersonalizationItem" } }
         learned: { type: array, items: { $ref: "#/components/schemas/PersonalizationItem" } }
       required: [generatedAt, totals, doordash, navigation, meals, grocery, family, learned]
+
+    SimpleOk:
+      type: object
+      properties:
+        ok: { type: boolean }
+      required: [ok]
+
+    Notification:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        body: { type: string, nullable: true }
+        category: { type: string }
+        deepLink: { type: string, nullable: true }
+        linkedObjectType: { type: string, nullable: true }
+        linkedObjectId: { type: string, nullable: true }
+        readAt: { type: string, format: date-time, nullable: true }
+        sentAt: { type: string, format: date-time, nullable: true }
+        scheduledFor: { type: string, format: date-time, nullable: true }
+        source: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, title, category, source, createdAt, updatedAt]
+
+    NotificationList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Notification" } }
+      required: [items]
+
+    NotificationUnreadCount:
+      type: object
+      properties:
+        count: { type: integer }
+      required: [count]
+
+    NotificationMarkAllResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+        updated: { type: integer }
+      required: [ok, updated]
+
+    SyncEvent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        objectType: { type: string }
+        objectId: { type: string }
+        operation: { type: string }
+        source: { type: string }
+        deviceId: { type: string, nullable: true }
+        payload: { type: object, additionalProperties: true, nullable: true }
+        appliedAt: { type: string, format: date-time }
+        toSyncVersion: { type: integer, nullable: true }
+      required: [id, objectType, objectId, operation, source, appliedAt]
+
+    SyncActivityList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/SyncEvent" } }
+      required: [items]
+
+    SyncStatusPerDomain:
+      type: object
+      properties:
+        tasks: { type: string, format: date-time, nullable: true }
+        events: { type: string, format: date-time, nullable: true }
+        doordash: { type: string, format: date-time, nullable: true }
+        navigation: { type: string, format: date-time, nullable: true }
+        voice: { type: string, format: date-time, nullable: true }
+        notifications: { type: string, format: date-time, nullable: true }
+
+    SyncStatus:
+      type: object
+      properties:
+        serverTime: { type: string, format: date-time }
+        lastEventAt: { type: string, format: date-time, nullable: true }
+        totalEvents: { type: integer }
+        perDomain: { $ref: "#/components/schemas/SyncStatusPerDomain" }
+        perSource: { type: object, additionalProperties: { type: integer } }
+      required: [serverTime, totalEvents, perDomain, perSource]
+
+    SyncChangesResponse:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/SyncEvent" } }
+        nextSince: { type: string, format: date-time, nullable: true }
+      required: [items]

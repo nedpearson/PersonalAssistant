@@ -1,6 +1,8 @@
 import { db, alarmsTable } from "@workspace/db";
 import { and, eq, isNull, desc } from "drizzle-orm";
 import type { Source } from "@workspace/db";
+import { scheduleNotificationSilent, cancelByLink } from "./notifications/notificationSchedulerService";
+import { recordSyncEventSilent } from "./sync/syncEventService";
 
 export interface CreateAlarmData {
   label: string;
@@ -25,7 +27,32 @@ export async function createAlarm(userId: string, data: CreateAlarmData) {
       status: "scheduled",
     })
     .returning();
+  if (row) {
+    scheduleNotificationSilent({
+      userId,
+      category: "alarm",
+      title: `Alarm: ${row.label}`,
+      scheduledFor: row.triggerAt,
+      linkedObjectType: "alarm",
+      linkedObjectId: row.id,
+      deepLink: `lifeflow://alarms/${row.id}`,
+      source: row.source,
+    });
+    recordSyncEventSilent({
+      userId,
+      objectType: "alarm",
+      objectId: row.id,
+      operation: "create",
+      payload: { label: row.label, triggerAt: row.triggerAt.toISOString() },
+      source: row.source,
+    });
+  }
   return row!;
+}
+
+export async function deleteAlarmCascade(userId: string, id: string) {
+  await cancelByLink(userId, "alarm", id, "alarm");
+  recordSyncEventSilent({ userId, objectType: "alarm", objectId: id, operation: "delete" });
 }
 
 export async function listAlarms(userId: string) {
