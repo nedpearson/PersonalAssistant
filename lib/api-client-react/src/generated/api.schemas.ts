@@ -27,6 +27,16 @@ export interface CalendarListResponse {
   calendars: CalendarItem[];
 }
 
+export type CalendarEventItemFamilyMember = {
+  id: string;
+  name: string;
+} | null;
+
+export type CalendarEventItemFamilyMembersItem = {
+  id: string;
+  name: string;
+};
+
 export interface CalendarEventItem {
   id: string;
   calendarId: string;
@@ -42,6 +52,9 @@ export interface CalendarEventItem {
   calendarColor?: string | null;
   calendarKind?: string | null;
   familyMemberId?: string | null;
+  familyMember?: CalendarEventItemFamilyMember;
+  /** All family members tagged on this event (primary first). */
+  familyMembers?: CalendarEventItemFamilyMembersItem[];
 }
 
 export interface CalendarEventListResponse {
@@ -117,6 +130,11 @@ export interface CreateCalendarEventRequest {
   attendees?: string[];
   /** Family member display name to link the event to. */
   familyMember?: string;
+  /** Family member UUIDs tagged on this event. The first ID becomes the
+primary `familyMemberId` on the event row; any with an email are
+also added as attendees. Use this from UI multi-select pickers.
+ */
+  familyMemberIds?: string[];
   audience?: CreateCalendarEventRequestAudience;
   durationMinutes?: number;
 }
@@ -2475,6 +2493,28 @@ export interface CreateFamilyMemberRequest {
   phone?: string | null;
 }
 
+export interface FamilyScheduleEventItem {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  location?: string | null;
+  calendarName?: string | null;
+  calendarColor?: string | null;
+}
+
+export interface FamilyScheduleEntry {
+  member: FamilyMember;
+  events: FamilyScheduleEventItem[];
+}
+
+export interface FamilyScheduleResponse {
+  from: string;
+  to: string;
+  entries: FamilyScheduleEntry[];
+}
+
 export interface UpdateFamilyMemberRequest {
   /**
    * @minLength 1
@@ -2756,6 +2796,19 @@ export type ListRecentSituationsParams = {
 
 export type ListRecentSituations200 = {
   items?: OrchestrationSituationAudit[];
+};
+
+export type GetFamilyScheduleParams = {
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  days?: number;
+  /**
+   * @minimum 1
+   * @maximum 10
+   */
+  perMember?: number;
 };
 
 export type DeleteFamilyMember200 = {

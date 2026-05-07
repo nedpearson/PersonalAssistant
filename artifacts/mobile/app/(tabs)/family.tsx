@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useState } from "react";
+import { format } from "date-fns";
 import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -18,7 +19,9 @@ import {
   useCreateFamilyMember,
   useUpdateFamilyMember,
   useDeleteFamilyMember,
+  useGetFamilySchedule,
   getListFamilyMembersQueryKey,
+  getGetFamilyScheduleQueryKey,
 } from "@workspace/api-client-react";
 import type { FamilyMember } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -37,7 +40,16 @@ export default function FamilyScreen() {
   const list = useListFamilyMembers({ query: { queryKey: getListFamilyMembersQueryKey() } });
   const members: FamilyMember[] = list.data?.members ?? [];
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: getListFamilyMembersQueryKey() });
+  const scheduleParams = { days: 14, perMember: 3 };
+  const scheduleQ = useGetFamilySchedule(scheduleParams, {
+    query: { queryKey: getGetFamilyScheduleQueryKey(scheduleParams) },
+  });
+  const scheduleEntries = scheduleQ.data?.entries ?? [];
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: getListFamilyMembersQueryKey() });
+    qc.invalidateQueries({ queryKey: getGetFamilyScheduleQueryKey() });
+  };
 
   const create = useCreateFamilyMember({ mutation: { onSuccess: () => { invalidate(); closeModal(); } } });
   const update = useUpdateFamilyMember({ mutation: { onSuccess: () => { invalidate(); closeModal(); } } });
@@ -148,6 +160,63 @@ export default function FamilyScreen() {
         ))
       )}
 
+      {members.length > 0 && (
+        <View style={[styles.scheduleCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.scheduleHeader}>
+            <View style={[styles.iconBox, { backgroundColor: "#4f46e518" }]}>
+              <Feather name="calendar" size={16} color="#4f46e5" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.headerTitle, { color: colors.foreground }]}>Upcoming schedule</Text>
+              <Text style={[styles.headerDesc, { color: colors.mutedForeground }]}>Next 3 events per member · 14 days</Text>
+            </View>
+          </View>
+          {scheduleQ.isLoading ? (
+            <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} />
+          ) : scheduleEntries.length === 0 ? (
+            <Text style={[styles.scheduleEmpty, { color: colors.mutedForeground }]}>
+              No upcoming events tagged to family members yet. Tag members when creating events on the Calendar tab.
+            </Text>
+          ) : (
+            scheduleEntries.map((entry) => (
+              <View key={entry.member.id} style={styles.scheduleMember}>
+                <View style={styles.scheduleMemberRow}>
+                  <View style={[styles.scheduleAvatar, { backgroundColor: "#4f46e518" }]}>
+                    <Text style={{ color: "#4f46e5", fontWeight: "700", fontSize: 12 }}>
+                      {entry.member.name.charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
+                  <Text style={[styles.scheduleMemberName, { color: colors.foreground }]}>{entry.member.name}</Text>
+                  <Text style={[styles.scheduleCount, { color: colors.mutedForeground }]}>
+                    {entry.events.length} event{entry.events.length === 1 ? "" : "s"}
+                  </Text>
+                </View>
+                {entry.events.length === 0 ? (
+                  <Text style={[styles.scheduleNone, { color: colors.mutedForeground }]}>No upcoming events</Text>
+                ) : (
+                  entry.events.slice(0, 3).map((ev) => (
+                    <View key={ev.id} style={styles.scheduleEventRow}>
+                      <View style={[styles.scheduleDot, { backgroundColor: ev.calendarColor ?? "#4f46e5" }]} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.scheduleEventTitle, { color: colors.foreground }]} numberOfLines={1}>
+                          {ev.title}
+                        </Text>
+                        <Text style={[styles.scheduleEventTime, { color: colors.mutedForeground }]} numberOfLines={1}>
+                          {ev.allDay
+                            ? format(new Date(ev.startsAt), "EEE, MMM d") + " · all day"
+                            : format(new Date(ev.startsAt), "EEE, MMM d · h:mm a")}
+                          {ev.location ? ` · ${ev.location}` : ""}
+                        </Text>
+                      </View>
+                    </View>
+                  ))
+                )}
+              </View>
+            ))
+          )}
+        </View>
+      )}
+
       <Modal visible={!!modal} animationType="slide" transparent onRequestClose={closeModal}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: colors.background }]}>
@@ -231,4 +300,17 @@ const styles = StyleSheet.create({
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
   modalTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
   input: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 14 },
+  scheduleCard: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  scheduleHeader: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 4 },
+  scheduleEmpty: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 18, paddingVertical: 8 },
+  scheduleMember: { gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "rgba(120,120,120,0.12)" },
+  scheduleMemberRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  scheduleAvatar: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  scheduleMemberName: { fontSize: 13, fontFamily: "Inter_600SemiBold", flex: 1 },
+  scheduleCount: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  scheduleNone: { fontSize: 11, fontFamily: "Inter_400Regular", paddingLeft: 36 },
+  scheduleEventRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 36 },
+  scheduleDot: { width: 6, height: 6, borderRadius: 3 },
+  scheduleEventTitle: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  scheduleEventTime: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 1 },
 });

@@ -7,6 +7,7 @@ import {
   updateFamilyMember,
   deleteFamilyMember,
 } from "../services/familyService";
+import { getFamilySchedule } from "../services/familyScheduleService";
 
 const router: IRouter = Router();
 
@@ -39,6 +40,42 @@ function serialize(m: Awaited<ReturnType<typeof listFamilyMembers>>[number]) {
     updatedAt: m.updatedAt.toISOString(),
   };
 }
+
+const scheduleQuerySchema = z.object({
+  days: z.coerce.number().int().min(1).max(60).optional(),
+  perMember: z.coerce.number().int().min(1).max(10).optional(),
+});
+
+router.get("/family/schedule", requireAuth, async (req, res) => {
+  const parsed = scheduleQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(422).json({ error: "ValidationError", message: z.prettifyError(parsed.error) });
+    return;
+  }
+  try {
+    const result = await getFamilySchedule((req as AuthRequest).userId, parsed.data);
+    res.json({
+      from: result.from.toISOString(),
+      to: result.to.toISOString(),
+      entries: result.entries.map((e) => ({
+        member: serialize(e.member),
+        events: e.events.map((ev) => ({
+          id: ev.id,
+          title: ev.title,
+          startsAt: ev.startsAt.toISOString(),
+          endsAt: ev.endsAt.toISOString(),
+          allDay: ev.allDay,
+          location: ev.location,
+          calendarName: ev.calendarName,
+          calendarColor: ev.calendarColor,
+        })),
+      })),
+    });
+  } catch (err) {
+    req.log.error({ err }, "family schedule failed");
+    res.status(500).json({ error: "InternalError", message: "Failed to load family schedule" });
+  }
+});
 
 router.get("/family/members", requireAuth, async (req, res) => {
   try {

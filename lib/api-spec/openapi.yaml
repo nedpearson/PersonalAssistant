@@ -3403,6 +3403,24 @@ paths:
           description: Created
           content: { application/json: { schema: { $ref: "#/components/schemas/FamilyMemberResponse" } } }
 
+  /family/schedule:
+    get:
+      operationId: getFamilySchedule
+      tags: [family]
+      summary: List upcoming events grouped by family member
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 60, default: 14 }
+        - name: perMember
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 10, default: 3 }
+      responses:
+        "200":
+          description: Schedule grouped by family member
+          content: { application/json: { schema: { $ref: "#/components/schemas/FamilyScheduleResponse" } } }
+
   /family/members/{id}:
     parameters:
       - in: path
@@ -3573,6 +3591,22 @@ components:
           type: string
           format: uuid
           nullable: true
+        familyMember:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+          required: [id, name]
+        familyMembers:
+          type: array
+          description: All family members tagged on this event (primary first).
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+            required: [id, name]
       required: [id, calendarId, title, startsAt, endsAt, allDay]
 
     CalendarEventListResponse:
@@ -3658,6 +3692,15 @@ components:
         familyMember:
           type: string
           description: Family member display name to link the event to.
+        familyMemberIds:
+          type: array
+          description: |
+            Family member UUIDs tagged on this event. The first ID becomes the
+            primary `familyMemberId` on the event row; any with an email are
+            also added as attendees. Use this from UI multi-select pickers.
+          items:
+            type: string
+            format: uuid
         audience:
           type: string
           enum: [personal, family]
@@ -6954,6 +6997,38 @@ components:
         email: { type: string, maxLength: 320, nullable: true }
         phone: { type: string, maxLength: 32, nullable: true }
       required: [name]
+
+    FamilyScheduleEventItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        allDay: { type: boolean }
+        location: { type: string, nullable: true }
+        calendarName: { type: string, nullable: true }
+        calendarColor: { type: string, nullable: true }
+      required: [id, title, startsAt, endsAt, allDay]
+
+    FamilyScheduleEntry:
+      type: object
+      properties:
+        member: { $ref: "#/components/schemas/FamilyMember" }
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/FamilyScheduleEventItem" }
+      required: [member, events]
+
+    FamilyScheduleResponse:
+      type: object
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/FamilyScheduleEntry" }
+      required: [from, to, entries]
 
     UpdateFamilyMemberRequest:
       type: object

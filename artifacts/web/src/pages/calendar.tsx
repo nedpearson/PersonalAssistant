@@ -4,11 +4,15 @@ import {
   useSyncCalendar,
   useListCalendarEvents,
   useListCalendars,
+  useListFamilyMembers,
   useGetCalendarEvent,
+  useCreateCalendarEvent,
   getListCalendarEventsQueryKey,
+  getGetFamilyScheduleQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CalendarEventItem } from "@workspace/api-client-react";
+import { useToast } from "@/hooks/use-toast";
 
 function EventDot({ color }: { color?: string | null }) {
   return (
@@ -30,7 +34,234 @@ function EventPill({ event, onClick }: { event: CalendarEventItem; onClick: () =
       style={{ backgroundColor: (event.calendarColor ?? "#6366f1") + "22", color: event.calendarColor ?? "#6366f1" }}
     >
       <span className="font-medium">{time}</span> {event.title}
+      {event.familyMember && (
+        <span className="ml-1 rounded bg-indigo-100 px-1 py-[1px] text-[9px] font-semibold uppercase text-indigo-700">
+          {event.familyMember.name}
+        </span>
+      )}
     </button>
+  );
+}
+
+interface CreateEventFormState {
+  title: string;
+  startsAt: string;
+  durationMinutes: number;
+  location: string;
+  description: string;
+  calendarId: string;
+  familyMemberIds: string[];
+}
+
+function defaultStartsAt(): string {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() + 60 - (d.getMinutes() % 15));
+  d.setSeconds(0, 0);
+  // datetime-local needs YYYY-MM-DDTHH:MM in local time
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const EMPTY_EVENT_FORM: CreateEventFormState = {
+  title: "",
+  startsAt: defaultStartsAt(),
+  durationMinutes: 60,
+  location: "",
+  description: "",
+  calendarId: "",
+  familyMemberIds: [],
+};
+
+function CreateEventModal({
+  open,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const { toast } = useToast();
+  const calendarsQ = useListCalendars();
+  const familyQ = useListFamilyMembers();
+  const calendars = calendarsQ.data?.calendars ?? [];
+  const family = familyQ.data?.members ?? [];
+  const [form, setForm] = useState<CreateEventFormState>(EMPTY_EVENT_FORM);
+
+  const create = useCreateCalendarEvent({
+    mutation: {
+      onSuccess: (res) => {
+        if (res.event) {
+          toast({ title: "Event created", description: res.event.title ?? undefined });
+          onCreated();
+          setForm(EMPTY_EVENT_FORM);
+        } else {
+          toast({
+            title: "More info needed",
+            description: res.spokenReply ?? "The agent needs more info to schedule this.",
+            variant: "destructive",
+          });
+        }
+      },
+      onError: () => toast({ title: "Failed", description: "Could not create event", variant: "destructive" }),
+    },
+  });
+
+  if (!open) return null;
+
+  function toggleFamily(id: string) {
+    setForm((f) => ({
+      ...f,
+      familyMemberIds: f.familyMemberIds.includes(id)
+        ? f.familyMemberIds.filter((x) => x !== id)
+        : [...f.familyMemberIds, id],
+    }));
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const title = form.title.trim();
+    if (!title) return;
+    const startsAt = new Date(form.startsAt);
+    if (Number.isNaN(startsAt.getTime())) {
+      toast({ title: "Invalid date", variant: "destructive" });
+      return;
+    }
+    create.mutate({
+      data: {
+        title,
+        startsAt: startsAt.toISOString(),
+        durationMinutes: form.durationMinutes,
+        calendarId: form.calendarId || undefined,
+        location: form.location.trim() || undefined,
+        description: form.description.trim() || undefined,
+        familyMemberIds: form.familyMemberIds.length ? form.familyMemberIds : undefined,
+        audience: form.familyMemberIds.length ? "family" : undefined,
+      },
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <form
+        onSubmit={submit}
+        className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl"
+      >
+        <h3 className="mb-4 text-base font-semibold text-zinc-900">New event</h3>
+        <div className="space-y-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-zinc-600">Title *</label>
+            <input
+              autoFocus
+              required
+              value={form.title}
+              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <label className="mb-1 block text-xs font-medium text-zinc-600">Start</label>
+              <input
+                type="datetime-local"
+                required
+                value={form.startsAt}
+                onChange={(e) => setForm((f) => ({ ...f, startsAt: e.target.value }))}
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+            <div className="w-28">
+              <label className="mb-1 block text-xs font-medium text-zinc-600">Duration (min)</label>
+              <input
+                type="number"
+                min={5}
+                max={1440}
+                step={5}
+                value={form.durationMinutes}
+                onChange={(e) => setForm((f) => ({ ...f, durationMinutes: Number(e.target.value) || 60 }))}
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-zinc-600">Calendar</label>
+            <select
+              value={form.calendarId}
+              onChange={(e) => setForm((f) => ({ ...f, calendarId: e.target.value }))}
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            >
+              <option value="">Default</option>
+              {calendars.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}{c.kind === "family" ? " (family)" : ""}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-zinc-600">Location</label>
+            <input
+              value={form.location}
+              onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-zinc-600">Family members</label>
+            {family.length === 0 ? (
+              <p className="text-xs text-zinc-500">Add family members on the Family page first.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {family.map((m) => {
+                  const active = form.familyMemberIds.includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => toggleFamily(m.id)}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                        active
+                          ? "border-indigo-600 bg-indigo-600 text-white"
+                          : "border-zinc-300 bg-white text-zinc-700 hover:border-indigo-300"
+                      }`}
+                    >
+                      {m.name}
+                      {m.email ? "" : " (no email)"}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <p className="mt-1 text-[11px] text-zinc-400">
+              First selected becomes the primary tag. Members with email are also invited.
+            </p>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-zinc-600">Description</label>
+            <textarea
+              rows={2}
+              value={form.description}
+              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => { setForm(EMPTY_EVENT_FORM); onClose(); }}
+            className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={create.isPending}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            {create.isPending ? "Creating…" : "Create event"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
 
@@ -141,6 +372,7 @@ function EventDetailPanel({ event, onClose }: { event: CalendarEventItem; onClos
 export default function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedEvent, setSelectedEvent] = useState<CalendarEventItem | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
@@ -210,6 +442,12 @@ export default function CalendarPage() {
             <span className="text-xs text-zinc-400">Loading…</span>
           )}
           <button
+            onClick={() => setCreateOpen(true)}
+            className="flex items-center gap-1.5 rounded-lg border border-indigo-600 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+          >
+            + New event
+          </button>
+          <button
             onClick={handleSync}
             disabled={syncMutation.isPending}
             className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
@@ -218,6 +456,16 @@ export default function CalendarPage() {
           </button>
         </div>
       </div>
+
+      <CreateEventModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={() => {
+          setCreateOpen(false);
+          qc.invalidateQueries({ queryKey: getListCalendarEventsQueryKey() });
+          qc.invalidateQueries({ queryKey: getGetFamilyScheduleQueryKey() });
+        }}
+      />
 
       <div className="flex flex-1 overflow-hidden">
         {/* Calendar grid */}

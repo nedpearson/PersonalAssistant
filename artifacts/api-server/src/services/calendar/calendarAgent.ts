@@ -12,8 +12,8 @@
  * its own response shape.
  */
 import { db } from "@workspace/db";
-import { calendarsTable } from "@workspace/db/schema";
-import { and, eq, isNull } from "drizzle-orm";
+import { calendarsTable, familyMembersTable } from "@workspace/db/schema";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
   createCalendar as createCalendarRow,
   createLocalEvent,
@@ -66,6 +66,12 @@ export interface CreateEventSlots {
   attendees?: string[] | null;
   /** Family member display name to link the event to ("Jack"). */
   familyMember?: string | null;
+  /**
+   * Family member UUIDs (UI multi-select). The first becomes the event's
+   * primary `familyMemberId`; any with an email are auto-added as attendees.
+   * Takes precedence over the singular `familyMember` slot.
+   */
+  familyMemberIds?: string[] | null;
   /** "family" forces use of (or creation of) a family calendar. */
   audience?: "family" | "personal" | null;
   /** Override the default calendar choice. */
@@ -131,10 +137,41 @@ export async function createEventFromSlots(
     new Date(startsAt.getTime() + (slots.durationMinutes ?? DEFAULT_DURATION_MIN) * 60_000);
   const location = normalizeLocation(slots.location);
 
-  // Resolve attendees first — if any are family members without emails, pause.
-  const attendeeRefs = (slots.attendees ?? [])
-    .map((a) => (typeof a === "string" ? a.trim() : ""))
+  // Look up family members by ID first (UI multi-select); their names + any
+  // email-bearing rows get folded into the attendee list before resolution.
+  const familyIdsInput = (slots.familyMemberIds ?? [])
+    .map((s) => (typeof s === "string" ? s.trim() : ""))
     .filter(Boolean);
+  const familyIdsByOrder: string[] = [];
+  for (const id of familyIdsInput) if (!familyIdsByOrder.includes(id)) familyIdsByOrder.push(id);
+  const idMembers = familyIdsByOrder.length
+    ? await db
+        .select({
+          id: familyMembersTable.id,
+          name: familyMembersTable.name,
+          email: familyMembersTable.email,
+        })
+        .from(familyMembersTable)
+        .where(
+          and(
+            eq(familyMembersTable.userId, userId),
+            inArray(familyMembersTable.id, familyIdsByOrder),
+            isNull(familyMembersTable.deletedAt),
+          ),
+        )
+    : [];
+  const idMembersOrdered = familyIdsByOrder
+    .map((id) => idMembers.find((m) => m.id === id))
+    .filter((m): m is { id: string; name: string; email: string | null } => !!m);
+  const idMemberAttendees = idMembersOrdered.filter((m) => !!m.email).map((m) => m.email as string);
+
+  // Resolve attendees first — if any are family members without emails, pause.
+  const attendeeRefs = [
+    ...idMemberAttendees,
+    ...((slots.attendees ?? [])
+      .map((a) => (typeof a === "string" ? a.trim() : ""))
+      .filter(Boolean)),
+  ];
   const resolved = attendeeRefs.length ? await resolveAttendees(userId, attendeeRefs) : [];
   const needs = resolved.find((r) => r.kind === "needs_email");
   if (needs && needs.kind === "needs_email") {
@@ -167,9 +204,12 @@ export async function createEventFromSlots(
     };
   }
 
-  // Resolve family member link (separate from attendees — e.g. "Jack" but no email).
+  // Resolve family member link. UI multi-select takes precedence; fall back to
+  // singular `familyMember` name slot from voice/agent calls.
   let familyMemberId: string | null = null;
-  if (slots.familyMember) {
+  if (idMembersOrdered.length) {
+    familyMemberId = idMembersOrdered[0].id;
+  } else if (slots.familyMember) {
     const fm = await findFamilyMemberByName(userId, slots.familyMember);
     if (fm) familyMemberId = fm.id;
   }

@@ -1,4 +1,10 @@
-import { db, calendarsTable, calendarEventsTable, calendarAttendeesTable } from "@workspace/db";
+import {
+  db,
+  calendarsTable,
+  calendarEventsTable,
+  calendarAttendeesTable,
+  familyMembersTable,
+} from "@workspace/db";
 import { eq, and, gte, lte } from "drizzle-orm";
 import { listCalendars, listEvents } from "./googleCalendar";
 
@@ -122,7 +128,7 @@ export async function getEventsForUser(userId: string, from?: Date, to?: Date) {
   if (from) conditions.push(gte(calendarEventsTable.startsAt, from));
   if (to) conditions.push(lte(calendarEventsTable.startsAt, to));
 
-  return db
+  const rows = await db
     .select({
       id: calendarEventsTable.id,
       calendarId: calendarEventsTable.calendarId,
@@ -134,11 +140,28 @@ export async function getEventsForUser(userId: string, from?: Date, to?: Date) {
       allDay: calendarEventsTable.allDay,
       recurrenceRule: calendarEventsTable.recurrenceRule,
       providerEventId: calendarEventsTable.providerEventId,
+      familyMemberId: calendarEventsTable.familyMemberId,
       calendarName: calendarsTable.name,
       calendarColor: calendarsTable.color,
+      calendarKind: calendarsTable.kind,
+      familyMemberName: familyMembersTable.name,
     })
     .from(calendarEventsTable)
     .innerJoin(calendarsTable, eq(calendarEventsTable.calendarId, calendarsTable.id))
+    .leftJoin(familyMembersTable, eq(calendarEventsTable.familyMemberId, familyMembersTable.id))
     .where(and(...conditions))
     .orderBy(calendarEventsTable.startsAt);
+
+  return rows.map((r) => {
+    const { familyMemberName, ...rest } = r;
+    const familyMember =
+      r.familyMemberId && familyMemberName
+        ? { id: r.familyMemberId, name: familyMemberName }
+        : null;
+    return {
+      ...rest,
+      familyMember,
+      familyMembers: familyMember ? [familyMember] : [],
+    };
+  });
 }

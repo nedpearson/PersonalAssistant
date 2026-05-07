@@ -1,10 +1,14 @@
 import {
   ActivityIndicator,
+  Alert,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { useState, useCallback } from "react";
@@ -14,9 +18,13 @@ import * as Linking from "expo-linking";
 import {
   useSyncCalendar,
   useListCalendarEvents,
+  useListFamilyMembers,
   useGetCalendarEvent,
+  useCreateCalendarEvent,
   getGetCalendarEventQueryKey,
   getListCalendarEventsQueryKey,
+  getListFamilyMembersQueryKey,
+  getGetFamilyScheduleQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CalendarEventItem } from "@workspace/api-client-react";
@@ -156,10 +164,189 @@ function EventCard({ event, expanded, onToggle }: { event: CalendarEventItem; ex
   );
 }
 
+function CreateEventModal({
+  visible,
+  defaultDate,
+  onClose,
+  onCreated,
+}: {
+  visible: boolean;
+  defaultDate: Date;
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const colors = useColors();
+  const [title, setTitle] = useState("");
+  const [hours, setHours] = useState("9");
+  const [minutes, setMinutes] = useState("00");
+  const [duration, setDuration] = useState("60");
+  const [location, setLocation] = useState("");
+  const [familyIds, setFamilyIds] = useState<string[]>([]);
+
+  const familyQ = useListFamilyMembers(
+    { query: { queryKey: getListFamilyMembersQueryKey() } },
+  );
+  const family = familyQ.data?.members ?? [];
+
+  const create = useCreateCalendarEvent({
+    mutation: {
+      onSuccess: (res) => {
+        if (res.event) {
+          setTitle("");
+          setLocation("");
+          setFamilyIds([]);
+          onCreated();
+        } else {
+          Alert.alert("More info needed", res.spokenReply ?? "Please add more details.");
+        }
+      },
+      onError: () => Alert.alert("Failed", "Could not create event."),
+    },
+  });
+
+  function toggleFamily(id: string) {
+    setFamilyIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  }
+
+  function submit() {
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      Alert.alert("Missing title", "Please enter an event title.");
+      return;
+    }
+    const h = Math.min(23, Math.max(0, parseInt(hours, 10) || 0));
+    const m = Math.min(59, Math.max(0, parseInt(minutes, 10) || 0));
+    const dur = Math.min(1440, Math.max(5, parseInt(duration, 10) || 60));
+    const startsAt = new Date(defaultDate);
+    startsAt.setHours(h, m, 0, 0);
+    create.mutate({
+      data: {
+        title: trimmedTitle,
+        startsAt: startsAt.toISOString(),
+        durationMinutes: dur,
+        location: location.trim() || undefined,
+        familyMemberIds: familyIds.length ? familyIds : undefined,
+        audience: familyIds.length ? "family" : undefined,
+      },
+    });
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <TouchableOpacity onPress={onClose}>
+            <Text style={{ color: colors.mutedForeground, fontSize: 16 }}>Cancel</Text>
+          </TouchableOpacity>
+          <Text style={{ fontSize: 17, fontFamily: "Inter_600SemiBold", color: colors.foreground }}>New event</Text>
+          <TouchableOpacity onPress={submit} disabled={create.isPending}>
+            <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600", opacity: create.isPending ? 0.5 : 1 }}>
+              {create.isPending ? "…" : "Save"}
+            </Text>
+          </TouchableOpacity>
+        </View>
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
+          <View>
+            <Text style={{ fontSize: 12, fontWeight: "600", color: colors.mutedForeground, marginBottom: 6 }}>TITLE</Text>
+            <TextInput
+              value={title}
+              onChangeText={setTitle}
+              placeholder="Event title"
+              placeholderTextColor={colors.mutedForeground}
+              style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, color: colors.foreground, fontSize: 15 }}
+            />
+          </View>
+          <View>
+            <Text style={{ fontSize: 12, fontWeight: "600", color: colors.mutedForeground, marginBottom: 6 }}>
+              DATE · {format(defaultDate, "EEE, MMM d")}
+            </Text>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 11, color: colors.mutedForeground, marginBottom: 4 }}>Hour (0-23)</Text>
+                <TextInput
+                  value={hours}
+                  onChangeText={setHours}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, color: colors.foreground, fontSize: 15 }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 11, color: colors.mutedForeground, marginBottom: 4 }}>Minute</Text>
+                <TextInput
+                  value={minutes}
+                  onChangeText={setMinutes}
+                  keyboardType="number-pad"
+                  maxLength={2}
+                  style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, color: colors.foreground, fontSize: 15 }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 11, color: colors.mutedForeground, marginBottom: 4 }}>Duration (min)</Text>
+                <TextInput
+                  value={duration}
+                  onChangeText={setDuration}
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, color: colors.foreground, fontSize: 15 }}
+                />
+              </View>
+            </View>
+          </View>
+          <View>
+            <Text style={{ fontSize: 12, fontWeight: "600", color: colors.mutedForeground, marginBottom: 6 }}>LOCATION</Text>
+            <TextInput
+              value={location}
+              onChangeText={setLocation}
+              placeholder="Optional"
+              placeholderTextColor={colors.mutedForeground}
+              style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, color: colors.foreground, fontSize: 15 }}
+            />
+          </View>
+          <View>
+            <Text style={{ fontSize: 12, fontWeight: "600", color: colors.mutedForeground, marginBottom: 6 }}>FAMILY MEMBERS</Text>
+            {family.length === 0 ? (
+              <Text style={{ fontSize: 13, color: colors.mutedForeground }}>Add family members on the Family tab first.</Text>
+            ) : (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {family.map((m) => {
+                  const active = familyIds.includes(m.id);
+                  return (
+                    <TouchableOpacity
+                      key={m.id}
+                      onPress={() => toggleFamily(m.id)}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: active ? "#4f46e5" : colors.border,
+                        backgroundColor: active ? "#4f46e5" : "transparent",
+                      }}
+                    >
+                      <Text style={{ color: active ? "#fff" : colors.foreground, fontSize: 13, fontWeight: "500" }}>
+                        {m.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+            <Text style={{ fontSize: 11, color: colors.mutedForeground, marginTop: 6 }}>
+              First selected becomes the primary tag. Members with email are also invited.
+            </Text>
+          </View>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
 export default function CalendarScreen() {
   const colors = useColors();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
   const qc = useQueryClient();
 
   const weekStart = startOfWeek(selectedDate);
@@ -188,16 +375,35 @@ export default function CalendarScreen() {
         <Text style={[styles.monthTitle, { color: colors.foreground }]}>
           {format(selectedDate, "MMMM yyyy")}
         </Text>
-        <Pressable
-          onPress={handleSync}
-          disabled={syncMutation.isPending}
-          style={[styles.syncBtn, { backgroundColor: colors.primary }]}
-        >
-          <Text style={styles.syncBtnText}>
-            {syncMutation.isPending ? "Syncing…" : "↻ Sync"}
-          </Text>
-        </Pressable>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Pressable
+            onPress={() => setCreateOpen(true)}
+            style={[styles.syncBtn, { backgroundColor: "#4f46e5" }]}
+          >
+            <Text style={styles.syncBtnText}>+ New</Text>
+          </Pressable>
+          <Pressable
+            onPress={handleSync}
+            disabled={syncMutation.isPending}
+            style={[styles.syncBtn, { backgroundColor: colors.primary }]}
+          >
+            <Text style={styles.syncBtnText}>
+              {syncMutation.isPending ? "Syncing…" : "↻ Sync"}
+            </Text>
+          </Pressable>
+        </View>
       </View>
+
+      <CreateEventModal
+        visible={createOpen}
+        defaultDate={selectedDate}
+        onClose={() => setCreateOpen(false)}
+        onCreated={() => {
+          setCreateOpen(false);
+          qc.invalidateQueries({ queryKey: getListCalendarEventsQueryKey() });
+          qc.invalidateQueries({ queryKey: getGetFamilyScheduleQueryKey() });
+        }}
+      />
 
       {/* Week strip */}
       <WeekStrip selected={selectedDate} onSelect={setSelectedDate} />

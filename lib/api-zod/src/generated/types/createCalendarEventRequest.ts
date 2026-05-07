@@ -19,6 +19,11 @@ export interface CreateCalendarEventRequest {
   attendees?: string[];
   /** Family member display name to link the event to. */
   familyMember?: string;
+  /** Family member UUIDs tagged on this event. The first ID becomes the
+primary `familyMemberId` on the event row; any with an email are
+also added as attendees. Use this from UI multi-select pickers.
+ */
+  familyMemberIds?: string[];
   audience?: CreateCalendarEventRequestAudience;
   durationMinutes?: number;
 }

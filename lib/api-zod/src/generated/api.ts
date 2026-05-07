@@ -227,6 +227,21 @@ export const ListCalendarEventsResponse = zod.object({
       calendarColor: zod.string().nullish(),
       calendarKind: zod.string().nullish(),
       familyMemberId: zod.string().uuid().nullish(),
+      familyMember: zod
+        .object({
+          id: zod.string().uuid(),
+          name: zod.string(),
+        })
+        .nullish(),
+      familyMembers: zod
+        .array(
+          zod.object({
+            id: zod.string().uuid(),
+            name: zod.string(),
+          }),
+        )
+        .optional()
+        .describe("All family members tagged on this event (primary first)."),
     }),
   ),
 });
@@ -250,6 +265,12 @@ export const CreateCalendarEventBody = zod.object({
     .string()
     .optional()
     .describe("Family member display name to link the event to."),
+  familyMemberIds: zod
+    .array(zod.string().uuid())
+    .optional()
+    .describe(
+      "Family member UUIDs tagged on this event. The first ID becomes the\nprimary `familyMemberId` on the event row; any with an email are\nalso added as attendees. Use this from UI multi-select pickers.\n",
+    ),
   audience: zod.enum(["personal", "family"]).optional(),
   durationMinutes: zod.number().optional(),
 });
@@ -278,6 +299,21 @@ export const GetCalendarEventResponse = zod.object({
       calendarColor: zod.string().nullish(),
       calendarKind: zod.string().nullish(),
       familyMemberId: zod.string().uuid().nullish(),
+      familyMember: zod
+        .object({
+          id: zod.string().uuid(),
+          name: zod.string(),
+        })
+        .nullish(),
+      familyMembers: zod
+        .array(
+          zod.object({
+            id: zod.string().uuid(),
+            name: zod.string(),
+          }),
+        )
+        .optional()
+        .describe("All family members tagged on this event (primary first)."),
     })
     .and(
       zod.object({
@@ -4098,6 +4134,60 @@ export const CreateFamilyMemberBody = zod.object({
     .nullish(),
   email: zod.string().max(createFamilyMemberBodyEmailMax).nullish(),
   phone: zod.string().max(createFamilyMemberBodyPhoneMax).nullish(),
+});
+
+/**
+ * @summary List upcoming events grouped by family member
+ */
+export const getFamilyScheduleQueryDaysDefault = 14;
+export const getFamilyScheduleQueryDaysMax = 60;
+
+export const getFamilyScheduleQueryPerMemberDefault = 3;
+export const getFamilyScheduleQueryPerMemberMax = 10;
+
+export const GetFamilyScheduleQueryParams = zod.object({
+  days: zod.coerce
+    .number()
+    .min(1)
+    .max(getFamilyScheduleQueryDaysMax)
+    .default(getFamilyScheduleQueryDaysDefault),
+  perMember: zod.coerce
+    .number()
+    .min(1)
+    .max(getFamilyScheduleQueryPerMemberMax)
+    .default(getFamilyScheduleQueryPerMemberDefault),
+});
+
+export const GetFamilyScheduleResponse = zod.object({
+  from: zod.coerce.date(),
+  to: zod.coerce.date(),
+  entries: zod.array(
+    zod.object({
+      member: zod.object({
+        id: zod.string().uuid(),
+        name: zod.string(),
+        relationship: zod.string().nullish(),
+        email: zod.string().nullish(),
+        phone: zod.string().nullish(),
+        linkedUserId: zod.string().uuid().nullish(),
+        source: zod.string(),
+        createdAt: zod.coerce.date(),
+        updatedAt: zod.coerce.date(),
+      }),
+      events: zod.array(
+        zod.object({
+          id: zod.string().uuid(),
+          title: zod.string(),
+          startsAt: zod.coerce.date(),
+          endsAt: zod.coerce.date(),
+          allDay: zod.boolean(),
+          location: zod.string().nullish(),
+          calendarName: zod.string().nullish(),
+          calendarColor: zod.string().nullish(),
+        }),
+      ),
+    }),
+  ),
 });
 
 export const UpdateFamilyMemberParams = zod.object({

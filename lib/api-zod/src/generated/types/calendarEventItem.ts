@@ -5,6 +5,8 @@
  * LifeFlow AI API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CalendarEventItemFamilyMember } from "./calendarEventItemFamilyMember";
+import type { CalendarEventItemFamilyMembersItem } from "./calendarEventItemFamilyMembersItem";
 
 export interface CalendarEventItem {
   id: string;
@@ -21,4 +23,7 @@ export interface CalendarEventItem {
   calendarColor?: string | null;
   calendarKind?: string | null;
   familyMemberId?: string | null;
+  familyMember?: CalendarEventItemFamilyMember;
+  /** All family members tagged on this event (primary first). */
+  familyMembers?: CalendarEventItemFamilyMembersItem[];
 }

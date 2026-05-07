@@ -79,11 +79,13 @@ import type {
   ExternalVoiceCommandResponse,
   ExternalVoiceErrorResponse,
   FamilyMemberResponse,
+  FamilyScheduleResponse,
   FindCookableRecipesRequest,
   FindCookableRecipesResponse,
   FrequentItemListResponse,
   FridgeScanWithDetections,
   GetDailyBriefingParams,
+  GetFamilyScheduleParams,
   GetItemsForListParams,
   GetMealPlanForWeekParams,
   GetSyncChangesParams,
@@ -14374,6 +14376,103 @@ export const useCreateFamilyMember = <
 > => {
   return useMutation(getCreateFamilyMemberMutationOptions(options));
 };
+
+/**
+ * @summary List upcoming events grouped by family member
+ */
+export const getGetFamilyScheduleUrl = (params?: GetFamilyScheduleParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/family/schedule?${stringifiedParams}`
+    : `/api/family/schedule`;
+};
+
+export const getFamilySchedule = async (
+  params?: GetFamilyScheduleParams,
+  options?: RequestInit,
+): Promise<FamilyScheduleResponse> => {
+  return customFetch<FamilyScheduleResponse>(getGetFamilyScheduleUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetFamilyScheduleQueryKey = (
+  params?: GetFamilyScheduleParams,
+) => {
+  return [`/api/family/schedule`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetFamilyScheduleQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFamilySchedule>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetFamilyScheduleParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFamilySchedule>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetFamilyScheduleQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getFamilySchedule>>
+  > = ({ signal }) => getFamilySchedule(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFamilySchedule>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetFamilyScheduleQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFamilySchedule>>
+>;
+export type GetFamilyScheduleQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List upcoming events grouped by family member
+ */
+
+export function useGetFamilySchedule<
+  TData = Awaited<ReturnType<typeof getFamilySchedule>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetFamilyScheduleParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFamilySchedule>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFamilyScheduleQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 export const getUpdateFamilyMemberUrl = (id: string) => {
   return `/api/family/members/${id}`;

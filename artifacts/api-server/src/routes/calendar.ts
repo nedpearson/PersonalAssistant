@@ -105,6 +105,7 @@ const createEventSchema = z.object({
   allDay: z.boolean().optional().default(false),
   attendees: z.array(z.string().min(1).max(320)).max(50).optional(),
   familyMember: z.string().max(120).optional(),
+  familyMemberIds: z.array(z.string().uuid()).max(20).optional(),
   audience: z.enum(["personal", "family"]).optional(),
   durationMinutes: z.number().int().positive().max(60 * 24).optional(),
 });
