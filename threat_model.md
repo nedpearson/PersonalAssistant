@@ -2,52 +2,55 @@
 
 ## Project Overview
 
-LifeFlow AI is a pnpm monorepo with a React web client, an Expo mobile client, and an Express API. The current production scaffold now includes custom email/password authentication across web and mobile, bearer-token-protected profile and device routes, unauthenticated health/status endpoints, and a standalone Node HTTP server that serves the Expo static build and landing page. The web client stores bearer tokens in browser storage, the mobile client stores them in Expo SecureStore, and the API issues JWT access tokens plus database-backed refresh sessions. Future integrations are expected for PostgreSQL, Google, AI services, and DoorDash.
+LifeFlow AI is a production-oriented pnpm monorepo with a React web client, an Expo mobile client, a standalone mobile static server, and an Express API backed by PostgreSQL/Drizzle. The product handles highly sensitive personal-assistant data across many domains: calendar, Gmail, tasks, reminders, notes, groceries, pantry, DoorDash drafts, navigation history, predictions, orchestration snapshots, notifications, and voice-command audit trails. Users authenticate with custom email/password auth; the API issues JWT access tokens plus database-backed refresh sessions; the web client stores tokens in browser storage and the mobile client stores them in Expo SecureStore.
 
 Production-scoping assumptions for this repo: `NODE_ENV=production` in deployed environments; Replit terminates TLS for external traffic; `artifacts/mockup-sandbox/` is development-only and should be ignored unless production reachability is demonstrated.
 
 ## Assets
 
-- **Application secrets and integration credentials** — `DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_KEY`, Google credentials, AI keys, and DoorDash credentials. Leakage would enable impersonation, unauthorized API usage, or compromise of downstream services.
-- **Deployment and environment metadata** — environment name, integration enablement status, app version, and host/domain data derived from inbound requests. This metadata can assist targeted attacks when exposed broadly.
-- **User accounts and active auth tokens** — user profiles, password hashes, access JWTs, refresh tokens, and server-side auth session rows. Compromise enables account takeover across web and mobile.
-- **Static mobile build artifacts and landing page HTML** — JavaScript bundles, manifests, and landing-page content served by the mobile artifact. These assets must not permit traversal, script injection, cache poisoning, or tampering through request metadata.
+- **User accounts and session credentials** — password hashes, access JWTs, refresh tokens, session rows, device identifiers, and webhook-linked external voice credentials. Compromise enables account takeover and persistent impersonation.
+- **Highly sensitive personal-assistant data** — calendar events, email threads/messages, tasks, reminders, notes, grocery lists, pantry state, family/kid details, delivery addresses, saved locations, navigation history, predictions, and orchestration context. Exposure could reveal a user's schedule, home/work locations, habits, family structure, and communications.
+- **Voice and automation control surfaces** — voice captures, command logs, external webhook credentials, and downstream action-execution flows that can mutate user data or trigger external handoffs. Abuse can cause unauthorized actions rather than mere read-only disclosure.
+- **Application secrets and integration credentials** — `DATABASE_URL`, `JWT_SECRET`, `ENCRYPTION_KEY`, Google credentials, AI keys, DoorDash credentials, push credentials, and any connector-backed tokens. Leakage would allow impersonation, unauthorized API usage, or downstream service compromise.
+- **Sensitive audit/sync telemetry** — audit logs, sync events, notification metadata, and orchestration situation records. These stores can contain PII, transcripts, titles, addresses, and behavioral history that are useful to attackers even if primary records remain protected.
+- **Static web/mobile origin integrity** — HTML, JS bundles, and landing-page content served from the shared deployment origin. Script execution on that origin can directly impact web token confidentiality.
 
 ## Trust Boundaries
 
-- **Browser/mobile client → API boundary** — `/api/*` requests originate from untrusted clients. The server must treat all headers, query params, and bodies as attacker-controlled.
-- **Browser/mobile client → mobile static server boundary** — the mobile landing-page server receives untrusted request headers and pathnames, then reflects some data into HTML and JavaScript responses.
-- **Server → environment/secrets boundary** — server code reads secrets from environment variables and must never disclose values to clients, logs, or generated artifacts.
-- **Shared library → application boundary** — `lib/api-client-react` is consumed by both web and mobile clients. Security-sensitive behavior there can affect multiple artifacts at once.
-- **Web/mobile token storage boundary** — access and refresh tokens cross from trusted server responses into client-side persistence. Storage choices determine whether same-origin script execution becomes immediate account compromise.
-- **Production → dev-only boundary** — `artifacts/mockup-sandbox/` and local build scripts are not production surfaces unless explicitly wired into deployed workflows.
+- **Browser/mobile client → API boundary** — `/api/*` requests originate from untrusted clients. The server must authenticate, authorize, and validate every request.
+- **Public webhook caller → voice execution boundary** — Google Home / IFTTT / Zapier-style callers reach public signed webhook endpoints that can drive state-changing voice actions. Signature verification, replay protection, and credential lifecycle controls are critical here.
+- **Browser → shared-origin artifact boundary** — the web app and mobile landing/static pages are path-mounted on the same deployment origin. Any XSS or third-party script execution on one artifact can threaten tokens and sessions used by another artifact on that origin.
+- **API → PostgreSQL boundary** — the API has broad access to all user tables. Missing per-user filters or global tables create immediate cross-account exposure.
+- **API → external-service boundary** — the server calls OpenAI, Replit Connectors/Google services, and DoorDash-related handoff flows. These boundaries must not allow SSRF-like abuse, secret disclosure, or cross-user mixing of external identities.
+- **Server → environment/secrets boundary** — production secrets and deployment metadata are available to server code and must never be exposed to clients, logs, or generated artifacts.
+- **Production → dev-only boundary** — `artifacts/mockup-sandbox/`, local build scripts, and generated code are out of scope unless a production runtime path actually consumes them unsafely.
 
 ## Scan Anchors
 
 - **Production entry points**: `artifacts/api-server/src/app.ts`, `artifacts/api-server/src/routes/*.ts`, `artifacts/mobile/server/serve.js`, `artifacts/web/src/App.tsx`, `artifacts/web/src/context/AuthContext.tsx`, `artifacts/mobile/context/AuthContext.tsx`
-- **Highest-risk areas**: auth/session issuance and refresh logic, bearer-token enforcement in `requireAuth`, web token storage, mobile landing-page header handling, any route that reflects request metadata into HTML or trust decisions
-- **Public surfaces**: `GET /api/healthz`, `GET /api/system/info`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, mobile `/`, `/manifest`, and static asset paths
-- **Authenticated/admin surfaces**: `/api/auth/logout`, `/api/auth/me`, `/api/users/me`, `/api/users/me/password`, `/api/devices/register`; no admin-only surface is currently implemented
+- **Highest-risk areas**: auth/session issuance and refresh, `requireAuth`, `/api/openai/*`, `/api/google-home/*`, `/api/integrations/webhook/voice-command`, voice action execution, sync/audit data exposure, same-origin script execution on web/mobile artifacts
+- **Public surfaces**: `GET /api/healthz`, `GET /api/system/info`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/google-home/command`, `POST /api/integrations/webhook/voice-command`, mobile `/`, `/manifest`, and static asset paths
+- **Authenticated/admin surfaces**: most domain routes are authenticated per-user surfaces; no explicit admin surface is currently implemented
 - **Usually dev-only**: `artifacts/mockup-sandbox/`, `artifacts/mobile/scripts/build.js`, generated clients/schemas unless a runtime path consumes their output unsafely
 
 ## Threat Categories
 
 ### Spoofing
 
-The current production scaffold uses JWT bearer tokens for authenticated API access. The API must protect the signing key as a production secret, validate credentials server-side on every protected request, and ensure refresh sessions remain cryptographically and logically bound to the correct user account. Any future OAuth callbacks or third-party webhooks must validate issuer and request authenticity before granting access.
+LifeFlow AI relies on bearer JWTs for authenticated API access and on per-user HMAC credentials for public external voice webhooks. The application must validate access tokens and their bound session state on every protected request, keep signing material secret, and ensure any webhook caller proves possession of current per-user webhook credentials. Any credential minted from an authenticated session must remain tied to the user's security lifecycle rather than surviving independently after revocation-sensitive events.
 
 ### Tampering
 
-Both the API server and the mobile static server accept attacker-controlled request metadata. The system must ensure that request paths, host/proxy headers, and bodies cannot alter which files are served, which scripts are generated, or what trust decisions are made. Auth/session mutation flows such as refresh, logout, password change, and device registration must be atomic and derived from server-side state rather than client-supplied claims alone.
+Untrusted clients and webhook callers can submit text that feeds directly into action-execution flows touching calendars, reminders, tasks, grocery lists, DoorDash drafts, navigation, and preferences. The system must ensure state-changing operations derive identity from server-side state, enforce confirmation gates for risky actions, and prevent replay or repeated execution of signed requests. Request metadata, deep-link builders, and generated HTML must not allow attackers to alter trust decisions or script behavior.
 
 ### Information Disclosure
 
-This project stores and depends on several high-value secrets and now also maintains bearer tokens in client runtimes. The application must never expose secret values, sensitive headers, or unnecessary deployment metadata in API responses, logs, generated HTML, or repository-tracked config files. Public status endpoints should reveal only the minimum information required for legitimate diagnostics because environmental details and enabled-integration flags can help attackers prioritize follow-on attacks.
+The application stores unusually sensitive, aggregated life-management data, including email content, schedule context, addresses, family details, and behavioral history. Every API route and table access path must enforce strict per-user isolation. Public status and landing-page responses must reveal only minimal metadata, while logs, sync events, notification metadata, and AI conversation stores must be treated as sensitive because they can contain PII or transcripts. Same-origin script execution is especially dangerous because the web app keeps bearer tokens in browser storage.
 
 ### Denial of Service
 
-Several security-sensitive endpoints remain public, including login, registration, and refresh. The system must keep request parsing, password-verification work, static asset serving, and any future integration status endpoints bounded in cost so that unauthenticated users cannot exhaust server resources. Any future calls to external services must use explicit timeouts and failure handling so remote dependency issues cannot cascade into service instability.
+Several expensive or mutation-capable surfaces remain public or semi-public, including auth endpoints, public webhooks, and AI-backed or connector-backed features. The system must keep request sizes, parsing cost, password verification, webhook processing, streaming responses, and external API fan-out bounded so unauthenticated or low-cost attackers cannot exhaust resources. External-service calls should use clear failure handling and should not let downstream outages cascade into broad service instability.
 
 ### Elevation of Privilege
 
-The current scaffold already includes authenticated per-user routes and same-origin path-mounted artifacts. Every endpoint that exposes user or integration data must enforce authorization on the server side, every token-verification path must bind credentials to the correct principal and revocation state, and every filesystem or URL construction path must treat user-controlled input as hostile to prevent traversal, injection, or cross-origin abuse. Same-origin XSS in the mobile landing page is especially dangerous because the web app stores bearer tokens in browser storage on that shared origin.
+This codebase is primarily a multi-user per-account system layered over shared tables and shared API routes. Broken object-level authorization, missing `userId` scoping, global tables without ownership, or indirect command execution through public webhooks can all let one user act as another. The application must enforce per-user ownership on every read/write/delete path, ensure externally reachable automation cannot bypass intended confirmation or revocation controls, and prevent any same-origin script execution path from escalating into immediate account compromise through token theft.
